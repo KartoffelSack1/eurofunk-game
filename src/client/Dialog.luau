@@ -83,6 +83,7 @@ function Dialog.start()
 	gui.Enabled = false
 	local lines: Lines = {}
 	local current = ""
+	local place = "" -- where the talk began
 	local index = 0
 	local typing = 0 -- token of the running typewriter, 0 = the line is complete
 	local token = 0
@@ -198,6 +199,12 @@ function Dialog.start()
 		end
 	end)
 
+	Store.subscribe(function(state)
+		if current ~= "" and state.place ~= place then
+			close(false) -- a teleport ends the talk
+		end
+	end)
+
 	Bus.on("Dialog", function(id)
 		local state = Store.get()
 		if type(id) ~= "string" or current ~= "" or state == nil then
@@ -207,7 +214,7 @@ function Dialog.start()
 		if picked == nil or #picked == 0 then
 			return
 		end
-		current, lines, index = id, picked, 1
+		current, lines, index, place = id, picked, 1, state.place
 		name.Text = if id == "Flurfunk" then STRINGS.flurfunk else Npc.roles[id] or ""
 		UIKit.setBusy("Dialog", true)
 		gui.Enabled = true

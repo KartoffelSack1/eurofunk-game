@@ -1,6 +1,6 @@
 --!strict
 --[[
-The Außendienst. Starts the drives and opens the three job screens (BuildDesk, Devices, TestCall).
+The Außendienst. Starts the drives and opens the job screens (BuildDesk, ServerRack, Devices, TestCall).
 Each screen runs in a Session (type in TripLogic). A session gives back the camera, the controls and all
 connections when it ends: leave button, job done, death, teleport, or an error in a screen.
 ]]
@@ -17,6 +17,7 @@ local BuildDesk = require(script.Parent:WaitForChild("BuildDesk"))
 local Bus = require(script.Parent:WaitForChild("Bus"))
 local Cutscene = require(script.Parent:WaitForChild("Cutscene"))
 local Devices = require(script.Parent:WaitForChild("Devices"))
+local ServerRack = require(script.Parent:WaitForChild("ServerRack"))
 local Store = require(script.Parent:WaitForChild("Store"))
 local TestCall = require(script.Parent:WaitForChild("TestCall"))
 local UIKit = require(script.Parent:WaitForChild("UIKit"))
@@ -27,6 +28,7 @@ type Session = TripLogic.Session
 local TEXT = {
 	noTrip = "The van leaves later. First finish your job here.",
 	needDesk = "First the desk needs all 7 parts.",
+	needRack = "First patch the five cables in the Serverraum.",
 	needDevices = "First connect the radio and the phone.",
 	needCall = "Not yet. The test call is still waiting for you.",
 	done = "This is done already. Nice work.",
@@ -36,11 +38,13 @@ local TEXT = {
 -- Screen -> the trip step it belongs to
 local JOBS: { [string]: { step: string, open: (Session) -> () } } = {
 	BuildDesk = { step = "BuildDesk", open = BuildDesk.open },
+	ServerRack = { step = "WireRack", open = ServerRack.open },
 	Devices = { step = "ConnectDevices", open = Devices.open },
 	TestPhone = { step = "TestCall", open = TestCall.open },
 }
 local EARLIER: { [string]: string } = {
 	BuildDesk = TEXT.needDesk,
+	WireRack = TEXT.needRack,
 	ConnectDevices = TEXT.needDevices,
 	TestCall = TEXT.needCall,
 }
@@ -190,7 +194,10 @@ local function openSession(open: (Session) -> ())
 			if not alive then
 				return
 			end
-			local ok, problem = xpcall(fn, debug.traceback, ...)
+			local ok, problem = xpcall(function(...: any): any
+				fn(...)
+				return nil
+			end, debug.traceback, ...)
 			if not ok then
 				warn("[eurofunk] Trip screen:", problem)
 				finish(true)
@@ -365,6 +372,9 @@ function Trip.start()
 	end)
 	Bus.on("OpenBuildDesk", function()
 		openJob("BuildDesk")
+	end)
+	Bus.on("OpenServerRack", function()
+		openJob("ServerRack")
 	end)
 	Bus.on("OpenDevices", function()
 		openJob("Devices")

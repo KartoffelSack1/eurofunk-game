@@ -25,12 +25,12 @@ end
 local m = load("assets/maps/Musterstadt.rbxmx")
 local count = #parts(m)
 ok(m.Name == "Musterstadt", "root name")
-ok(count < 1200, "Musterstadt parts " .. count)
+ok(count < 1500, "Musterstadt parts " .. count)
 for tag, spec in {
-	Waypoint = { "Id", { "BuildDesk", "DeviceShelf", "TestPhone", "VanMusterstadt" } },
-	Interact = { "Action", { "BuildDesk", "Devices", "TestPhone", "ReturnHome" } },
+	Waypoint = { "Id", { "BuildDesk", "ServerRack", "DeviceShelf", "TestPhone", "VanMusterstadt" } },
+	Interact = { "Action", { "BuildDesk", "ServerRack", "Devices", "TestPhone", "ReturnHome" } },
 	Spawn = { "Id", { "Musterstadt" } }, NPC = { "Id", { "Dispatcher" } }, Port = { "Id", { "Radio", "Phone" } },
-	Ambience = { "Id", { "ControlRoom", "Kitchen", "Outside", "Lobby" } }, LockedDoor = { "Room", { "Server room" } },
+	Ambience = { "Id", { "ControlRoom", "ServerRoom", "Kitchen", "Outside", "Lobby" } }, LockedDoor = { "Room", { "Storage" } },
 } do
 	for _, id in spec[2] do
 		local n, a = tagged(m, tag, spec[1], id)
@@ -44,7 +44,7 @@ end
 for _, d in m:GetDescendants() do
 	if d:HasTag("Door") then ok(d:IsA("Model") and d:FindFirstChild("Leaf") ~= nil, d.Name .. " needs a Leaf") end
 end
-ok(tagged(m, "Door") >= 1, "no working door")
+ok(tagged(m, "Door") == 3, "expected 3 working doors: entrance, control room, server room")
 for _, n in { "BuildDesk", "Radio", "Phone", "VideoWall", "Ceiling", "TestPhone" } do ok(m:FindFirstChild(n, true) ~= nil, "missing " .. n) end
 local desk = m:FindFirstChild("BuildDesk")
 local ids = { "Frame", "RackBody", "Backbone", "Top", "Touchscreen", "Monitors", "LightBar" }
@@ -55,6 +55,88 @@ for _, id in ids do
 end
 local deskCount = #parts(desk)
 ok(deskCount < 150, "desk parts " .. deskCount)
+
+local rack = m:FindFirstChild("ServerRackModel", true)
+ok(rack ~= nil and rack.ClassName == "Model", "ServerRackModel must be a Model")
+for _, id in { "Uplink", "Desk", "Radio", "Phone", "VideoWall" } do
+	local found = {}
+	for _, d in if rack then rack:GetDescendants() else {} do if d.Name == "Cable_" .. id then table.insert(found, d) end end
+	ok(#found == 1 and found[1]:IsA("BasePart") and found[1].Transparency < 0.1, `Cable_{id}: found {#found}, expected 1 visible part`)
+end
+
+-- Reachability: 2D grid, 0.25 m cells. A cell is blocked when a collidable part comes within REACH of its
+-- centre between 0.3 and 1.8 m. Leaves of working doors do not count; every other door does.
+local S, CELL, REACH = 3.571, 0.25, 0.2
+local X0, X1, Z0, Z1 = -21, 16, -16, 19 -- the invisible border of the map
+local NX, NZ = math.floor((X1 - X0) / CELL), math.floor((Z1 - Z0) / CELL)
+local HEIGHTS = { 0.5, 0.775, 1.05, 1.325, 1.6 } -- each covers +-REACH
+local function toCell(p) return math.floor((p.X - 2000) / S / CELL - X0 / CELL), math.floor(p.Z / S / CELL - Z0 / CELL) end
+local function flood(openDoors)
+	local blocked, r = {}, REACH * S
+	for _, d in parts(m) do
+		local leaf = d.Name == "Leaf" and d.Parent:HasTag("Door")
+		if not d.CanCollide or (leaf and openDoors) then continue end
+		local c, h = d.CFrame, d.Size / 2
+		local ex = math.abs(c.RightVector.X) * h.X + math.abs(c.UpVector.X) * h.Y + math.abs(c.LookVector.X) * h.Z + r * 1.8
+		local ey = math.abs(c.RightVector.Y) * h.X + math.abs(c.UpVector.Y) * h.Y + math.abs(c.LookVector.Y) * h.Z
+		local ez = math.abs(c.RightVector.Z) * h.X + math.abs(c.UpVector.Z) * h.Y + math.abs(c.LookVector.Z) * h.Z + r * 1.8
+		local p = c.Position
+		if p.Y + ey < 0.3 * S or p.Y - ey > 1.8 * S then continue end
+		local ball, inv = d:IsA("Part") and d.Shape.Name == "Ball", c:Inverse()
+		local i0, j0 = toCell(p - roblox.Vector3.new(ex, 0, ez))
+		local i1, j1 = toCell(p + roblox.Vector3.new(ex, 0, ez))
+		for i = math.max(i0, 0), math.min(i1, NX - 1) do
+			for j = math.max(j0, 0), math.min(j1, NZ - 1) do
+				local key = i * NZ + j
+				if blocked[key] then continue end
+				for _, y in HEIGHTS do
+					local q = inv * roblox.Vector3.new(2000 + (X0 + (i + 0.5) * CELL) * S, y * S, (Z0 + (j + 0.5) * CELL) * S)
+					if (ball and q.Magnitude <= h.X + r) or (not ball and math.abs(q.X) <= h.X + r and math.abs(q.Y) <= h.Y + r and math.abs(q.Z) <= h.Z + r) then
+						blocked[key] = true
+						break
+					end
+				end
+			end
+		end
+	end
+	local _, spawn = tagged(m, "Spawn", "Id", "Musterstadt")
+	local si, sj = toCell(spawn.CFrame.Position)
+	ok(not blocked[si * NZ + sj], "Spawn stands inside something")
+	local seen, queue, head = { [si * NZ + sj] = true }, { { si, sj } }, 1
+	while queue[head] do
+		local i, j = queue[head][1], queue[head][2]
+		head += 1
+		for _, n in { { i + 1, j }, { i - 1, j }, { i, j + 1 }, { i, j - 1 } } do
+			local key = n[1] * NZ + n[2]
+			if n[1] >= 0 and n[1] < NX and n[2] >= 0 and n[2] < NZ and not blocked[key] and not seen[key] then
+				seen[key] = true
+				table.insert(queue, n)
+			end
+		end
+	end
+	return seen, #queue
+end
+local function reached(seen, a) local i, j = toCell(a.CFrame.Position); return seen[i * NZ + j] == true end
+local seen, cells = flood(true)
+local good, total = {}, 0
+for _, d in m:GetDescendants() do
+	if d:HasTag("Waypoint") then
+		total += 1
+		local r = reached(seen, d)
+		ok(r, `waypoint {d:GetAttribute("Id")} cannot be reached from Spawn`)
+		if r then table.insert(good, d:GetAttribute("Id")) end
+	end
+end
+print(`reachable from Spawn ({cells} cells): {#good}/{total}  {table.concat(good, ", ")}`)
+-- counter-test: with the door leaves in place nothing inside may be reachable, else the grid has leaks
+local shut = flood(false)
+for _, id in { "BuildDesk", "ServerRack", "DeviceShelf", "TestPhone" } do
+	local _, a = tagged(m, "Waypoint", "Id", id)
+	ok(a ~= nil and not reached(shut, a), `counter-test: {id} is reachable through closed doors`)
+end
+-- the open floor tile must not be walkable
+local pit = m:FindFirstChild("PitFloor", true)
+ok(pit ~= nil and not reached(seen, pit), "the open floor tile can be walked into")
 
 local v = load("assets/maps/Van.rbxmx")
 ok(v.Name == "Van" and v.PrimaryPart ~= nil and v.PrimaryPart.Name == "Base", "Van.Base must be the PrimaryPart")
@@ -70,7 +152,8 @@ for _, root in { m, v } do
 	for _, d in root:GetDescendants() do
 		if d:IsA("BasePart") then
 			ok(d.Anchored, d.Name .. " is not anchored")
-			ok(d.Position.X == d.Position.X and d.Size.Magnitude < 2048, d.Name .. " has a bad size or position")
+			local at = d.CFrame.Position
+			ok(at.X == at.X and at.Y == at.Y and at.Z == at.Z and d.Size.Magnitude < 2048, d.Name .. " has a bad size or position")
 		elseif d:IsA("TextLabel") then
 			for _, b in banned do ok(d.Text:find(b, 1, true) == nil, "emergency number in text: " .. d.Text) end
 		end

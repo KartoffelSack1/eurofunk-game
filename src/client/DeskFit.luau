@@ -822,7 +822,7 @@ local function showRound(current: Session, level: number)
 		task.delay(math.max(wait, Logic.MIN_SECONDS - (os.clock() - confirmedAt)), function()
 			if session == current then
 				current.playing = false
-				Store.send({ type = "FinishDeskFit", level = level, mistakes = round.mistakes })
+				Store.send({ type = "FinishDeskFit", level = level, mistakes = math.min(round.mistakes, 20) })
 				close()
 			end
 		end)

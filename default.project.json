@@ -16,7 +16,7 @@
         "$className": "Folder",
         "EF1": { "$path": "assets/maps/EF1.rbxmx" },
         "Musterstadt": { "$path": "assets/maps/Musterstadt.rbxmx" },
-        "Van": { "$path": "assets/maps/Van.rbxmx" }
+        "Vans": { "$path": "assets/maps/Vans.rbxmx" }
       }
     },
     "Lighting": {

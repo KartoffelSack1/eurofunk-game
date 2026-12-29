@@ -12,7 +12,8 @@ local TRIM, WOOD, STEEL, DARK = hex("#D3D2CC"), hex("#C9A67C"), hex("#A9AFB7"), 
 local RED, BLUE, AMBER, GREEN = kit.colors.red, hex("#4AA8FF"), hex("#FFB43B"), hex("#3FD58A")
 
 local root = kit.group("Musterstadt")
-local function cf(x, y, z, ry, rx, rz) return kit.cf(OX + x, y, z, ry, rx, rz) end
+local frame = CFrame.new() -- moves a whole group (used for the device shelf)
+local function cf(x, y, z, ry, rx, rz) return kit.cf(OX, 0, 0) * frame * kit.cf(x, y, z, ry, rx, rz) end
 local here = nil -- current group
 local function group(name, parent)
 	here = kit.group(name, parent or root)
@@ -41,11 +42,20 @@ end
 -- ================= building shell =================
 local H = 3.2
 group("Shell")
-span("Slab", -5.2, 9.2, -0.4, -0.02, -12.2, 0.2, hex("#8D9196"), "Concrete")
+-- slab and grass leave a hole under the open floor tile of the server room
+local PIT = { x0 = 6, x1 = 6.6, z0 = -7.7, z1 = -7.1 }
+local function around(name, x0, x1, y0, y1, z0, z1, color, material)
+	span(name, x0, x1, y0, y1, z0, PIT.z0, color, material)
+	span(name, x0, x1, y0, y1, PIT.z1, z1, color, material)
+	span(name, x0, PIT.x0, y0, y1, PIT.z0, PIT.z1, color, material)
+	span(name, PIT.x1, x1, y0, y1, PIT.z0, PIT.z1, color, material)
+end
+around("Slab", -5.2, 9.2, -0.4, -0.02, -12.2, 0.2, hex("#8D9196"), "Concrete")
 span("FloorControl", -5, 5, -0.02, 0, -12, -4, CARPET, "Fabric")
 span("FloorLobby", -5, 3.2, -0.02, 0, -4, 0, hex("#B9BCBF"), "SmoothPlastic")
 span("FloorMeeting", 3.2, 9, -0.02, 0, -4, 0, hex("#55606B"), "Fabric")
-span("FloorServer", 5, 9, -0.02, 0, -12, -4, hex("#9FA5AB"), "DiamondPlate")
+around("FloorServer", 5, 9, -0.02, 0, -9.2, -4, hex("#B9BEC3"), "SmoothPlastic")
+span("FloorStorage", 5, 9, -0.02, 0, -12, -9.2, hex("#8D9196"), "Concrete")
 local function wall(x0, x1, z0, z1, y0, y1, color) return span("Wall", x0, x1, y0 or 0, y1 or H, z0, z1, color or WALL) end
 wall(-5.2, 9.2, -12.2, -12) -- north
 -- west: window to the oak in the control room (z -9.4 .. -4.8), kitchen window
@@ -74,13 +84,17 @@ wall(-3.6, -0.95, -4.1, -4, 2.5, H)
 wall(-0.95, 0.95, -4.1, -4, 2.35, H)
 wall(0.95, 3.2, -4.1, -4, 2.5, H)
 wall(3.2, 9, -4.1, -4)
--- control room to server room, door z -5.6 .. -4.6, glass z -11.2 .. -8.4
-wall(5, 5.1, -12, -11.2)
-wall(5, 5.1, -11.2, -8.4, 0, 1)
-wall(5, 5.1, -11.2, -8.4, 2.3, H)
-wall(5, 5.1, -8.4, -5.6)
+-- control room to server room: window z -8.7 .. -5.9, door z -5.6 .. -4.6
+wall(5, 5.1, -12, -8.7)
+wall(5, 5.1, -8.7, -5.9, 0, 0.9)
+wall(5, 5.1, -8.7, -5.9, 2.4, H)
+wall(5, 5.1, -5.9, -5.6)
 wall(5, 5.1, -5.6, -4.6, 2.15, H)
 wall(5, 5.1, -4.6, -4.1)
+-- server room to the locked storage, door x 5.35 .. 6.35
+wall(5.1, 5.35, -9.2, -9.1)
+wall(5.35, 6.35, -9.2, -9.1, 2.15, H)
+wall(6.35, 9, -9.2, -9.1)
 
 group("Windows")
 -- frames: a flat ring made of four bars around a pane. axis "x" = pane runs along X
@@ -106,7 +120,7 @@ window("x", -4.4, -2.2, 1.15, 2.5, 0.1, 1)
 window("x", 4, 8.2, 0.8, 2.5, 0.1, 2)
 window("x", -3.6, -0.95, 0, 2.5, -4.05, 1)
 window("x", 0.95, 3.2, 0, 2.5, -4.05, 1)
-window("z", -11.2, -8.4, 1, 2.3, 5.05, 1)
+window("z", -8.7, -5.9, 0.9, 2.4, 5.05, 0)
 span("WindowSill", -5, -4.78, 0.78, 0.82, -9.4, -4.8, kit.colors.white)
 -- glass meeting room front (x = 3.2) with an opening z -2.5 .. -1.5
 window("z", -4, -2.5, 0, 2.5, 3.2, 0)
@@ -121,7 +135,7 @@ group("Trim")
 span("AccentWall", -5, 5, 0, H, -12, -11.96, ACCENT)
 span("Skirting", -4.99, -4.96, 0, 0.1, -12, -4.1, DARK, nil, soft)
 span("Skirting", 4.96, 4.99, 0, 0.1, -12, -5.7, DARK, nil, soft)
-span("Band", 4.965, 4.995, 1.0, 1.12, -8.3, -5.75, ACCENT, nil, soft)
+span("Band", 4.965, 4.995, 1.0, 1.12, -11.95, -8.72, ACCENT, nil, soft)
 span("Band", -4.99, -4.965, 1.0, 1.12, -4.75, -4.1, ACCENT, nil, soft)
 for i = 0, 5 do -- acoustic panels beside the video wall
 	span("Acoustic", -4.85 + i * 0.36, -4.6 + i * 0.36, 0.5, 2.9, -11.96, -11.92, hex("#6E8396"), "Fabric", soft)
@@ -149,13 +163,24 @@ local entry, _, _ = door("EntranceDoor", 0, 0.1, 0, 1.76, 2.26, kit.colors.glass
 entry:AddTag("Door")
 local control = door("ControlRoomDoor", 0, -4.05, 0, 1.76, 2.26, kit.colors.glass, "Glass", 0.6)
 control:AddTag("Door")
-local server, _, addS = door("ServerDoor", 5.05, -5.1, 90, 0.88, 2.06, hex("#6E7883"), "Metal")
-server:AddTag("LockedDoor")
-server:SetAttribute("Room", "Server room")
-addS("Handle", { 0.13, 0.03, 0.12 }, 0.32, 1.05, 0, STEEL, "Metal", soft)
-addS("Reader", { 0.08, 0.13, 0.03 }, 0.56, 1.15, -0.06, DARK, nil, soft)
-addS("ReaderLight", { 0.05, 0.02, 0.035 }, 0.56, 1.19, -0.065, hex("#FF3B4E"), "Neon", soft)
-kit.text(addS("DoorSign", { 0.4, 0.14, 0.02 }, 0, 1.6, -0.03, kit.colors.white, nil, soft), { text = "Server room", face = "Front", pps = 120, size = 0.7 })
+local function handles(leaf, c) -- both sides; children of the leaf, so they swing with it
+	for _, k in { -1, 1 } do
+		kit.part({ name = "Handle", size = { 0.13, 0.025, 0.03 }, cf = c * kit.cf(0.32, 1.05, k * 0.06), color = STEEL, material = "Metal", collide = false, shadow = false, parent = leaf })
+	end
+end
+local GREY_DOOR = hex("#6E7883")
+local server, serverLeaf = door("ServerDoor", 5.05, -5.1, 90, 0.88, 2.06, GREY_DOOR, "Metal")
+server:AddTag("Door")
+handles(serverLeaf, cf(5.05, 0, -5.1, 90))
+for _, k in { -1, 1 } do
+	local plate = kit.part({ name = "DoorSign", size = { 0.5, 0.15, 0.01 }, cf = cf(5.05 + k * 0.032, 1.6, -5.1, 90), color = kit.colors.white, collide = false, shadow = false, parent = serverLeaf })
+	kit.text(plate, { text = "Serverraum", face = if k < 0 then "Front" else "Back", pps = 120, size = 0.75 })
+end
+local storage, storageLeaf = door("StorageDoor", 5.85, -9.15, 0, 0.88, 2.06, GREY_DOOR, "Metal")
+storage:AddTag("LockedDoor")
+storage:SetAttribute("Room", "Storage")
+handles(storageLeaf, cf(5.85, 0, -9.15))
+kit.text(kit.part({ name = "DoorSign", size = { 0.4, 0.15, 0.01 }, cf = cf(5.85, 1.6, -9.118), color = kit.colors.white, collide = false, shadow = false, parent = storageLeaf }), { text = "Lager", face = "Back", pps = 120, size = 0.75 })
 
 -- ================= video wall =================
 group("VideoWallFrame")
@@ -284,6 +309,9 @@ end
 phone("TestPhone", cf(2.2, 0.735, -6.72), RED)
 
 -- ================= device shelf =================
+-- built against x = 4.955, then turned to the wall beside the server room door
+local SHELF = kit.cf(3.95, 0, -4.115, -90) * kit.cf(-4.955, 0, 6.9)
+frame = SHELF
 group("DeviceShelf")
 span("ShelfSide", 4.5, 4.95, 0, 1.75, -7.68, -7.64, WOOD, "Wood")
 span("ShelfSide", 4.5, 4.95, 0, 1.75, -6.16, -6.12, WOOD, "Wood")
@@ -319,20 +347,302 @@ local shelfPhone = phone("Phone", cf(4.7, 1.035, -6.5, -90), hex("#E9EBEE"))
 shelfPhone.Parent = root
 kit.part({ name = "Plug", size = { 0.075, 0.035, 0.075 }, cf = cf(4.58, 1.055, -6.28), color = AMBER, parent = shelfPhone })
 
--- ================= server room (seen through glass) =================
+frame = CFrame.new()
+
+-- ================= server room (Serverraum) =================
+-- x 5.1 .. 9, z -9.1 .. -4.1. Everything here is invented and generic.
 group("ServerRoom")
-for i = 0, 3 do
-	local z = -11.3 + i * 0.95
-	span("Rack", 7.2, 8.1, 0, 2.1, z - 0.4, z + 0.4, hex("#23272C"))
-	local f = span("RackFront", 7.18, 7.2, 0.1, 2.0, z - 0.35, z + 0.35, hex("#2F353C"), nil, soft)
-	local g = edesk.screen(f, "Left", 40, hex("#2F353C"))
-	for r = 0, 11 do
-		edesk.box(g, 0.05, 0.03 + r * 0.08, 0.9, 0.06, hex("#1C2025"))
-		for d = 0, 3 do edesk.box(g, 0.1 + d * 0.09, 0.045 + r * 0.08, 0.05, 0.025, if (r * 3 + d * 5 + i) % 7 == 0 then AMBER else GREEN) end
+local RACK, GEAR, FACE, YELLOW = hex("#24282E"), hex("#3A4149"), hex("#4A525C"), hex("#F2C230")
+local CABLES = { -- id, color, text on the port
+	{ "Uplink", hex("#E4003B"), "UPLINK" }, { "Desk", hex("#3FD58A"), "DESK" }, { "Radio", BLUE, "RADIO" },
+	{ "Phone", AMBER, "PHONE" }, { "VideoWall", hex("#B57BFF"), "WALL" },
+}
+-- floor tiles: joints, and vent tiles in front of the racks
+for x = 0, 5 do if 5.4 + x * 0.6 < 7.9 then span("Joint", 5.394 + x * 0.6, 5.406 + x * 0.6, 0, 0.003, -9.1, if x == 1 or x == 2 then PIT.z0 else -4.1, hex("#8A9097"), nil, soft) end end
+for x = 1, 2 do span("Joint", 5.394 + x * 0.6, 5.406 + x * 0.6, 0, 0.003, PIT.z1, -4.1, hex("#8A9097"), nil, soft) end
+for z = 0, 7 do
+	local at0 = -8.9 + z * 0.6
+	if at0 > PIT.z0 - 0.01 and at0 < PIT.z1 + 0.01 then
+		span("Joint", 5.1, PIT.x0, 0, 0.003, at0 - 0.006, at0 + 0.006, hex("#8A9097"), nil, soft)
+		span("Joint", PIT.x1, 9, 0, 0.003, at0 - 0.006, at0 + 0.006, hex("#8A9097"), nil, soft)
+	else
+		span("Joint", 5.1, 9, 0, 0.003, at0 - 0.006, at0 + 0.006, hex("#8A9097"), nil, soft)
 	end
 end
-span("CableTray", 7.4, 7.8, 2.6, 2.68, -11.8, -4.4, STEEL, "Metal")
-span("Aircon", 5.6, 6.8, 0, 1.9, -4.7, -4.15, WALL)
+for _, z in { -8.9, -7.7, -6.5 } do
+	local g = edesk.screen(span("VentTile", 7.22, 7.78, 0, 0.004, z + 0.02, z + 0.58, hex("#A3A9AF"), nil, soft), "Top", 40, hex("#A3A9AF"))
+	for a1 = 0, 6 do for b1 = 0, 3 do edesk.box(g, 0.08 + b1 * 0.22, 0.07 + a1 * 0.13, 0.17, 0.05, hex("#4C5259"), 0.5) end end
+end
+
+-- the open floor tile: a shallow pit with cables, a rail around it, and a clear block so nobody falls in
+span("PitFloor", PIT.x0 - 0.1, PIT.x1 + 0.1, -0.5, -0.4, PIT.z0 - 0.1, PIT.z1 + 0.1, hex("#6A6F75"), "Concrete")
+for _, k in { 0, 1 } do -- concrete lining, so no soil shows
+	local x, z = if k == 0 then PIT.x0 else PIT.x1 - 0.02, if k == 0 then PIT.z0 else PIT.z1 - 0.02
+	span("PitWall", x, x + 0.02, -0.4, -0.001, PIT.z0, PIT.z1, hex("#7B8087"), "Concrete", soft)
+	span("PitWall", PIT.x0, PIT.x1, -0.4, -0.001, z, z + 0.02, hex("#7B8087"), "Concrete", soft)
+end
+for i, c in { RED, BLUE, AMBER, GREEN, hex("#D7DBE0"), BLUE } do
+	at("PitCable", { 0.6, 0.045, 0.045 }, cf(6.3, -0.25 + (i % 2) * 0.03, -7.66 + i * 0.075), c, nil, { shape = "Cylinder", collide = false, shadow = false })
+end
+at("PitCable", { 0.6, 0.06, 0.06 }, cf(6.45, -0.165, -7.4, 90), hex("#2A2E34"), nil, { shape = "Cylinder", collide = false, shadow = false })
+for _, x in { PIT.x0 + 0.03, PIT.x1 - 0.03 } do for _, z in { PIT.z0 + 0.03, PIT.z1 - 0.03 } do pole("PitFoot", 0.05, 0.38, x, -0.21, z, STEEL, "Metal", soft) end end
+span("PitEdge", PIT.x0 - 0.04, PIT.x1 + 0.04, 0, 0.012, PIT.z0 - 0.04, PIT.z0, YELLOW, nil, soft)
+span("PitEdge", PIT.x0 - 0.04, PIT.x1 + 0.04, 0, 0.012, PIT.z1, PIT.z1 + 0.04, YELLOW, nil, soft)
+span("PitEdge", PIT.x0 - 0.04, PIT.x0, 0, 0.012, PIT.z0, PIT.z1, YELLOW, nil, soft)
+span("PitEdge", PIT.x1, PIT.x1 + 0.04, 0, 0.012, PIT.z0, PIT.z1, YELLOW, nil, soft)
+local ax0, ax1, az0, az1 = PIT.x0 - 0.09, PIT.x1 + 0.09, PIT.z0 - 0.09, PIT.z1 + 0.09
+for _, x in { ax0, ax1 } do for _, z in { az0, az1 } do
+	pole("RailPost", 0.035, 0.72, x, 0.36, z, YELLOW, nil, soft)
+	pole("RailFoot", 0.14, 0.02, x, 0.012, z, DARK, nil, soft)
+end end
+for i = 0, 4 do -- red and white barrier tape
+	local w = (ax1 - ax0) / 5
+	local c = if i % 2 == 0 then RED else kit.colors.white
+	for _, z in { az0, az1 } do span("RailTape", ax0 + i * w, ax0 + (i + 1) * w, 0.6, 0.67, z - 0.005, z + 0.005, c, nil, soft) end
+	for _, x in { ax0, ax1 } do span("RailTape", x - 0.005, x + 0.005, 0.6, 0.67, az0 + i * w, az0 + (i + 1) * w, c, nil, soft) end
+end
+span("PitBlock", ax0, ax1, 0, H, az0, az1, kit.colors.white, nil, { transparency = 1, shadow = false }).CanQuery = false
+at("LiftedTile", { 0.04, 0.58, 0.58 }, cf(5.24, 0.29, -6.45, 0, 0, 11), hex("#B9BEC3"))
+at("LiftedTileBack", { 0.012, 0.52, 0.52 }, cf(5.268, 0.285, -6.45, 0, 0, 11), STEEL, "Metal", soft)
+
+-- ---------- racks: front looks to -X, depth x 7.9 .. 8.85, 0.8 m wide ----------
+local RX, RX1, RW = 7.9, 8.85, 0.8
+local function gear(kind, z, y, h, seed) -- one unit; its face is drawn, so it costs one part
+	local p = span(kind, RX + 0.09, RX1 - 0.1, y, y + h, z - 0.32, z + 0.32, GEAR, nil, { shadow = false })
+	local g = edesk.screen(p, "Left", 70, FACE)
+	local b, k = edesk.box, edesk.screenColors
+	b(g, 0, 0, 1, 0.05, hex("#697380"))
+	b(g, 0, 0.95, 1, 0.05, hex("#1B1F24"))
+	if kind == "Server" then
+		for i = 0, 5 do
+			b(g, 0.04 + i * 0.115, 0.2, 0.1, 0.6, hex("#1D2126"))
+			b(g, 0.05 + i * 0.115, 0.62, 0.02, 0.1, if (i + seed) % 5 == 0 then k.amber else k.green)
+		end
+		for i = 0, 3 do b(g, 0.76, 0.24 + i * 0.15, 0.13, 0.06, hex("#262B31")) end
+		b(g, 0.92, 0.3, 0.035, 0.36, if seed % 4 == 1 then k.blue else k.green, 0.4)
+	elseif kind == "Storage" then
+		for r1 = 0, 1 do for i = 0, 7 do
+			b(g, 0.03 + i * 0.118, 0.1 + r1 * 0.42, 0.107, 0.37, hex("#1D2126"))
+			b(g, 0.045 + i * 0.118, 0.14 + r1 * 0.42, 0.018, 0.08, if (i * 3 + r1 + seed) % 7 == 0 then k.amber else k.blue)
+		end end
+	elseif kind == "Switch" then
+		for r1 = 0, 1 do for i = 0, 11 do
+			b(g, 0.13 + i * 0.07, 0.2 + r1 * 0.34, 0.055, 0.26, hex("#14171B"))
+			b(g, 0.13 + i * 0.07, 0.13 + r1 * 0.68, 0.02, 0.06, if (i * 5 + r1 * 3 + seed) % 4 == 0 then k.amber else k.green)
+		end end
+		b(g, 0.03, 0.3, 0.05, 0.35, k.blue)
+	elseif kind == "PatchPanel" then
+		for i = 0, 11 do b(g, 0.06 + i * 0.075, 0.38, 0.055, 0.42, hex("#14171B")) b(g, 0.06 + i * 0.075, 0.14, 0.055, 0.14, kit.colors.white) end
+	else -- Blank
+		for i = 0, 11 do b(g, 0.1 + i * 0.068, 0.25, 0.04, 0.5, hex("#2E343B"), 0.4) end
+	end
+	return p
+end
+-- short loops from a patch panel down to the switch below it (closed racks)
+local function loops(z, yTop, yBottom, colors)
+	for i, c in colors do
+		local lz = z - 0.27 + (i - 1) * 0.54 / (#colors - 1)
+		span("PatchLoop", RX + 0.07, RX + 0.09, yBottom, yTop, lz - 0.009, lz + 0.009, c, nil, soft)
+	end
+end
+local W2 = hex("#D7DBE0")
+span("AccentWall", 8.97, 9, 0, H, -9.1, -4.1, ACCENT, nil, soft)
+span("Skirting", 8.94, 8.97, 0, 0.1, -9.1, -4.1, DARK, nil, soft)
+span("Skirting", 5.1, 9, 0, 0.1, -4.13, -4.1, DARK, nil, soft)
+span("Skirting", 6.35, 9, 0, 0.1, -9.1, -9.07, DARK, nil, soft)
+span("Skirting", 5.1, 5.13, 0, 0.1, -9.1, -5.65, DARK, nil, soft)
+local LAYOUT = {
+	{ { "PatchPanel", 1.84, 0.1 }, { "Switch", 1.68, 0.12 }, { "Blank", 1.55, 0.09 }, { "Server", 1.37, 0.15 }, { "Server", 1.2, 0.15 }, { "Server", 1.03, 0.15 }, { "Server", 0.86, 0.15 }, { "Storage", 0.54, 0.29 }, { "Storage", 0.22, 0.29 } },
+	{ { "Switch", 1.82, 0.12 }, { "Server", 1.64, 0.15 }, { "Server", 1.47, 0.15 }, { "Storage", 1.15, 0.29 }, { "Storage", 0.83, 0.29 }, { "Blank", 0.7, 0.1 }, { "Server", 0.52, 0.15 }, { "Server", 0.35, 0.15 }, { "Blank", 0.2, 0.12 } },
+	{ { "Blank", 1.84, 0.1 }, { "Server", 0.97, 0.15 }, { "Server", 0.8, 0.15 }, { "Storage", 0.48, 0.29 }, { "Blank", 0.2, 0.25 } },
+	{ { "PatchPanel", 1.84, 0.1 }, { "Switch", 1.68, 0.12 }, { "PatchPanel", 1.5, 0.1 }, { "Switch", 1.34, 0.12 }, { "Blank", 1.2, 0.1 }, { "Server", 1.02, 0.15 }, { "Server", 0.85, 0.15 }, { "Server", 0.68, 0.15 }, { "Storage", 0.36, 0.29 }, { "Blank", 0.2, 0.13 } },
+}
+local serverRoom = here
+for i, units in LAYOUT do
+	local open = i == 3
+	local z = -9.4 + i * RW
+	here = kit.group(if open then "ServerRackModel" else "Rack" .. i, serverRoom)
+	span("Plinth", RX + 0.03, RX1, 0, 0.12, z - 0.39, z + 0.39, hex("#15181C"))
+	span("RackTop", RX, RX1, 2.02, 2.1, z - 0.395, z + 0.395, RACK, "Metal")
+	span("RackFloor", RX, RX1, 0.12, 0.18, z - 0.395, z + 0.395, RACK, "Metal")
+	span("RackBack", RX1 - 0.03, RX1, 0.18, 2.02, z - 0.395, z + 0.395, RACK, "Metal")
+	for _, k in { -1, 1 } do
+		span("RackSide", RX, RX1 - 0.03, 0.18, 2.02, z + k * 0.38 - 0.015, z + k * 0.38 + 0.015, RACK, "Metal")
+		span("MountRail", RX + 0.07, RX + 0.1, 0.18, 2.02, z + k * 0.345 - 0.02, z + k * 0.345 + 0.02, STEEL, "Metal", soft)
+	end
+	for u, unit in units do gear(unit[1], z, unit[2], unit[3], u + i) end
+	-- header plate and status light
+	kit.text(span("RackPlate", RX - 0.012, RX, 2.03, 2.09, z - 0.1, z + 0.1, kit.colors.white, nil, soft), { text = "RACK " .. i, face = "Left", pps = 150, size = 0.95 })
+	span("StatusLight", RX - 0.012, RX, 2.045, 2.075, z + 0.2, z + 0.34, if open then AMBER else GREEN, "Neon", soft)
+	-- bundle from the tray into the roof
+	for k, c in { BLUE, W2, if open then RED else AMBER } do pole("RackDrop", 0.05, 0.5, 8.4, 2.35, z - 0.14 + k * 0.07, c, nil, soft) end
+	-- door: glass in a metal frame, hinge at the -Z edge
+	local hinge = cf(RX - 0.005, 0, z - 0.39, if open then -160 else 0)
+	local function d(n, y0, y1, z0, z1, color, material, e)
+		local p = { name = n, size = { 0.025, y1 - y0, z1 - z0 }, cf = hinge * kit.cf(-0.015, (y0 + y1) / 2, (z0 + z1) / 2), color = color, material = material, collide = false, shadow = false, parent = here }
+		for key, v in e or {} do p[key] = v end
+		return kit.part(p)
+	end
+	d("DoorGlass", 0.2, 1.96, 0.05, 0.73, hex("#8FB4C6"), "Glass", { transparency = 0.82 })
+	d("DoorFrame", 0.14, 0.2, 0, 0.78, RACK, "Metal")
+	d("DoorFrame", 1.96, 2.02, 0, 0.78, RACK, "Metal")
+	d("DoorFrame", 0.2, 1.96, 0, 0.05, RACK, "Metal")
+	d("DoorFrame", 0.2, 1.96, 0.73, 0.78, RACK, "Metal")
+	d("DoorGrip", 0.98, 1.16, 0.74, 0.77, STEEL, "Metal", { size = { 0.06, 0.18, 0.025 } })
+end
+loops(-8.6, 1.88, 1.74, { BLUE, BLUE, W2, AMBER, W2, BLUE, GREEN, W2 })
+loops(-6.2, 1.88, 1.74, { W2, AMBER, W2, BLUE, BLUE, W2, RED, BLUE })
+loops(-6.2, 1.54, 1.4, { BLUE, W2, W2, GREEN, AMBER, W2, BLUE, BLUE })
+
+-- the open rack: big patch panel on top, switch below, five patch cables between them
+do
+	local z = -7.0
+	here = serverRoom:FindFirstChild("ServerRackModel")
+	local PX = RX + 0.09
+	local top = span("MainPatchPanel", PX, RX1 - 0.1, 1.64, 1.81, z - 0.32, z + 0.32, GEAR)
+	local low = span("MainSwitch", PX, RX1 - 0.1, 1.16, 1.33, z - 0.32, z + 0.32, GEAR)
+	local mid = span("CableGuide", PX + 0.03, RX1 - 0.1, 1.35, 1.62, z - 0.32, z + 0.32, hex("#1B1F24"))
+	local gm = edesk.screen(mid, "Left", 70, hex("#1B1F24"))
+	for i = 0, 15 do edesk.box(gm, 0.03 + i * 0.06, 0.12, 0.03, 0.76, hex("#2B3138"), 0.4) end
+	local gt, gl = edesk.screen(top, "Left", 130, FACE), edesk.screen(low, "Left", 130, FACE)
+	for i, c in CABLES do
+		local u = 0.02 + (i - 1) * 0.194
+		edesk.box(gt, u, 0.06, 0.184, 0.34, kit.colors.white)
+		edesk.txt(gt, u + 0.008, 0.08, 0.168, 0.3, c[3], hex("#1A1D21"), "Center")
+		edesk.box(gt, u + 0.047, 0.48, 0.09, 0.42, hex("#0E1013"))
+		edesk.box(gl, u + 0.047, 0.1, 0.09, 0.42, hex("#0E1013"))
+		edesk.box(gl, u + 0.03, 0.68, 0.124, 0.18, c[2], 0.3)
+		-- the cable: one long part with the id as name, its ends and plugs are children of it
+		local pz = z - 0.32 + 0.64 * (u + 0.092)
+		local x, t = PX - 0.085, 0.024
+		local lean = (3 - i) * 0.012
+		-- a slack cable: upper half (the main part) and lower half meet a little further out
+		local tilt = math.deg(math.atan(0.05 / 0.18))
+		local main = at("Cable_" .. c[1], { 0.192, t, t }, cf(x - 0.025, 1.575, pz + lean, 0, 0, 90 - tilt), c[2], nil, { shape = "Cylinder", collide = false, shadow = false })
+		local function child(n, size, cx, cy, ry, rz, shape, color)
+			kit.part({ name = n, size = size, cf = cf(cx, cy, pz + lean * (if shape then 1 else 0), ry, 0, rz), color = color or c[2], shape = shape, collide = false, shadow = false, parent = main })
+		end
+		child("CableHalf", { 0.192, t, t }, x - 0.025, 1.395, 0, 90 + tilt, "Cylinder")
+		for _, e in { { 1.69, 1 }, { 1.28, -1 } } do
+			child("CableBend", { 0.056, t, t }, x + 0.018, e[1] - e[2] * 0.011, 0, e[2] * 45, "Cylinder")
+			child("CableEnd", { 0.05, t, t }, x + 0.05, e[1], 0, 0, "Cylinder")
+			child("Plug", { 0.045, 0.045, 0.042 }, PX - 0.02, e[1], 0, 0, nil, kit.colors.white)
+		end
+	end
+	for k, c in { BLUE, W2, AMBER, GREEN } do -- vertical bundle at the side of the rack
+		pole("SideBundle", 0.022, 1.1, RX + 0.035, 1.45, z + 0.315 + (k % 2) * 0.022, c, nil, soft)
+	end
+	for _, y in { 1.1, 1.5, 1.88 } do span("CableTie", RX + 0.018, RX + 0.052, y, y + 0.02, z + 0.3, z + 0.355, DARK, nil, soft) end
+end
+here = serverRoom
+
+-- ---------- cable trays under the ceiling ----------
+local TY = 2.56
+local function tray(axis, a0, a1, c, y, colors)
+	local function bar(n, b0, b1, c0, c1, y0, y1, color, material)
+		if axis == "x" then return span(n, b0, b1, y0, y1, c0, c1, color, material, soft) end
+		return span(n, c0, c1, y0, y1, b0, b1, color, material, soft)
+	end
+	bar("TrayRail", a0, a1, c - 0.18, c - 0.16, y, y + 0.09, STEEL, "Metal")
+	bar("TrayRail", a0, a1, c + 0.16, c + 0.18, y, y + 0.09, STEEL, "Metal")
+	local n = math.max(2, math.floor((a1 - a0) / 0.35))
+	for i = 0, n do local q = a0 + 0.02 + (a1 - a0 - 0.04) * i / n; bar("TrayRung", q - 0.015, q + 0.015, c - 0.16, c + 0.16, y, y + 0.02, STEEL, "Metal") end
+	for i, col in colors do
+		local q = c - 0.13 + (i - 1) * 0.26 / (#colors - 1)
+		bar("TrayCable", a0, a1, q - 0.024, q + 0.024, y + 0.02, y + 0.068, col)
+	end
+	for _, q in { a0 + 0.35, a1 - 0.35 } do for _, k in { -1, 1 } do bar("TrayHanger", q - 0.008, q + 0.008, c + k * 0.17 - 0.008, c + k * 0.17 + 0.008, y + 0.09, H, STEEL, "Metal") end end
+end
+tray("z", -9.05, -4.5, 8.4, TY, { BLUE, W2, AMBER, BLUE, GREEN })
+tray("x", 5.1, 8.22, -7.6, TY, { RED, GREEN, BLUE, AMBER, hex("#B57BFF") })
+for k, c in { AMBER, W2, DARK } do pole("UPSDrop", 0.045, 1.45, 8.4, 1.875, -4.72 + k * 0.065, c, nil, soft) end
+-- through the wall, then along the control room wall to the video wall
+for _, x in { 4.985, 5.115 } do
+	span("WallSleeve", x - 0.015, x + 0.015, TY - 0.05, TY - 0.02, -7.83, -7.37, DARK, nil, soft)
+	span("WallSleeve", x - 0.015, x + 0.015, TY + 0.13, TY + 0.16, -7.83, -7.37, DARK, nil, soft)
+	for _, k in { -1, 1 } do span("WallSleeve", x - 0.015, x + 0.015, TY - 0.05, TY + 0.16, -7.6 + k * 0.215 - 0.015, -7.6 + k * 0.215 + 0.015, DARK, nil, soft) end
+end
+tray("x", 4.58, 5.0, -7.6, TY, { RED, GREEN, BLUE, AMBER, hex("#B57BFF") })
+tray("z", -11.9, -7.42, 4.76, TY, { RED, GREEN, BLUE, AMBER, hex("#B57BFF") })
+
+-- ---------- air conditioner, UPS, extinguisher ----------
+span("Aircon", 6.3, 7.4, 0.06, 1.95, -4.68, -4.12, hex("#E6E8EA"))
+span("AirconFoot", 6.34, 7.36, 0, 0.06, -4.64, -4.14, DARK)
+do
+	local g = edesk.screen(span("AirconFront", 6.33, 7.37, 0.1, 1.92, -4.695, -4.68, hex("#E6E8EA"), nil, soft), "Front", 45, hex("#EEF0F1"))
+	edesk.box(g, 0.495, 0, 0.01, 1, hex("#B9BEC4"))
+	for i = 0, 9 do edesk.box(g, 0.06, 0.04 + i * 0.024, 0.88, 0.011, hex("#6B737C")) end
+	for i = 0, 13 do edesk.box(g, 0.06, 0.56 + i * 0.028, 0.88, 0.013, hex("#8A9199")) end
+	edesk.box(g, 0.1, 0.33, 0.3, 0.12, hex("#17392C"), 0.08)
+	edesk.txt(g, 0.12, 0.345, 0.26, 0.09, "21 °C", hex("#7DF0B4"), "Center")
+	edesk.txt(g, 0.56, 0.35, 0.34, 0.07, "Klima", hex("#5A626B"), "Center")
+end
+for _, x in { 7.1, 7.22 } do pole("CoolPipe", 0.06, H - 1.95, x, (H + 1.95) / 2, -4.3, if x < 7.2 then hex("#D98B5A") else kit.colors.white, nil, soft) end
+span("UPS", 8.2, 8.85, 0.05, 1.15, -4.95, -4.2, hex("#30363D"))
+span("UPSFoot", 8.24, 8.81, 0, 0.05, -4.91, -4.24, hex("#15181C"))
+do
+	local g = edesk.screen(span("UPSFront", 8.185, 8.2, 0.08, 1.12, -4.92, -4.23, hex("#30363D"), nil, soft), "Left", 80, hex("#3A4149"))
+	edesk.box(g, 0.12, 0.07, 0.76, 0.24, hex("#10202C"), 0.08)
+	edesk.txt(g, 0.16, 0.09, 0.4, 0.1, "USV", BLUE)
+	edesk.txt(g, 0.16, 0.19, 0.4, 0.09, "100 %", GREEN)
+	for i = 0, 3 do edesk.box(g, 0.6 + i * 0.062, 0.13, 0.045, 0.12, GREEN) end
+	for i = 0, 8 do edesk.box(g, 0.12, 0.42 + i * 0.055, 0.76, 0.025, hex("#1D2126")) end
+end
+pole("Extinguisher", 0.15, 0.5, 5.75, 0.75, -4.22, RED)
+pole("ExtinguisherNeck", 0.05, 0.1, 5.75, 1.05, -4.22, DARK, nil, soft)
+span("ExtinguisherGrip", 5.72, 5.9, 1.08, 1.11, -4.24, -4.2, DARK, nil, soft)
+
+-- ---------- tool trolley at the storage wall ----------
+do
+	local x0, x1, z0, z1 = 6.65, 7.35, -9.02, -8.58
+	for _, x in { x0 + 0.07, x1 - 0.07 } do for _, z in { z0 + 0.06, z1 - 0.06 } do at("Castor", { 0.04, 0.1, 0.1 }, cf(x, 0.05, z), hex("#17181A"), nil, { shape = "Cylinder" }) end end
+	span("Trolley", x0, x1, 0.1, 0.78, z0, z1, RED)
+	span("TrolleyTop", x0 - 0.02, x1 + 0.02, 0.78, 0.81, z0 - 0.02, z1 + 0.02, DARK)
+	for i, y in { 0.14, 0.32, 0.5, 0.64 } do
+		local h = if i < 3 then 0.16 else 0.12
+		span("Drawer", x0 + 0.03, x1 - 0.03, y, y + h, z1, z1 + 0.012, hex("#F0264F"), nil, soft)
+		span("DrawerGrip", x0 + 0.12, x1 - 0.12, y + h - 0.035, y + h - 0.015, z1 + 0.012, z1 + 0.03, STEEL, "Metal", soft)
+	end
+	at("PushBar", { 0.4, 0.03, 0.03 }, cf(x1 + 0.07, 0.72, (z0 + z1) / 2, 90), STEEL, "Metal", { shape = "Cylinder", collide = false })
+	at("Screwdriver", { 0.12, 0.03, 0.03 }, cf(6.8, 0.826, -8.72, 20), AMBER, nil, { shape = "Cylinder", collide = false })
+	at("ScrewdriverTip", { 0.12, 0.012, 0.012 }, cf(6.8, 0.826, -8.72, 20) * kit.cf(0.12, 0, 0), STEEL, "Metal", { shape = "Cylinder", collide = false })
+	span("Tester", 7.0, 7.1, 0.81, 0.85, -8.82, -8.65, YELLOW, nil, soft)
+	edesk.txt(edesk.screen(span("TesterScreen", 7.015, 7.085, 0.85, 0.853, -8.81, -8.75, DARK, nil, soft), "Top", 200, hex("#17392C")), 0.05, 0.1, 0.9, 0.8, "OK", GREEN, "Center")
+	for i, c in { BLUE, W2 } do pole("CableCoil", 0.2, 0.035, 7.23, 0.83 + (i - 1) * 0.036, -8.84, c, nil, soft); pole("CableCoilHole", 0.1, 0.002, 7.23, 0.849 + (i - 1) * 0.036, -8.84, DARK, nil, soft) end
+end
+
+-- ---------- wall shelf under the window with the label printer ----------
+span("WorkShelf", 5.1, 5.48, 0.82, 0.86, -8.65, -7.35, WOOD, "Wood")
+for _, z in { -8.5, -7.5 } do span("WorkShelfArm", 5.1, 5.42, 0.74, 0.82, z - 0.02, z + 0.02, DARK, "Metal", soft) end
+span("LabelPrinter", 5.16, 5.4, 0.86, 1.02, -8.1, -7.84, hex("#E6E8EA"))
+span("LabelPrinterLid", 5.17, 5.32, 1.02, 1.045, -8.09, -7.85, hex("#59616B"), nil, soft)
+span("LabelPrinterSlot", 5.4, 5.405, 0.9, 0.925, -8.06, -7.88, DARK, nil, soft)
+kit.text(span("Label", 5.4, 5.47, 0.905, 0.91, -8.05, -7.89, kit.colors.white, nil, soft), { text = "RACK 3", face = "Top", pps = 150 })
+span("LabelPrinterLight", 5.4, 5.406, 0.97, 0.985, -7.9, -7.87, GREEN, "Neon", soft)
+for i, c in { YELLOW, kit.colors.white } do at("LabelRoll", { 0.06, 0.1, 0.1 }, cf(5.28, 0.91, -7.74 + i * 0.09, 90), c, nil, { shape = "Cylinder", collide = false, shadow = false }) end
+span("Clipboard", 5.2, 5.42, 0.86, 0.872, -8.55, -8.25, hex("#8A5A3A"), nil, soft)
+span("ClipboardPaper", 5.215, 5.405, 0.872, 0.876, -8.52, -8.28, kit.colors.white, nil, soft)
+
+-- ---------- hook with ear protection between door and window ----------
+do
+	local x, z = 5.17, -5.75
+	kit.text(span("EarSign", 5.1, 5.112, 1.78, 1.96, z - 0.13, z + 0.13, hex("#2566B0"), nil, soft), { text = "LOUD! Ears on", face = "Right", color = kit.colors.white, pps = 150, size = 0.9 })
+	span("HookPlate", 5.1, 5.115, 1.62, 1.72, z - 0.04, z + 0.04, STEEL, "Metal", soft)
+	span("Hook", 5.115, 5.22, 1.655, 1.675, z - 0.012, z + 0.012, STEEL, "Metal", soft)
+	span("EarBand", x - 0.015, x + 0.015, 1.675, 1.695, z - 0.07, z + 0.07, DARK, nil, soft)
+	for _, k in { -1, 1 } do
+		at("EarBand", { 0.03, 0.14, 0.018 }, cf(x, 1.62, z + k * 0.083, 0, -k * 12), DARK, nil, soft)
+		at("EarCup", { 0.05, 0.12, 0.12 }, cf(x, 1.51, z + k * 0.085, 90), YELLOW, nil, { shape = "Cylinder", collide = false, shadow = false })
+		at("EarPad", { 0.03, 0.1, 0.1 }, cf(x, 1.51, z + k * 0.05, 90), DARK, nil, { shape = "Cylinder", collide = false, shadow = false })
+	end
+end
+
+-- the locked storage behind it (only seen from above)
+group("Storage")
+span("StorageShelf", 6.6, 8.9, 0.9, 0.95, -11.9, -11.3, STEEL, "Metal")
+span("StorageShelf", 6.6, 8.9, 1.8, 1.85, -11.9, -11.3, STEEL, "Metal")
+for _, x in { 6.62, 8.88 } do span("StorageSide", x - 0.02, x + 0.02, 0, 1.95, -11.9, -11.3, STEEL, "Metal") end
+for i, b in { { 7.0, 0 }, { 7.7, 0.95 }, { 8.4, 1.85 }, { 7.1, 1.85 }, { 8.3, 0 } } do span("Carton", b[1] - 0.28, b[1] + 0.28, b[2], b[2] + 0.42, -11.85, -11.38, if i % 2 == 0 then hex("#B98B54") else hex("#C79A63")) end
 
 -- ================= lobby, kitchen, meeting room =================
 group("Kitchen")
@@ -424,7 +734,8 @@ end
 lamp(-3.2, -2, 1.2, 0.3, 0.6, 18)
 lamp(0.6, -2, 1.2, 0.3, 0.5, 18)
 lamp(6.2, -2, 1.5, 0.3, 0.6, 18)
-lamp(6.3, -9, 0.3, 1.5, 0.5, 18)
+lamp(6.9, -7.9, 0.3, 1.3, 0.75, 16)
+lamp(6.9, -5.7, 0.3, 1.3, 0.75, 16)
 -- roof: cooling unit and a radio mast
 span("CoolingUnit", 6, 7.6, H + 0.34, H + 1.2, -9.5, -8.3, hex("#C6CBD1"), "Metal")
 span("CoolingGrille", 5.98, 6, H + 0.45, H + 1.1, -9.4, -8.4, DARK, nil, soft)
@@ -451,7 +762,7 @@ for _, x in { -4.4, 4 } do -- window ledges
 end
 
 group("Ground")
-span("Grass", -45, 50, -1, -0.03, -45, 11.5, hex("#6FA857"), "Grass")
+around("Grass", -45, 50, -1, -0.03, -45, 11.5, hex("#6FA857"), "Grass")
 span("GrassFar", -45, 50, -1, -0.03, 18.5, 45, hex("#6FA857"), "Grass")
 span("Street", -45, 50, -1, -0.05, 12, 18, hex("#4B4F55"), "Asphalt")
 span("Curb", -45, 50, -1, 0.0, 11.5, 12, hex("#A9ACAF"), "Concrete")
@@ -559,17 +870,22 @@ end
 local anchors = group("Anchors")
 local function anchor(tag, attrs, c, size) return kit.anchor(tag, attrs, c, anchors, size) end
 anchor("Waypoint", { Id = "BuildDesk" }, cf(0, 1.1, -7.6))
-anchor("Waypoint", { Id = "DeviceShelf" }, cf(4.1, 1.1, -6.9))
-anchor("Waypoint", { Id = "TestPhone" }, cf(2.2, 1.1, -6.3))
+frame = SHELF
+anchor("Waypoint", { Id = "DeviceShelf" }, cf(4.0, 1.1, -6.9))
+anchor("Interact", { Action = "Devices", Prompt = "Devices" }, cf(4.4, 1.2, -6.9))
+frame = CFrame.new()
+anchor("Waypoint", { Id = "ServerRack" }, cf(7.3, 1.1, -7.0))
+anchor("Interact", { Action = "ServerRack", Prompt = "ServerRack" }, cf(7.8, 1.3, -7.0))
+anchor("Waypoint", { Id = "TestPhone" }, cf(2.2, 1.1, -6.05))
 -- pivot the van to this one: on the ground, the van looks where the marker looks (to the building)
 anchor("Waypoint", { Id = "VanMusterstadt" }, cf(5.3, 0, 6.4))
 anchor("Interact", { Action = "BuildDesk", Prompt = "BuildDesk" }, cf(0, 1.0, -7.75))
-anchor("Interact", { Action = "Devices", Prompt = "Devices" }, cf(4.4, 1.2, -6.9))
 anchor("Interact", { Action = "TestPhone", Prompt = "TestPhone" }, cf(2.2, 1.0, -6.7))
 anchor("Interact", { Action = "ReturnHome", Prompt = "ReturnHome" }, cf(4.0, 1.2, 5.4))
 anchor("Spawn", { Id = "Musterstadt" }, cf(0, 0.9, 5))
 anchor("NPC", { Id = "Dispatcher" }, cf(-2.0, 0, -6.4, 190))
 anchor("Ambience", { Id = "ControlRoom" }, cf(0, H / 2, -8), { 10, H, 7.9 })
+anchor("Ambience", { Id = "ServerRoom" }, cf(7.05, H / 2, -6.6), { 3.9, H, 5 })
 anchor("Ambience", { Id = "Kitchen" }, cf(-3.5, H / 2, -2), { 3, H, 3.9 })
 anchor("Ambience", { Id = "Lobby" }, cf(3.5, H / 2, -2), { 11, H, 3.9 })
 anchor("Ambience", { Id = "Outside" }, cf(-2.5, 7, 9.7), { 37, 15, 19 })

@@ -31,7 +31,9 @@ test("shuffled keeps every card and leaves the list alone", function()
 		end
 	end
 	assert(#Logic.shuffled({}, seeded(1)) == 0)
-	assert(#Logic.shuffled({ 1, 2, 3 }, function() return 1 end) == 3)
+	assert(#Logic.shuffled({ 1, 2, 3 }, function()
+		return 1
+	end) == 3)
 end)
 
 test("every part has a hint and one of three mechanics", function()
@@ -156,6 +158,10 @@ test("the real game rules can be played with these helpers, twice in a row", fun
 				break
 			end
 			act({ type = "PlacePart", part = part })
+		end
+		for _, cable in Steps.cables do
+			assert(Steps.ofTrip(assert(state.trip)) == "WireRack")
+			act({ type = "PatchCable", cable = cable, port = cable })
 		end
 		act({ type = "ConnectDevice", device = "Radio", port = "Coffee" })
 		assert(assert(state.trip).mistakes == 1, "the coffee port is a mistake")

@@ -41,6 +41,8 @@ local C = {
 	wood = HEX("#9A6B43"),
 	glass = HEX("#BFE3F0"),
 	tyre = HEX("#1A1D21"),
+	silver = HEX("#C6CBD1"),
+	silverDark = HEX("#9BA2AB"),
 	signBlue = HEX("#1F5FBF"),
 	signYellow = HEX("#FFD23F"),
 	skin = HEX("#F2C29B"),
@@ -52,7 +54,15 @@ local ROAD_LENGTH = 6400 -- the near layer; the far layer moves slower
 local Cutscene = {}
 local screen: ScreenGui? = nil
 
-local function box(parent: Instance, x: number, y: number, w: number, h: number, color: Color3, z: number): Frame
+local function box(
+	parent: Instance,
+	x: number,
+	y: number,
+	w: number,
+	h: number,
+	color: Color3,
+	z: number
+): Frame
 	local frame = Instance.new("Frame")
 	frame.Position = UDim2.fromOffset(x, y)
 	frame.Size = UDim2.fromOffset(w, h)
@@ -94,7 +104,8 @@ local function mountain(parent: Instance, x: number, height: number, color: Colo
 	body.Rotation = 45
 	local cap = height * 0.26
 	local capSide = cap * math.sqrt(2)
-	local snow = box(parent, x - capSide / 2, GROUND - height + cap - capSide / 2, capSide, capSide, C.snow, z)
+	local snow =
+		box(parent, x - capSide / 2, GROUND - height + cap - capSide / 2, capSide, capSide, C.snow, z)
 	snow.Rotation = 45
 end
 local function tree(parent: Instance, x: number, z: number)
@@ -125,24 +136,36 @@ local function turbine(parent: Instance, x: number, height: number, z: number): 
 	return { blades = blades, speed = 60 + (x % 5) * 9 }
 end
 
+-- The red mark: a rounded square ring that is open at its upper right corner.
+local function ringMark(parent: Instance, x: number, y: number, size: number, ground: Color3, z: number)
+	local mark = box(parent, x, y, size, size, ground, z)
+	mark.BackgroundTransparency = 1
+	mark:SetAttribute("Logo", true)
+	round(box(mark, 0, 0, size, size, UIKit.colors.red, 1), 0.39)
+	round(box(mark, size * 0.19, size * 0.19, size * 0.62, size * 0.62, ground, 2), 0.32)
+	local gap = box(mark, size * 0.7225, size * 0.006, size * 0.4, size * 0.233, ground, 3)
+	gap.Rotation = -45
+end
+
+-- Silver, small word on the front door, big mark on the rear side.
 local function van(parent: Instance): (Frame, { Frame })
 	local car = box(parent, 520, 505, 470, 220, C.snow, 1)
 	car.BackgroundTransparency = 1
 	round(box(car, 18, 196, 440, 24, C.tyre, 1), 1).BackgroundTransparency = 0.7 -- shadow
-	round(box(car, 0, 10, 370, 170, C.line, 2), 0.1)
-	round(box(car, 300, 74, 166, 106, C.line, 2), 0.2)
-	local slope = box(car, 320, 32, 86, 90, C.line, 2)
+	round(box(car, 0, 10, 370, 170, C.silver, 2), 0.1)
+	round(box(car, 300, 74, 166, 106, C.silver, 2), 0.2)
+	local slope = box(car, 320, 32, 86, 90, C.silver, 2)
 	slope.Rotation = 32
 	round(box(car, 312, 40, 74, 56, C.glass, 3), 0.15)
 	-- the Lehrling looks out of the window
 	round(box(car, 336, 50, 34, 38, C.skin, 4), 0.5)
 	round(box(car, 334, 46, 38, 15, C.trunk, 5), 0.4)
 	round(box(car, 356, 66, 5, 6, C.tyre, 5), 1)
-	box(car, 0, 128, 464, 18, UIKit.colors.red, 4)
-	local side = box(car, 26, 44, 260, 70, C.line, 4)
-	side.BackgroundTransparency = 1
-	word(side, TEXT.brand, 58, UIKit.colors.red, 5)
-	side:SetAttribute("Logo", true)
+	box(car, 8, 164, 450, 12, C.silverDark, 3)
+	ringMark(car, 26, 26, 116, C.silver, 4)
+	local door = box(car, 304, 100, 138, 34, C.silver, 4)
+	door.BackgroundTransparency = 1
+	word(door, TEXT.brand, 28, C.tyre, 5):SetAttribute("Logo", true)
 	box(car, 298, 34, 3, 136, C.rockFar, 4)
 	round(box(car, 448, 100, 16, 22, C.lamp, 5), 0.3)
 	round(box(car, 0, 100, 10, 24, UIKit.colors.redDark, 5), 0.3)
@@ -177,7 +200,13 @@ local function draw(stage: Frame, home: boolean): Scene
 	end
 
 	for i, item in { { -150, 420 }, { 220, 560 }, { 560, 440 }, { 900, 600 }, { 1240, 400 }, { 1500, 260 } } do
-		mountain(far, fx(item[1]), item[2], if i % 2 == 0 then C.rock else C.rockFar, if i % 2 == 0 then 2 else 1)
+		mountain(
+			far,
+			fx(item[1]),
+			item[2],
+			if i % 2 == 0 then C.rock else C.rockFar,
+			if i % 2 == 0 then 2 else 1
+		)
 	end
 	local turbines: { Turbine } = {}
 	for i, x in { 2050, 2380, 2650, 2940, 3200 } do

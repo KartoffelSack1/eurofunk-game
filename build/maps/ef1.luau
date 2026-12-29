@@ -4,7 +4,7 @@ local fs = require("@lune/fs")
 local kit = require("../lib/kit")
 local F = require("../lib/furniture")
 local Text = require("../../src/shared/Text")
-local logo = if fs.isFile("build/lib/logo.luau") then require("../lib/logo") else nil
+local logo = require("../lib/logo")
 local edesk = if fs.isFile("build/lib/edesk.luau") then require("../lib/edesk") else nil
 local roblox = kit.roblox
 local CFrame, Vector3, Color3 = roblox.CFrame, roblox.Vector3, roblox.Color3
@@ -15,7 +15,7 @@ local rooms, posters = Text.signs.rooms, Text.signs.posters
 
 -- Words that only exist as signs in this map
 local T = {
-	brand = "eurofunk", claim = "Creating safety by technology.", desk = rooms.FrontDesk, comsol = "Com-Sol",
+	desk = rooms.FrontDesk, comsol = "Com-Sol",
 	cup1 = "Salzburg Company\nof the Year 2017", cup2 = "Training Company\nof the Year 2017",
 	flurfunk = "Flurfunk", flurfunkSub = "100% coverage, 0% encryption", up = "EF1 upstairs: coming soon", goblin = "IT-Sol field office",
 	betr = "Betriebsärztin", s1 = "Schulung 1", s2 = "Schulung 2", s3 = "Schulung 3", wc = rooms.Toilet, stairs = rooms.Stairs,
@@ -226,7 +226,7 @@ wall(5.5, 2.9, 34.6, 2.9, { ops = {
 	{ at = 19, w = 1.1, kind = "door", id = "Stiegenhaus", locked = true, sign = T.stairs, side = -1 },
 	{ at = 24, w = 1.2, kind = "door", id = "ComSol", glass = true, sign = T.comsol, side = -1, hinge = 1, open = 90 },
 	{ at = 27.4, w = 3.6, kind = "window", sill = 0.9, top = 2.4 } } })
-wall(10.15, 2.9, 10.15, 8.9) wall(15.95, 2.9, 15.95, 8.9) wall(22.3, 2.9, 22.3, 8.9, { t = 0.6 })
+wall(10.15, 2.9, 10.15, 8.9) wall(15.95, 2.9, 15.95, 8.9) wall(22.3, 3.12, 22.3, 8.7, { t = 0.6 })
 wall(30.4, -8, 30.4, 1.1)
 wall(34.5, -8, 34.5, 8.9, { t = 0.2, ops = { { at = 2, w = 1.25, kind = "door", id = "Garage", color = hex("#8D949D"), sign = rooms.LoadingBay, side = 1, signLeft = true, hinge = -1, open = 90 } } })
 
@@ -253,7 +253,8 @@ do
 		B(g, fr, { 3, 0.1, 0.14 }, { 0, 2.27, 0 }, K.dark, { collide = false }) B(g, fr, { 3, 0.14, 0.14 }, { 0, H - 0.07, 0 }, K.dark)
 		B(g, fr, { 2.9, 0.78, 0.04 }, { 0, 2.7, 0 }, K.glass, { material = "Glass", t = 0.6 })
 	end
-	F.sign(V * cf(0, 2.68, 0.09), G.Walls, { w = 2.2, h = 0.5, text = T.brand, bg = K.white, color = K.red, logo = true, glow = true, name = "EntranceSign" })
+	B(G.Walls, V, { 2.5, 0.7, 0.03 }, { 0, 2.72, 0.09 }, K.white, { collide = false, shadow = false, name = "EntranceSign" })
+	logo.full(V * cf(0, 2.72, 0.115), 0.58, G.Walls)
 	local mat = B(G.Lobby, V, { 2.5, 0.012, 1.9 }, { 0, 0.006, -1.1 }, hex("#3A3E45"), { material = "Fabric", collide = false, name = "Mat" })
 	F.draw(mat, "Top", { { 0.2, 0.35, 0.6, 0.3, text = "Servus!", color = K.white } })
 end
@@ -288,9 +289,9 @@ do
 	-- wooden slat wall with the big sign
 	B(g, O, { 4.5, 2.95, 0.04 }, { -0.95, 1.6, -7.3 }, hex("#6B4A32"), { material = "Wood", collide = false })
 	for i = 0, 27 do B(g, O, { 0.07, 2.95, 0.05 }, { -3.12 + i * 0.161, 1.6, -7.26 }, hex("#C49A6C"), { collide = false, material = "Wood" }) end
-	F.sign(cf(-0.95, 2.35, -7.2), g, { w = 3.6, h = 0.9, text = T.brand, bg = K.white, color = K.red, logo = true, glow = true, size = 0.9, name = "LobbySign", depth = 0.06 })
-	F.sign(cf(-0.95, 1.7, -7.2), g, { w = 3.0, h = 0.27, text = T.claim, bg = K.dark, color = K.white, glow = true, name = "Claim" })
-	B(g, O, { 3.6, 0.03, 0.05 }, { -0.95, 1.875, -7.17 }, K.red, { material = "Neon", collide = false })
+	B(g, O, { 4.1, 1.36, 0.06 }, { -0.95, 2.2, -7.2 }, K.white, { collide = false, shadow = false, name = "LobbySign" })
+	logo.full(cf(-0.95, 2.2, -7.155), 1.08, g, { depth = 0.04 })
+	B(g, O, { 4.1, 0.03, 0.05 }, { -0.95, 1.5, -7.19 }, hex("#FFE9C4"), { material = "Neon", collide = false })
 	-- front desk: lower staff side, high guest side, round left end
 	local d = kit.group("FrontDesk", g)
 	local D = cf(-0.4, 0, -5.8)
@@ -397,6 +398,7 @@ do
 	F.plant(cf(7.65, 0, -11.0), g, { kind = "palm", h = 2 }) F.plant(cf(7.75, 0, -4.05), g, { h = 1.7 }) F.plant(cf(1.65, 0, -7.0), g, { kind = "snake" })
 	F.poster(cf(6.2, 1.75, -3.7, 180), g, { w = 0.9, h = 1.25, title = posters[1], bg = K.red, art = { { 0.3, 0.55, 0.3, 0.22, bg = K.white, corner = 0.15 }, { 0.58, 0.6, 0.13, 0.12, bg = K.white, corner = 0.3 }, { 0.33, 0.56, 0.24, 0.04, bg = C.soil } } })
 	-- magazine rack
+	for _, x in { 2.53, 3.47 } do B(g, O, { 0.04, 1.6, 0.26 }, { x, 0.8, -3.95 }, K.dark) end
 	for i = 0, 2 do B(g, O, { 0.9, 0.03, 0.22 }, { 3.0, 0.55 + i * 0.4, -3.95 }, C.oak, { rx = 20, collide = false, material = "Wood" }) end
 end
 
@@ -435,7 +437,7 @@ do
 	F.plant(L * cf(-1.02, 1.618, -0.22), g, { kind = "small", h = 0.26 })
 	F.sign(L * cf(-1.45, 2.24, -0.29), g, { w = 1.5, h = 0.62, text = T.laptop, bg = C.yellow, color = K.dark, name = "LaptopSign", size = 0.86, depth = 0.03 })
 	F.coffeeMachine(L * cf(0, 0.945, -0.02), g)
-	F.sign(L * cf(0, 2.08, -0.29), g, { w = 1.35, h = 0.17, text = T.price, bg = K.dark, color = K.white, name = "PriceSign", depth = 0.02 })
+	F.sign(L * cf(0.14, 2.08, -0.29), g, { w = 1.3, h = 0.17, text = T.price, bg = K.dark, color = K.white, name = "PriceSign", depth = 0.02 })
 	F.cheapBeans(L * cf(-0.38, 0.945, 0.03, 8), g) F.cheapBeans(L * cf(-0.6, 0.945, -0.03, -6), g) F.cheapBeans(L * cf(-0.82, 0.945, 0.02, 5), g)
 	F.cheapBeans(L * cf(-0.5, 0.945, -0.17, 3), g) F.cheapBeans(L * cf(-1.08, 0.945, 0, 24), g, { lying = true })
 	for i = 0, 4 do F.mug(L * cf(0.75 + i * 0.13, 0.945, -0.1 + (i % 2) * 0.13, i * 50), g, ({ K.red, K.white, C.sky, C.yellow, K.grey })[i + 1]) end
@@ -472,9 +474,10 @@ do
 	F.poster(cf(31.8, 1.75, 2.81, 180), g, { w = 0.95, h = 1.3, title = posters[2], bg = hex("#2F5D7C") })
 	F.poster(cf(17.8, 1.75, -7.31), g, { w = 0.95, h = 1.3, title = posters[8], bg = hex("#24705A"), art = { { 0.42, 0.5, 0.16, 0.24, text = ";", color = K.white } } })
 	-- benefits: everything sounds like magic, only one box is ticked
-	local ben = B(g, O, { 1.7, 1.55, 0.03 }, { 21.4, 1.87, 2.81 }, K.dark, { ry = 180, collide = false, name = "BenefitsPoster" })
+	local bp = Text.benefits.posters
+	local ben = B(g, O, { 1.7, 1.55, 0.03 }, { 21.1, 1.87, 2.81 }, K.dark, { ry = 180, collide = false, name = "BenefitsPoster" })
 	local list = { { 0.012, 0.013, 0.976, 0.974, bg = hex("#FFF6DC") }, { 0.012, 0.013, 0.976, 0.25, bg = K.red }, { 0.04, 0.03, 0.92, 0.13, text = "OUR LEGENDARY BENEFITS", color = K.white }, { 0.04, 0.165, 0.92, 0.075, text = "Songs will be written about them.", color = hex("#FFE9A8"), bold = false } }
-	for i, line in { "Fruit basket: one apple, blessed by the board", "Parking space, sometimes with a view", "Free tap water, now even wetter", "Chairs. For sitting. Included!", "Free gym" } do
+	for i, line in { bp[1], bp[2], bp[3], bp[4], "Free gym" } do
 		local y, gym = 0.29 + (i - 1) * 0.118, i == 5
 		if gym then y += 0.012 table.insert(list, { 0.03, y - 0.012, 0.94, 0.172, bg = hex("#CDEFD9"), corner = 0.1 }) end
 		local bh = gym and 0.13 or 0.085
@@ -484,7 +487,7 @@ do
 		table.insert(list, { gym and 0.21 or 0.16, y, gym and 0.5 or 0.8, gym and 0.148 or 0.1, text = line, align = "Left", bold = gym })
 	end
 	F.draw(ben, "Back", list)
-	B(g, O, { 1.2, 0.03, 0.05 }, { 21.4, 2.72, 2.78 }, hex("#FFF3D8"), { material = "Neon", collide = false })
+	B(g, O, { 1.2, 0.03, 0.05 }, { 21.1, 2.72, 2.78 }, hex("#FFF3D8"), { material = "Neon", collide = false })
 	F.sign(cf(8.31, 2.3, -4.5, 90), g, { w = 1.2, h = 0.3, text = rooms.CoffeeKitchen .. " >", bg = K.dark, color = K.white, name = "KitchenArrow" })
 	-- sockets (two small dots on a plate), one part each
 	local function socket(x, z, ry) local p = B(g, cf(x, 0.32, z, ry), { 0.17, 0.09, 0.015 }, { 0, 0, 0 }, K.white, { collide = false, name = "Socket" }) F.draw(p, "Back", { { 0.08, 0.15, 0.36, 0.7, bg = C.steel, corner = 0.5 }, { 0.56, 0.15, 0.36, 0.7, bg = C.steel, corner = 0.5 } }) end
@@ -570,8 +573,8 @@ do
 		B(rf, Q, { 0.3, 0.005, 0.215 }, { p[1], p[2], p[3] }, C.paper, { ry = p[4], collide = false })
 	end
 	B(rf, Q, { 0.215, 0.3, 0.004 }, { 0.12, 0.68, 0.225 }, C.paper, { rx = -4, rz = 5, collide = false }) -- one is just falling
-	F.sign(Q * cf(0, 1.86, -0.24), rf, { w = 1.3, h = 0.2, text = T.refund, bg = K.dark, color = K.white, name = "RefundSign", size = 0.8 })
-	F.sign(Q * cf(0, 1.67, -0.24), rf, { w = 1.3, h = 0.18, text = T.refundSub, bg = C.yellow, color = K.dark, name = "RefundStatus", size = 0.8 })
+	F.sign(Q * cf(0, 1.86, -0.24), rf, { w = 1.3, h = 0.2, text = T.refund, bg = K.dark, color = K.white, name = "RefundSign", size = 0.62 })
+	F.sign(Q * cf(0, 1.67, -0.24), rf, { w = 1.3, h = 0.18, text = T.refundSub, bg = C.yellow, color = K.dark, name = "RefundStatus", size = 0.62 })
 	-- workbench along the right wall, user stands on the left (-x) side
 	local b = kit.group("Workbench", g)
 	local W = cf(33.98, 0, 5.9, -90) -- local X = +z, local +Z = -x
@@ -696,7 +699,8 @@ do
 	B(g, O, { 0.04, 0.8, 2.4 }, { 49.82, 1.42, -1.2 }, hex("#454C56"), { collide = false }) for i = 0, 7 do B(g, O, { 0.03, 0.2 + (i % 3) * 0.1, 0.05 }, { 49.78, 1.45, -2.2 + i * 0.28 }, ({ K.red, C.yellow, C.steel })[i % 3 + 1], { collide = false }) end
 	B(g, O, { 0.3, 0.24, 0.5 }, { 49.4, 1.05, -0.6 }, K.red, { collide = false }) B(g, O, { 0.04, 0.03, 0.2 }, { 49.4, 1.19, -0.6 }, K.dark, { collide = false })
 	for i = 0, 2 do Cyl(g, O, 0.66, 0.2, { 49.4, 0.1 + i * 0.21, -7.2 }, K.dark) Cyl(g, O, 0.36, 0.205, { 49.4, 0.1 + i * 0.21, -7.2 }, C.steel, { collide = false }) end
-	F.sign(cf(42, 2.45, 8.73, 180), g, { w = 3.6, h = 0.7, text = T.brand, bg = K.white, color = K.red, logo = true, name = "GarageSign" })
+	B(g, O, { 3.6, 1.15, 0.03 }, { 42, 2.35, 8.73 }, K.white, { collide = false, shadow = false, name = "GarageSign" })
+	logo.full(cf(42, 2.35, 8.7, 180), 0.95, g)
 	F.poster(cf(39.2, 1.7, 8.73, 180), g, { w = 0.9, h = 1.2, title = "Loading order: desk, tools, snacks.", sub = "Snacks first is also fine.", bg = hex("#2F3A4A") })
 	for _, x in { 38, 46 } do B(g, O, { 0.08, 0.08, 16.4 }, { x + 1.4, 3.12, 0.4 }, C.steel, { collide = false }) end -- cable tray
 end
@@ -710,12 +714,14 @@ do
 	-- name pillar
 	local P = cf(-5.4, -0.02, 6.6, -20)
 	B(g, P, { 0.9, 2.6, 0.24 }, { 0, 1.3, 0 }, K.white) B(g, P, { 0.92, 0.12, 0.26 }, { 0, 0.06, 0 }, K.dark, { collide = false }) B(g, P, { 0.07, 2.6, 0.26 }, { -0.42, 1.3, 0 }, K.red, { collide = false })
-	F.sign(P * cf(0.03, 1.95, 0.13), g, { w = 0.76, h = 0.26, text = T.brand, bg = K.white, color = K.red, logo = true, depth = 0.02, size = 0.95 }) F.sign(P * cf(0.03, 1.35, 0.13), g, { w = 0.7, h = 0.5, text = "EF1", bg = K.white, depth = 0.02 })
+	logo.mark(P * cf(0.03, 2.05, 0.13), 0.6, g)
+	F.sign(P * cf(0.03, 1.35, 0.13), g, { w = 0.7, h = 0.5, text = "EF1", bg = K.white, depth = 0.02 })
 	-- bench, flags, planters
 	local N = cf(3.4, -0.02, 4.6, 200)
 	for i = 0, 2 do B(g, N, { 1.7, 0.05, 0.13 }, { 0, 0.45, -0.15 + i * 0.15 }, C.oak, { material = "Wood", shadow = true }) end for _, x in { -0.65, 0.65 } do B(g, N, { 0.07, 0.43, 0.42 }, { x, 0.21, 0 }, K.dark) end
 	for i, x in { -10.6, -11.8 } do
-		Cyl(g, O, 0.09, 6.5, { x, 3.25, 7.5 }, C.steel) B(g, O, { 0.95, 2.3, 0.03 }, { x + 0.53, 5.2, 7.5 }, i == 1 and K.red or K.white, { material = "Fabric", collide = false })
+		Cyl(g, O, 0.09, 6.5, { x, 3.25, 7.5 }, C.steel) B(g, O, { 0.95, 2.3, 0.03 }, { x + 0.53, 5.2, 7.5 }, K.white, { collide = false, name = "Flag" })
+		logo.mark(cf(x + 0.53, 5.75, 7.5), 0.66, g, { depth = 0.05 }) -- goes through the cloth, so it shows on both sides
 	end
 	for _, p in { { -2.6, 1.2 }, { 2.6, 3.0 } } do B(g, O, { 0.6, 0.5, 0.6 }, { p[1], 0.23, p[2] }, K.dark) F.ball(g, O, 0.75, { p[1], 0.8, p[2] }, C.leaf, { material = "Grass", collide = false }) end
 	-- invisible border

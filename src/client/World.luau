@@ -8,6 +8,7 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Economy = require(Shared:WaitForChild("Economy"))
 local Steps = require(Shared:WaitForChild("Steps"))
 local Text = require(Shared:WaitForChild("Text"))
 local Types = require(Shared:WaitForChild("Types"))
@@ -23,8 +24,8 @@ local CHAT_DISTANCE = 7
 local DOOR_OPEN_AT, DOOR_CLOSE_AT = 9, 12 -- studs
 local DOOR_SECONDS = 0.45
 local DOOR_ANGLE = math.rad(95)
-local LOCKED_SECONDS = 4
-local CABLES = { "Uplink", "Desk", "Radio", "Phone", "VideoWall" }
+local NOTE_SECONDS = 4
+local NOTE_NEAR = 20 -- studs
 local SCREEN_ON, SCREEN_OFF = Color3.fromHex("#7FC8FF"), Color3.fromHex("#0B0D10")
 local GHOST = 0.12 -- how much of a missing part is visible
 
@@ -44,10 +45,6 @@ local doors: { [Instance]: Door } = {}
 
 -- Prompts ------------------------------------------------------------------------------------
 
-local function reached(state: State, step: string): boolean
-	return (Steps.index(state.step) or 0) >= (Steps.index(step) or math.huge)
-end
-
 local function tripAt(step: string): (State) -> boolean
 	return function(state)
 		return state.trip ~= nil and state.place == "Musterstadt" and Steps.ofTrip(state.trip) == step
@@ -64,10 +61,15 @@ local USEFUL: { [string]: (State) -> boolean } = {
 	["Talk:FrontDesk"] = atStep("MeetFrontDesk"),
 	["Talk:ComSolLead"] = atStep("GoComSol"),
 	DeskFit = function(state)
-		return state.place == "EF1" and reached(state, "DeskFit")
+		if state.place ~= "EF1" then
+			return false
+		end
+		-- while buying the laptop another desk only helps when the money is short
+		local short = state.step == "BuyLaptop" and state.money < (Economy.laptopCost(state.laptop) or 0)
+		return state.step == "DeskFit" or state.step == "Done" or short
 	end,
 	HearFlurfunk = function(state)
-		return state.place == "EF1" and reached(state, "HearFlurfunk")
+		return state.place == "EF1" and (state.step == "HearFlurfunk" or state.step == "Done")
 	end,
 	AcceptTrip = function(state)
 		return state.place == "EF1"
@@ -198,45 +200,50 @@ local function addChat(marker: Instance)
 	end
 end
 
--- Locked doors -------------------------------------------------------------------------------
+-- Notes above a thing: locked doors and the locked laptop -------------------------------------------------------------------------------
 
-local lockedSign: BillboardGui? = nil
-local lockedLabel: TextLabel? = nil
-local lockedToken = 0
-local lastReason = 0
+local noteSign: BillboardGui? = nil
+local noteLabel: TextLabel? = nil
+local noteToken = 0
 
-local function showLocked(owner: Instance)
-	local gui, label = lockedSign, lockedLabel
+local function showNote(owner: Instance, text: string)
+	local gui, label = noteSign, noteLabel
 	if gui == nil or label == nil then
 		local new = Instance.new("BillboardGui")
-		new.Name = "LockedReason"
+		new.Name = "WorldNote"
 		new.Size = UDim2.fromOffset(280, 92)
 		new.StudsOffset = Vector3.new(0, 3, 0)
 		new.AlwaysOnTop = true
 		new.ResetOnSpawn = false
 		local panel = UIKit.panel({ Size = UDim2.fromScale(1, 1), padding = 10, Parent = new })
-		label = UIKit.label({
+		local words = UIKit.label({
 			Size = UDim2.fromScale(1, 1),
 			TextXAlignment = Enum.TextXAlignment.Center,
 			Parent = panel,
 		})
 		new.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
-		lockedSign, lockedLabel, gui = new, label, new
+		noteSign, noteLabel, gui, label = new, words, new, words
 	end
-	-- any reason except the one shown last
-	local count = #Text.lockedDoors
-	lastReason = (lastReason + math.random(1, math.max(count - 1, 1)) - 1) % count + 1
-	assert(label).Text = Text.lockedDoors[lastReason]
+	assert(label).Text = text
 	assert(gui).Adornee = owner :: any
 	assert(gui).Enabled = true
-	Bus.fire("Sound", "locked")
-	lockedToken += 1
-	local token = lockedToken
-	task.delay(LOCKED_SECONDS, function()
-		if token == lockedToken then
+	noteToken += 1
+	local token = noteToken
+	task.delay(NOTE_SECONDS, function()
+		if token == noteToken then
 			assert(gui).Enabled = false
 		end
 	end)
+end
+
+local lastReason = 0
+
+local function showLocked(owner: Instance)
+	-- any reason except the one shown last
+	local count = #Text.lockedDoors
+	lastReason = (lastReason + math.random(1, math.max(count - 1, 1)) - 1) % count + 1
+	showNote(owner, Text.lockedDoors[lastReason])
+	Bus.fire("Sound", "locked")
 end
 
 local function addLockedDoor(tagged: Instance)
@@ -477,7 +484,7 @@ local function findPieces()
 			pieceModels[inst.Name] = inst
 		elseif inst.Name == "ServerRackModel" then
 			serverRack = inst
-			for _, id in CABLES do
+			for _, id in Steps.cables do
 				local found: { Piece } = {}
 				for _, cable in inst:GetDescendants() do
 					if cable.Name == "Cable_" .. id then
@@ -580,6 +587,24 @@ local function showLaptop(open: boolean)
 	end
 end
 
+local timesLocked = 0
+
+-- The laptop can also be locked from far away with the HUD: then the note is above the player.
+local function showLaptopLocked()
+	local character = Players.LocalPlayer.Character
+	local owner: Instance? = if character then character:FindFirstChild("Head") else nil
+	local screen = screens[1]
+	if screen and character then
+		if (character:GetPivot().Position - screen.part.Position).Magnitude < NOTE_NEAR then
+			owner = screen.part
+		end
+	end
+	if owner then
+		timesLocked += 1
+		showNote(owner, Text.laptopLocked[(timesLocked - 1) % #Text.laptopLocked + 1])
+	end
+end
+
 -- Start --------------------------------------------------------------------------------------
 
 local function eachTagged(tag: string, add: (Instance) -> ())
@@ -636,10 +661,16 @@ local function setup()
 		busy = on == true
 		refreshPrompts()
 	end)
-	Store.subscribe(function(state)
+	busy = UIKit.isBusy()
+	Store.subscribe(function(state, effects)
 		refreshPrompts()
 		showPieces(state)
 		showLaptop(state.laptopOpen == true)
+		for _, effect in effects do
+			if effect.type == "LaptopLocked" then
+				showLaptopLocked()
+			end
+		end
 	end)
 	task.spawn(watch)
 end

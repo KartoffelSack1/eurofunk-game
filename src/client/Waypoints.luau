@@ -23,6 +23,14 @@ local RETRY_FAILED = 4
 local ARRIVED = 7
 local TOO_FAR = 1000 -- the target is in the other town: a teleport is still on its way
 local MARKER_HEIGHT = 7
+-- a target close to furniture may have no free floor: then the floor around it is tried
+local GOAL_OFFSETS = {
+	Vector3.zero,
+	Vector3.new(0, 0, 3),
+	Vector3.new(0, 0, -3),
+	Vector3.new(3, 0, 0),
+	Vector3.new(-3, 0, 0),
+}
 
 type Arrow = { left: Part, right: Part }
 
@@ -185,16 +193,23 @@ local function compute(from: Vector3, goal: BasePart)
 		AgentHeight = 5,
 		AgentCanJump = false,
 	})
-	local ok = pcall(function()
-		path:ComputeAsync(onFloor(from), onFloor(goal.Position))
-	end)
+	local found = false
+	for _, offset in GOAL_OFFSETS do
+		local ok = pcall(function()
+			path:ComputeAsync(onFloor(from), onFloor(goal.Position + offset))
+		end)
+		found = ok and path.Status == Enum.PathStatus.Success
+		if found or goal ~= target then
+			break
+		end
+	end
 	computing = false
 	if goal ~= target then
 		nextTry = 0 -- the goal changed while we were searching
 		return
 	end
 	routeFor = goal
-	failed = not ok or path.Status ~= Enum.PathStatus.Success
+	failed = not found
 	route = if failed then {} else resample(path:GetWaypoints())
 	nextTry = os.clock() + (if failed then RETRY_FAILED else RETRY)
 end
