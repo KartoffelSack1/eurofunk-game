@@ -1,0 +1,69 @@
+# Build contract (first playable piece)
+
+Private game, never publish. No employee names, no customer names, no photos, no secrets of the real building.
+Scale: 1 m = 3.571 studs. Style: blocky, friendly, clean. Brand red #E4003B, grey #8A9099, near-black #1A1D21, white.
+The word "eurofunk" is written as plain text for now (attribute `Logo=true` on every sign so a real logo can replace it).
+Text language: simple English with German work words. ALL player-visible text lives in `src/shared/Text.luau`.
+Luau `--!strict`. In `src/shared` only pure modules: no `game`, `Instance`, `task`, `os.clock`; string requires (`require("./Types")`). Client and server
+code reach shared through `require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("X"))`.
+Every agent edits ONLY its own files. No git commands.
+
+## Data flow
+Pure reducer `src/shared/Game.luau`:
+- `Game.new(): State`
+- `Game.apply(state: State, action: Action, now: number): (State, {Effect})` never mutates, never errors on junk input; an invalid action returns the same state and `{}`.
+Server holds the state, applies client actions, fires effects. Client never decides money.
+Remotes (created by the server in ReplicatedStorage.Remotes): `Action` RemoteEvent client->server (action), `State` RemoteEvent server->client (state, effects).
+Client `Store.luau`: `Store.get(): State?`, `Store.subscribe(fn(state, effects)) -> unsubscribe`, `Store.send(action)`.
+
+## Steps, in order, with waypoint
+| step | leaves the step when | waypoint id |
+|---|---|---|
+| MeetFrontDesk | Talk{npc="FrontDesk"} | FrontDesk |
+| GoComSol | Talk{npc="ComSolLead"} | ComSol |
+| DeskFit | FinishDeskFit accepted once | ComSolBench |
+| BuyLaptop | BuyUpgrade{id="Laptop"} level 1 | (phone, no waypoint) |
+| HearFlurfunk | HearFlurfunk | CoffeeKitchen |
+| LoadVan | AcceptTrip | LoadingBay |
+| BuildDesk | all 7 PartIds placed in order Frame,RackBody,Backbone,Top,Touchscreen,Monitors,LightBar | BuildDesk |
+| ConnectDevices | Radio and Phone connected | DeviceShelf |
+| TestCall | AnswerCall, LocateCall{place="OldOak"}, SendUnit{unit="Fire"} | TestPhone |
+| GoHome | ReturnHome | VanMusterstadt |
+| Done | stays; free play, DeskFit and trips repeatable | none |
+
+## Actions
+Talk{npc}; StartDeskFit{level}; FinishDeskFit{level, mistakes}; CancelDeskFit; BuyUpgrade{id}; HearFlurfunk; AcceptTrip;
+PlacePart{part} (wrong order = +1 mistake, not placed); ConnectDevice{device, port} (port must equal device, else +1 mistake);
+AnswerCall; LocateCall{place} (wrong = +1 mistake); SendUnit{unit} (wrong = +1 mistake); ReturnHome; SetSetting{key, value}.
+Server checks: FinishDeskFit only after StartDeskFit and at least 4 s later; AcceptTrip from step LoadVan or Done.
+
+## Effects
+Reward{money, xp, reason}; StepChanged{step}; Teleport{to: Place}; Stars{stars, what="DeskFit"|"Trip"}; Mistake{what}; PartPlaced{part}; DeviceConnected{device}; CallAnswered; UnitSent; UpgradeBought{id, level}; NotEnough{need}; Flurfunk{index}.
+
+## Economy (first piece)
+DeskFit pays 10/20/35 for level 1/2/3 times (1 + 0.25*laptop), stars: 3 with 0 mistakes, 2 with 1-2, else 1. Laptop costs floor(10*1.25^level), max 10.
+Trip pays 100 per star, XP 30 per star; DeskFit XP 10. Trip stars: 3 with at most 1 mistake, 2 with at most 4, else 1. Finishing the test call sets stars and pays.
+
+## Map contract
+Built by lune scripts in `build/maps/*.luau` with `build/lib/kit.luau` into `assets/maps/*.rbxmx` (one Folder/Model per file). All parts Anchored.
+EF1 door origin = (0,0,0), floor top at y=0. Musterstadt origin = (2000,0,0) (its entrance door), floor top y=0. +X right, +Z towards the viewer of the plan.
+Anchors are invisible non-colliding Parts, tagged with CollectionService:
+- tag `Waypoint`, attribute `Id` = waypoint ids above. EF1: FrontDesk, ComSol, ComSolBench, CoffeeKitchen, LoadingBay. Musterstadt: BuildDesk, DeviceShelf, TestPhone, VanMusterstadt.
+- tag `Interact`, attributes `Action`, `Prompt` (key in Text.prompts), position where the prompt shows. Values: `Talk:FrontDesk`, `Talk:ComSolLead`, `DeskFit`, `HearFlurfunk`, `AcceptTrip`, `BuildDesk`, `Devices`, `TestPhone`, `ReturnHome`.
+- tag `Spawn`, attribute `Id` = `EF1` or `Musterstadt`; also a SpawnLocation at EF1 outside the door.
+- tag `Ambience`, attribute `Id` = Lobby, Office, Kitchen, Garage, ControlRoom, Outside; a big invisible box covering the area.
+- tag `NPC`, attributes `Id` (FrontDesk, ComSolLead, Colleague1, Colleague2, GoblinHero, Dispatcher), a floor marker facing where the NPC looks; NPC models are created by the client.
+- Locked doors: tag `LockedDoor`, attribute `Room`. Working doors: tag `Door`, a Model with `Leaf` part that is opened by the client/server code.
+Musterstadt contains Model `BuildDesk` with 7 child Models named exactly as PartId, complete and in final position; the client hides them and reveals each one when placed. Device models `Radio`, `Phone` and ports as parts tagged `Port`, attribute `Id` = Radio/Phone. The video wall main part is named `VideoWall`.
+`assets/maps/Van.rbxmx`: Model `Van`, PrimaryPart `Base`, pivot on the ground, facing -Z, side parts named `SideLeft`, `SideRight` with the lettering.
+
+## Client modules (src/client), each returns { start = function() }
+`init.client.luau` starts them in this order: Store, Sound, UIKit users (Hud, Phone, Result), Waypoints, World (doors, prompts, NPCs, ambience), Dialog, DeskFit, Trip.
+Event bus `src/client/Bus.luau`: `Bus.on(name, fn)`, `Bus.fire(name, ...)`. Names: `Interact` (action string), `OpenPhone`, `Dialog` (npc id), `OpenDeskFit`, `OpenBuildDesk`, `OpenDevices`, `OpenTestPhone`, `Sound` (sound key), `UiBusy` (boolean; HUD hides while true).
+`UIKit.luau` API: `UIKit.screen(name, order) -> ScreenGui`; `UIKit.panel(props)`, `UIKit.label(props)`, `UIKit.button(props, onClick)`, `UIKit.icon(...)`; `UIKit.tween(inst, seconds, goals)` (respects reducedMotion); `UIKit.colors`, `UIKit.sizes`. Text never under 16, buttons at least 56 high on touch, bottom corners stay free for thumbstick and jump. Drag must work with mouse AND touch.
+Sound keys: click, step, door, locked, correct, wrong, done, coin, upgrade, promotion, phone, plug, van, meow, cheer.
+
+## Text and files
+Shared text: `src/shared/Text.luau` with tables `prompts` (key -> string), `steps` (StepId -> {title, hint}), `dialog` (npc id -> {lines}), `flurfunk` (list), `signs`, `call`.
+UI modules keep their own few extra strings in one table at the top of their file.
+Shared desk model: `build/lib/edesk.luau`, API `edesk.build(cf, parent, opts?) -> Model` with the 7 PartId child Models, origin = floor centre, operator side towards +Z.

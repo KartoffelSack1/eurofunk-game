@@ -1,0 +1,26 @@
+{
+  "name": "eurofunk-game",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": { "Shared": { "$path": "src/shared" } },
+    "ServerScriptService": {
+      "Server": { "$path": "src/server" },
+      "Vendor": { "$path": "src/vendor" }
+    },
+    "StarterPlayer": {
+      "StarterPlayerScripts": { "Client": { "$path": "src/client" } }
+    },
+    "Workspace": {
+      "$properties": { "StreamingEnabled": false },
+      "Map": {
+        "$className": "Folder",
+        "EF1": { "$path": "assets/maps/EF1.rbxmx" },
+        "Musterstadt": { "$path": "assets/maps/Musterstadt.rbxmx" },
+        "Van": { "$path": "assets/maps/Van.rbxmx" }
+      }
+    },
+    "Lighting": {
+      "$properties": { "ClockTime": 10, "Brightness": 2.5, "GlobalShadows": true, "Ambient": [0.45, 0.45, 0.48], "OutdoorAmbient": [0.5, 0.5, 0.53] }
+    }
+  }
+}

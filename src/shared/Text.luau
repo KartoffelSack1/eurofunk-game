@@ -1,0 +1,293 @@
+--!strict
+-- All player-visible text. Pure data, no Roblox globals.
+-- Limits (checked in tests/text.luau, counted in characters): step title 28, step hint 70, dialog line 90.
+local Types = require("./Types")
+
+export type StepText = { title: string, hint: string }
+export type Lines = { string }
+export type NpcId = "FrontDesk" | "ComSolLead" | "Colleague1" | "Colleague2" | "GoblinHero" | "Dispatcher"
+export type MapPlace = "OldOak" | "Bakery" | "Pond" | "TownHall"
+
+-- Key = attribute `Prompt` of an Interact anchor, the same string as its `Action`.
+local prompts: { [string]: string } = {
+	["Talk:FrontDesk"] = "Say Servus",
+	["Talk:ComSolLead"] = "Talk to the Com-Sol lead",
+	DeskFit = "Fit a desk",
+	HearFlurfunk = "Listen to the Flurfunk",
+	AcceptTrip = "Start the Außendienst",
+	BuildDesk = "Build the desk",
+	Devices = "Connect the devices",
+	TestPhone = "Answer the test call",
+	ReturnHome = "Drive home",
+	Locked = "Try the door",
+}
+
+local steps: { [Types.StepId]: StepText } = {
+	MeetFrontDesk = { title = "First day, best shoes", hint = "Say Servus at the front desk." },
+	GoComSol = { title = "Find Com-Sol", hint = "Follow the marker and talk to the Com-Sol lead." },
+	DeskFit = { title = "Make it fit", hint = "Fit a desk at the workbench. Take your time, measure twice." },
+	BuyLaptop = { title = "A laptop of your own", hint = "Open your phone and buy the laptop upgrade." },
+	HearFlurfunk = {
+		title = "Important research",
+		hint = "Go to the Kaffeeküche and listen to the Flurfunk.",
+	},
+	LoadVan = { title = "Außendienst!", hint = "Go to the loading bay and start the trip to Musterstadt." },
+	BuildDesk = {
+		title = "Build the desk",
+		hint = "Place all 7 parts in the right order. Start with the frame.",
+	},
+	ConnectDevices = { title = "Plug it in", hint = "Connect the radio and the phone, each to its own port." },
+	TestCall = {
+		title = "The first call",
+		hint = "Answer the test phone, find the place, send the right unit.",
+	},
+	GoHome = { title = "Feierabend", hint = "Go back to the van and drive home." },
+	Done = { title = "A real Lehrling now", hint = "Fit more desks, drive more trips, or just drink coffee." },
+}
+
+-- Each NPC has a list of conversations. The first one is for the first meeting.
+local dialog: { [NpcId]: { Lines } } = {
+	FrontDesk = {
+		{
+			"Servus! You must be the new Lehrling. Welcome to eurofunk.",
+			"We build the Leitstelle: the room where help begins.",
+			"Com-Sol is waiting for you. Follow the marker, not the smell of coffee.",
+		},
+		{
+			"Lost already? No problem, it is a tradition on day one.",
+			"The marker shows the way. It is the only one here who never has a meeting.",
+		},
+	},
+	ComSolLead = {
+		{
+			"Ah, the new Lehrling! Com-Sol makes sure that people can talk to each other.",
+			"With radios and phones, I mean. In the office we are still working on it.",
+			"Go to the workbench and fit your first desk. Slow and right beats fast and crooked.",
+		},
+		{
+			"A desk here is not furniture. Somebody will help people from it, day and night.",
+			"So we check every screw. And then somebody checks the checker.",
+		},
+	},
+	Colleague1 = {
+		{
+			"I was in a meeting about shorter meetings.",
+			"It ran over, so there is a second one tomorrow.",
+		},
+		{
+			"We compared 56 kinds of seats for the Leitstelle.",
+			"I sat on all of them. For science.",
+			"Number 31 changed me as a person.",
+		},
+	},
+	Colleague2 = {
+		{
+			"Our coffee machine looks like a spaceship. It has more buttons than my car.",
+			"And inside? The cheapest beans from the supermarket.",
+			"We can land on the moon, but it will taste like the moon.",
+		},
+		{
+			"Our developers are paid in semicolons.",
+			"One of them moved to a language without semicolons.",
+			"We do not talk about it. He is very happy and very poor.",
+		},
+	},
+	GoblinHero = {
+		{
+			"You see a goblin. Good eyes. I am the legend of IT-Sol.",
+			"A server once refused to start. I looked at it. It apologised.",
+			"My secret? I read the manual. Tell nobody.",
+		},
+		{
+			"In the old songs, a hero has a sword. I have a label printer.",
+			"Label every cable, young Lehrling, and songs will come.",
+		},
+	},
+	Dispatcher = {
+		{
+			"Welcome to Musterstadt! It is very flat here. You can see tomorrow's visitors today.",
+			"Our old desk has retired. Please build the new one over there.",
+			"When it stands, we make a test call together.",
+		},
+		{
+			"Listen first, then find the place, then send help. Always in that order.",
+			"And stay calm. Calm is the best tool in this room.",
+		},
+	},
+}
+
+-- Used instead of `dialog` when the step is Done.
+local dialogDone: { [NpcId]: { Lines } } = {
+	FrontDesk = {
+		{
+			"There you are! Musterstadt called. Only nice things, I checked twice.",
+			"You may now walk past me with a coffee and look busy.",
+		},
+		{
+			"Servus! Back from the flat country? Our mountains missed you.",
+			"The van is ready when you are.",
+		},
+	},
+	ComSolLead = {
+		{
+			"The desk stands, the phone rings, the cat is home. Good work.",
+			"In Austria, 'not bad' is the highest praise. So: not bad.",
+			"The workbench and the van are free if you want more.",
+		},
+		{
+			"You came as a Lehrling and you came back with all the tools.",
+			"That is rarer than you think. Ready for another round?",
+		},
+	},
+}
+
+-- Rumours. The first 6 are real gameplay tips and must stay true to docs/CONTRACT.md.
+local flurfunk: { string } = {
+	"They say Schnitzel the cat has a favourite tree in Musterstadt. The Old Oak. Always the Old Oak.",
+	"Somebody put the backbone in before the rack. We still talk about it. Rack first, then backbone!",
+	"The light bar goes on last. Like the star on a Christmas tree, only with a data sheet.",
+	"Cat in a tree? Send the fire brigade. The police only asked the cat for its papers.",
+	"A better laptop means more money for every desk you fit. The laptop told me itself.",
+	"One small mistake on a trip and you can still get three stars. Two mistakes, and it is two stars.",
+	"The meeting about shorter meetings is now a series. Season two starts on Monday.",
+	"The coffee machine got an update. It can do 40 drinks now. All of them taste like Tuesday.",
+	"The machine costs like a spaceship, the beans cost like gravel. The balance is perfect.",
+	"The developers got a bonus: two semicolons each, and a bracket at Christmas.",
+	"A developer fixed one bug yesterday. The three new ones are called features.",
+	"The goblin of IT-Sol touched a broken printer. It now prints things before you send them.",
+	"IT-Sol wanted to build a statue of the goblin. He said no. Statues have no network port.",
+	"56 kinds of seats, and in the Kaffeeküche everybody stands.",
+	"We are on eurofunk-Straße. Number 8. Turn the 8 on its side and the Flurfunk never ends.",
+	"Why is there an 8 but no 7? Nobody knows. Somebody innovated it away.",
+	"Say 'innovate' three times in the lift and a project plan appears.",
+	"The Lehrling before you found the good biscuits. He never told us where. A true professional.",
+	"The Flurfunk is faster than our network. IT Core is looking into it.",
+	"Außendienst rule number one: the tool you need is in the other van.",
+}
+
+local signs = {
+	rooms = {
+		FrontDesk = "Empfang",
+		ComSol = "Com-Sol",
+		ITSol = "IT-Sol",
+		MSol = "M-Sol",
+		ITCore = "IT Core",
+		FirstLevel = "First Level Support",
+		Mechanics = "Mechanik",
+		Production = "Fertigung",
+		CoffeeKitchen = "Kaffeeküche",
+		Canteen = "Biastra",
+		MeetingRoom = "Besprechungsraum",
+		ServerRoom = "Serverraum",
+		Storage = "Lager",
+		LoadingBay = "Laderampe",
+		Stairs = "Stiegenhaus",
+		Toilet = "WC",
+		ControlRoom = "Leitstelle Musterstadt",
+	} :: { [string]: string },
+	posters = {
+		"innovate. (After coffee.)",
+		"eurofunk-Straße 8. The 8 is standing up. So can you.",
+		"Meeting about shorter meetings: today, 9:00 to 17:00",
+		"56 kinds of seats. One of them is yours.",
+		"Flurfunk: always on air, never on paper.",
+		"Label your cables. The goblin sees everything.",
+		"This machine can do 40 drinks. Please choose coffee.",
+		"Lost a semicolon? Please return it to the developers.",
+	} :: { string },
+}
+
+local lockedDoors: { string } = {
+	"Locked. Behind this door is another door. Also locked.",
+	"Locked. The key is in the other jacket.",
+	"Locked. The meeting about shorter meetings is still running.",
+	"Locked. Seat number 57 is being tested in secret.",
+	"Locked. The goblin is talking to a server. Please do not disturb.",
+	"Locked. The good coffee is probably in here.",
+	"Locked. Your badge says Lehrling. The door says maybe next year.",
+	"Locked. A developer is counting semicolons and must not lose his place.",
+	"Locked. The sign says pull. You pushed. It is still locked.",
+	"Locked. The door is on its lunch break. Mahlzeit!",
+}
+
+local call = {
+	caller = "Grandma Trudi",
+	cat = "Schnitzel",
+	-- Shown after AnswerCall. Together they lead to OldOak and Fire.
+	lines = {
+		"Hello? This is Trudi. My cat Schnitzel is stuck in a tree!",
+		"It is the big Old Oak. He went up like a hero and now he is a leaf.",
+		"He is fine, only very proud. Please bring somebody with a ladder!",
+	} :: Lines,
+	askPlace = "Where is Schnitzel? Find the place on the map.",
+	askUnit = "Who has a long ladder? Send the right unit.",
+	places = {
+		OldOak = "Old Oak",
+		Bakery = "Bakery",
+		Pond = "Pond",
+		TownHall = "Town Hall",
+	} :: { [MapPlace]: string },
+	wrongPlace = {
+		Bakery = "No cat here, only pretzels. Trudi said something about a tree.",
+		Pond = "Two ducks, no cat. Schnitzel does not like water.",
+		TownHall = "The Town Hall has a form for cats, but no cat.",
+	} :: { [MapPlace]: string },
+	units = {
+		Fire = "Fire brigade",
+		Ambulance = "Ambulance",
+		Police = "Police",
+	} :: { [Types.UnitId]: string },
+	wrongUnit = {
+		Ambulance = "Schnitzel is not hurt, only stubborn. Who has a ladder?",
+		Police = "Climbing a tree is not a crime. Who has a ladder?",
+	} :: { [Types.UnitId]: string },
+	success = {
+		"The ladder is up, the cat is down. Schnitzel acts as if it was his plan.",
+		"Trudi says thank you. There will be cake.",
+	} :: Lines,
+}
+
+local cutscene: Lines = {
+	"Goodbye, Alps. Be good.",
+	"The mountains get smaller. The Lehrling gets hungry.",
+	"Germany. Somebody has ironed the landscape.",
+	"Musterstadt. The highest point is the kerb.",
+}
+
+local partHints: { [Types.PartId]: string } = {
+	Frame = "The steel legs of the desk. Everything else stands on it.",
+	RackBody = "The cabinet for the computers. It sits inside the frame.",
+	Backbone = "The spine of the desk. It carries power and data to everything.",
+	Top = "The table top. Strong enough for elbows and night shifts.",
+	Touchscreen = "The control panel. One finger for radio and phone.",
+	Monitors = "The big screens. Map, calls and units side by side.",
+	LightBar = "The light on top. It shows from far away if the desk is busy.",
+}
+
+-- Index = stars, 1 to 3.
+local results: { [string]: { StepText } } = {
+	DeskFit = {
+		{ title = "It stands!", hint = "If you do not lean on it. Try again, everybody starts here." },
+		{ title = "Solid work", hint = "One or two small gaps. We call them ventilation." },
+		{ title = "Perfect fit", hint = "Not a single mistake. The spirit level is in love." },
+	},
+	Trip = {
+		{ title = "Schnitzel is safe", hint = "The desk took the scenic route, but it works." },
+		{ title = "Good trip", hint = "Musterstadt is happy and most screws were needed." },
+		{ title = "Legendary Außendienst", hint = "Even the goblin nodded. He never nods." },
+	},
+}
+
+return {
+	prompts = prompts,
+	steps = steps,
+	dialog = dialog,
+	dialogDone = dialogDone,
+	flurfunk = flurfunk,
+	signs = signs,
+	lockedDoors = lockedDoors,
+	call = call,
+	cutscene = cutscene,
+	partHints = partHints,
+	results = results,
+}

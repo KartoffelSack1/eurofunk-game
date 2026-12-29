@@ -1,0 +1,418 @@
+--!strict
+-- Pure game rules: state + action -> new state + effects. Never mutates, never errors on junk.
+local Economy = require("./Economy")
+local Steps = require("./Steps")
+local Types = require("./Types")
+
+type State = Types.State
+type Trip = Types.Trip
+type StepId = Types.StepId
+type Action = Types.Action
+type Effect = Types.Effect
+-- Gets its own shallow copy of the state. Returns false when the action is not allowed.
+type Handler = (state: State, action: Action, now: number, effects: { Effect }) -> boolean
+
+local Game = {}
+Game.VERSION = 1
+
+local CALL_PLACE = "OldOak"
+local CALL_UNIT = "Fire"
+local UNITS: { [string]: boolean } = { Fire = true, Ambulance = true, Police = true }
+local DEVICES: { [string]: boolean } = { Radio = true, Phone = true }
+
+function Game.new(): State
+	return {
+		version = Game.VERSION,
+		money = 0,
+		xp = 0,
+		step = "MeetFrontDesk",
+		place = "EF1",
+		laptop = 0,
+		deskFitLevel = 1,
+		deskFitStars = 0,
+		deskFitStartedAt = 0,
+		deskFitPlaying = 0,
+		flurfunkHeard = 0,
+		trip = nil,
+		settings = { music = 0.5, sfx = 0.8, reducedMotion = false },
+	}
+end
+
+local function isFinite(value: any): boolean
+	return type(value) == "number" and value == value and math.abs(value) < math.huge
+end
+
+local function isWhole(value: any, low: number, high: number): boolean
+	return isFinite(value) and value % 1 == 0 and value >= low and value <= high
+end
+
+local function emit(effects: { Effect }, effect: Effect)
+	table.insert(effects, effect)
+end
+
+local function goTo(state: State, step: StepId, effects: { Effect })
+	-- Nothing left to buy: do not ask for it.
+	if step == "BuyLaptop" and state.laptop >= 1 then
+		step = Steps.next(step)
+	end
+	state.step = step
+	emit(effects, { type = "StepChanged", step = step })
+end
+
+local function leave(state: State, step: StepId, effects: { Effect })
+	if state.step == step then
+		goTo(state, Steps.next(step), effects)
+	end
+end
+
+local function reward(state: State, money: number, xp: number, reason: string, effects: { Effect })
+	state.money += money
+	state.xp += xp
+	emit(effects, { type = "Reward", money = money, xp = xp, reason = reason })
+end
+
+local function stopDeskFit(state: State)
+	state.deskFitPlaying = 0
+	state.deskFitStartedAt = 0
+end
+
+-- A private copy of the running trip, but only while it is at the given step.
+local function editTrip(state: State, step: StepId): Trip?
+	local trip = state.trip
+	if trip == nil or state.place ~= "Musterstadt" or Steps.ofTrip(trip) ~= step then
+		return nil
+	end
+	local copy = table.clone(trip)
+	copy.parts = table.clone(trip.parts)
+	copy.devices = table.clone(trip.devices)
+	state.trip = copy
+	return copy
+end
+
+local function mistake(trip: Trip, what: string, effects: { Effect })
+	trip.mistakes += 1
+	emit(effects, { type = "Mistake", what = what })
+end
+
+local handlers: { [string]: Handler } = {}
+
+function handlers.Talk(state, action, _now, effects)
+	if state.step == "MeetFrontDesk" and action.npc == "FrontDesk" then
+		leave(state, "MeetFrontDesk", effects)
+		return true
+	elseif state.step == "GoComSol" and action.npc == "ComSolLead" then
+		leave(state, "GoComSol", effects)
+		return true
+	end
+	return false
+end
+
+function handlers.StartDeskFit(state, action, now)
+	local here = Steps.index(state.step) or 0
+	local first = Steps.index("DeskFit") or 0
+	if here < first or state.place ~= "EF1" or not isWhole(action.level, 1, state.deskFitLevel) then
+		return false
+	end
+	state.deskFitPlaying = action.level
+	state.deskFitStartedAt = now
+	return true
+end
+
+function handlers.FinishDeskFit(state, action, now, effects)
+	local level = state.deskFitPlaying
+	if
+		level == 0
+		or action.level ~= level
+		or not isWhole(action.mistakes, 0, 10000)
+		or now - state.deskFitStartedAt < Economy.DESKFIT_MIN_SECONDS
+	then
+		return false
+	end
+	stopDeskFit(state)
+	local stars = Economy.deskFitStars(action.mistakes)
+	state.deskFitStars = math.max(state.deskFitStars, stars)
+	if level == state.deskFitLevel then
+		state.deskFitLevel = math.min(level + 1, Economy.MAX_DESKFIT_LEVEL)
+	end
+	reward(state, Economy.deskFitPay(level, state.laptop), Economy.DESKFIT_XP, "DeskFit", effects)
+	emit(effects, { type = "Stars", stars = stars, what = "DeskFit" })
+	leave(state, "DeskFit", effects)
+	return true
+end
+
+function handlers.CancelDeskFit(state)
+	if state.deskFitPlaying == 0 then
+		return false
+	end
+	stopDeskFit(state)
+	return true
+end
+
+function handlers.BuyUpgrade(state, action, _now, effects)
+	if action.id ~= "Laptop" then
+		return false
+	end
+	local cost = Economy.laptopCost(state.laptop)
+	if cost == nil then
+		return false
+	end
+	if state.money < cost then
+		emit(effects, { type = "NotEnough", need = cost })
+		return false
+	end
+	state.money -= cost
+	state.laptop += 1
+	emit(effects, { type = "UpgradeBought", id = "Laptop", level = state.laptop })
+	leave(state, "BuyLaptop", effects)
+	return true
+end
+
+function handlers.HearFlurfunk(state, _action, _now, effects)
+	if state.place ~= "EF1" then
+		return false
+	end
+	state.flurfunkHeard += 1
+	emit(effects, { type = "Flurfunk", index = state.flurfunkHeard })
+	leave(state, "HearFlurfunk", effects)
+	return true
+end
+
+function handlers.AcceptTrip(state, _action, now, effects)
+	if (state.step ~= "LoadVan" and state.step ~= "Done") or state.trip ~= nil or state.place ~= "EF1" then
+		return false
+	end
+	stopDeskFit(state)
+	state.trip = {
+		parts = {},
+		devices = {},
+		answered = false,
+		located = false,
+		dispatched = false,
+		mistakes = 0,
+		startedAt = now,
+		stars = 0,
+	}
+	state.place = "Musterstadt"
+	emit(effects, { type = "Teleport", to = "Musterstadt" })
+	leave(state, "LoadVan", effects)
+	return true
+end
+
+function handlers.PlacePart(state, action, _now, effects)
+	local trip = editTrip(state, "BuildDesk")
+	if trip == nil or table.find(Steps.partOrder, action.part) == nil or trip.parts[action.part] then
+		return false
+	end
+	for _, part in Steps.partOrder do
+		if not trip.parts[part] then
+			if part ~= action.part then
+				mistake(trip, "Part", effects)
+				return true
+			end
+			break
+		end
+	end
+	trip.parts[action.part] = true
+	emit(effects, { type = "PartPlaced", part = action.part })
+	if Steps.ofTrip(trip) ~= "BuildDesk" then
+		leave(state, "BuildDesk", effects)
+	end
+	return true
+end
+
+function handlers.ConnectDevice(state, action, _now, effects)
+	local trip = editTrip(state, "ConnectDevices")
+	if trip == nil or type(action.device) ~= "string" or type(action.port) ~= "string" then
+		return false
+	end
+	if not DEVICES[action.device] or trip.devices[action.device] then
+		return false
+	end
+	if action.port ~= action.device then
+		mistake(trip, "Port", effects)
+		return true
+	end
+	trip.devices[action.device] = true
+	emit(effects, { type = "DeviceConnected", device = action.device })
+	if Steps.ofTrip(trip) ~= "ConnectDevices" then
+		leave(state, "ConnectDevices", effects)
+	end
+	return true
+end
+
+function handlers.AnswerCall(state, _action, _now, effects)
+	local trip = editTrip(state, "TestCall")
+	if trip == nil or trip.answered then
+		return false
+	end
+	trip.answered = true
+	emit(effects, { type = "CallAnswered" })
+	return true
+end
+
+function handlers.LocateCall(state, action, _now, effects)
+	local trip = editTrip(state, "TestCall")
+	if trip == nil or not trip.answered or trip.located or type(action.place) ~= "string" then
+		return false
+	end
+	if action.place == CALL_PLACE then
+		trip.located = true
+	else
+		mistake(trip, "Place", effects)
+	end
+	return true
+end
+
+function handlers.SendUnit(state, action, _now, effects)
+	local trip = editTrip(state, "TestCall")
+	if trip == nil or not trip.located or type(action.unit) ~= "string" or not UNITS[action.unit] then
+		return false
+	end
+	if action.unit ~= CALL_UNIT then
+		mistake(trip, "Unit", effects)
+		return true
+	end
+	trip.dispatched = true
+	trip.stars = Economy.tripStars(trip.mistakes)
+	emit(effects, { type = "UnitSent" })
+	local money, xp = Economy.tripPay(trip.stars)
+	reward(state, money, xp, "Trip", effects)
+	emit(effects, { type = "Stars", stars = trip.stars, what = "Trip" })
+	leave(state, "TestCall", effects)
+	return true
+end
+
+function handlers.ReturnHome(state, _action, _now, effects)
+	if editTrip(state, "GoHome") == nil then
+		return false
+	end
+	state.trip = nil
+	state.place = "EF1"
+	emit(effects, { type = "Teleport", to = "EF1" })
+	leave(state, "GoHome", effects)
+	return true
+end
+
+function handlers.SetSetting(state, action)
+	local settings = table.clone(state.settings)
+	local value = action.value
+	if action.key == "music" and isFinite(value) then
+		settings.music = math.clamp(value, 0, 1)
+	elseif action.key == "sfx" and isFinite(value) then
+		settings.sfx = math.clamp(value, 0, 1)
+	elseif action.key == "reducedMotion" and type(value) == "boolean" then
+		settings.reducedMotion = value
+	else
+		return false
+	end
+	state.settings = settings
+	return true
+end
+
+function Game.apply(state: State, action: Action, now: number): (State, { Effect })
+	if type(action) ~= "table" or type(action.type) ~= "string" or not isFinite(now) then
+		return state, {}
+	end
+	local handler = handlers[action.type]
+	if handler == nil then
+		return state, {}
+	end
+	local copy = table.clone(state)
+	local effects: { Effect } = {}
+	if handler(copy, action, now, effects) then
+		return copy, effects
+	end
+	return state, effects -- empty, except NotEnough
+end
+
+-- Migration hook: migrations[n] turns raw saved data of version n into version n + 1.
+-- When a State field changes: raise Game.VERSION and add an entry here.
+local migrations: { [number]: (raw: { [string]: any }) -> { [string]: any } } = {}
+Game.migrations = migrations
+
+local function wholeOr(value: any, low: number, high: number, default: number): number
+	return if isWhole(value, low, high) then value else default
+end
+
+local function restoreTrip(raw: any): Trip?
+	if type(raw) ~= "table" then
+		return nil
+	end
+	local rawParts = if type(raw.parts) == "table" then raw.parts else {}
+	local rawDevices = if type(raw.devices) == "table" then raw.devices else {}
+	local trip: Trip = {
+		parts = {},
+		devices = {},
+		answered = false,
+		located = false,
+		dispatched = false,
+		mistakes = wholeOr(raw.mistakes, 0, 2 ^ 53, 0),
+		startedAt = if isFinite(raw.startedAt) then raw.startedAt else 0,
+		stars = 0,
+	}
+	for _, part in Steps.partOrder do
+		if rawParts[part] ~= true then
+			return trip
+		end
+		trip.parts[part] = true
+	end
+	for _, device in Steps.devices do
+		trip.devices[device] = if rawDevices[device] == true then true else nil
+	end
+	if Steps.ofTrip(trip) == "TestCall" then
+		trip.answered = raw.answered == true
+		trip.located = trip.answered and raw.located == true
+		trip.dispatched = trip.located and raw.dispatched == true
+		if trip.dispatched then
+			trip.stars = Economy.tripStars(trip.mistakes)
+		end
+	end
+	return trip
+end
+
+-- Turns whatever was saved into a valid state. A Desk-Fit round never survives a rejoin; a trip does.
+function Game.restore(saved: any): State
+	local state = Game.new()
+	if type(saved) ~= "table" then
+		return state
+	end
+	local raw: { [string]: any } = table.clone(saved)
+	local from = wholeOr(raw.version, 1, Game.VERSION, Game.VERSION)
+	for version = from, Game.VERSION - 1 do
+		local migrate = migrations[version]
+		if migrate then
+			raw = migrate(raw)
+		end
+	end
+
+	state.money = wholeOr(raw.money, 0, 2 ^ 53, 0)
+	state.xp = wholeOr(raw.xp, 0, 2 ^ 53, 0)
+	state.laptop = wholeOr(raw.laptop, 0, Economy.MAX_LAPTOP, 0)
+	state.deskFitLevel = wholeOr(raw.deskFitLevel, 1, Economy.MAX_DESKFIT_LEVEL, 1)
+	state.deskFitStars = wholeOr(raw.deskFitStars, 0, 3, 0)
+	state.flurfunkHeard = wholeOr(raw.flurfunkHeard, 0, 2 ^ 53, 0)
+	if type(raw.settings) == "table" then
+		for _, key in { "music", "sfx", "reducedMotion" } do
+			state = Game.apply(state, { type = "SetSetting", key = key, value = raw.settings[key] }, 0)
+		end
+	end
+
+	local index = if type(raw.step) == "string" then Steps.index(raw.step) else nil
+	local step: StepId = if index then Steps.list[index].id else "MeetFrontDesk"
+	local onTrip = (index or 0) > (Steps.index("LoadVan") or 0)
+	local trip = if onTrip then restoreTrip(raw.trip) else nil
+	if trip then
+		state.trip = trip
+		state.place = "Musterstadt"
+		state.step = if step == "Done" then "Done" else Steps.ofTrip(trip)
+	elseif onTrip and step ~= "Done" then
+		state.step = "LoadVan" -- the trip was lost: start it again
+	elseif step == "BuyLaptop" and state.laptop >= 1 then
+		state.step = "HearFlurfunk"
+	else
+		state.step = step
+	end
+	return state
+end
+
+return Game

@@ -1,0 +1,202 @@
+--!strict
+-- The talk box at the bottom centre. Bus "Dialog" (id) opens it: an NPC id or "Flurfunk".
+-- After the last line it sends Talk or HearFlurfunk.
+local ContextActionService = game:GetService("ContextActionService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Steps = require(Shared:WaitForChild("Steps"))
+local Text = require(Shared:WaitForChild("Text"))
+local Types = require(Shared:WaitForChild("Types"))
+local Bus = require(script.Parent:WaitForChild("Bus"))
+local Npc = require(script.Parent:WaitForChild("Npc"))
+local Store = require(script.Parent:WaitForChild("Store"))
+local UIKit = require(script.Parent:WaitForChild("UIKit"))
+
+local STRINGS = {
+	flurfunk = "Flurfunk",
+	tap = "Tap to continue",
+	key = "Click or press E",
+}
+local LETTERS_PER_SECOND = 45
+local HEIGHT = 156
+local CORNER_SPACE = 300 -- thumbstick and jump button stay free
+local MARGIN = 12
+local ACTION = "DialogNext"
+local INTRO: { [string]: string } = { FrontDesk = "MeetFrontDesk", ComSolLead = "GoComSol" }
+
+type Lines = { string }
+
+local Dialog = {}
+local started = false
+local visits: { [string]: number } = {}
+
+-- First meeting: the first conversation. After that the others take turns.
+local function pickLines(id: string, state: Types.State): Lines?
+	if id == "Flurfunk" then
+		return { Text.flurfunk[state.flurfunkHeard % #Text.flurfunk + 1] }
+	end
+	local visit = visits[id] or 0
+	visits[id] = visit + 1
+	local all = (Text.dialog :: { [string]: { Lines } })[id]
+	if all == nil or #all == 0 then
+		return nil
+	end
+	local intro = INTRO[id]
+	if intro == nil then
+		return all[visit % #all + 1]
+	end
+	local done = (Text.dialogDone :: { [string]: { Lines } })[id]
+	if state.step == "Done" and done and #done > 0 then
+		return done[visit % #done + 1]
+	end
+	if #all == 1 or (Steps.index(state.step) or 0) <= (Steps.index(intro) or 0) then
+		return all[1]
+	end
+	return all[2 + visit % (#all - 1)]
+end
+
+function Dialog.start()
+	if started then
+		return
+	end
+	started = true
+
+	local gui = UIKit.screen("Dialog", 20)
+	gui.Enabled = false
+	local lines: Lines = {}
+	local current = ""
+	local index = 0
+	local typing = 0 -- token of the running typewriter, 0 = the line is complete
+	local token = 0
+	local advance: () -> ()
+
+	local box = UIKit.button({
+		Name = "Box",
+		AnchorPoint = Vector2.new(0.5, 1),
+		kind = "ghost",
+		stroke = UIKit.colors.line,
+		Parent = gui,
+	}, function()
+		advance()
+	end)
+	local name = UIKit.label({
+		Name = "Role",
+		Position = UDim2.fromOffset(16, 10),
+		Size = UDim2.new(1, -32, 0, 26),
+		TextSize = UIKit.sizes.title,
+		TextColor3 = UIKit.colors.yellow,
+		bold = true,
+		Parent = box,
+	})
+	local text = UIKit.label({
+		Name = "Line",
+		Position = UDim2.fromOffset(16, 40),
+		Size = UDim2.new(1, -32, 1, -70),
+		TextYAlignment = Enum.TextYAlignment.Top,
+		Parent = box,
+	})
+	UIKit.label({
+		Name = "Hint",
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.new(0, 16, 1, -8),
+		Size = UDim2.new(1, -32, 0, 20),
+		TextSize = UIKit.sizes.small,
+		TextColor3 = UIKit.colors.muted,
+		TextXAlignment = Enum.TextXAlignment.Right,
+		Text = if UIKit.isTouch() then STRINGS.tap else STRINGS.key,
+		Parent = box,
+	})
+
+	local home = UDim2.new(0.5, 0, 1, -MARGIN)
+	UIKit.onLayout(gui, function(width)
+		-- a narrow (upright) phone has no room between the controls: sit above them
+		local narrow = width < CORNER_SPACE + 300
+		local boxWidth = if narrow then width - 2 * MARGIN else math.min(width - CORNER_SPACE, 640)
+		box.Size = UDim2.fromOffset(boxWidth, HEIGHT)
+		home = UDim2.new(0.5, 0, 1, if narrow then -170 else -MARGIN)
+		box.Position = home
+	end)
+
+	local function typeLine(line: string)
+		text.Text = line
+		if UIKit.reducedMotion() then
+			text.MaxVisibleGraphemes = -1
+			typing = 0
+			return
+		end
+		token += 1
+		local mine = token
+		typing = mine
+		text.MaxVisibleGraphemes = 0
+		task.spawn(function()
+			local total = utf8.len(line) or #line
+			local shown = 0
+			while shown < total and typing == mine do
+				shown += task.wait(1 / 30) * LETTERS_PER_SECOND
+				if typing == mine then
+					text.MaxVisibleGraphemes = math.floor(shown)
+				end
+			end
+			if typing == mine then
+				text.MaxVisibleGraphemes = -1
+				typing = 0
+			end
+		end)
+	end
+
+	local function close()
+		local id = current
+		current = ""
+		typing = 0
+		gui.Enabled = false
+		ContextActionService:UnbindAction(ACTION)
+		UIKit.setBusy("Dialog", false)
+		if id == "Flurfunk" then
+			Store.send({ type = "HearFlurfunk" })
+		else
+			Store.send({ type = "Talk", npc = id })
+		end
+	end
+
+	advance = function()
+		if current == "" then
+			return
+		elseif typing ~= 0 then
+			typing = 0
+			text.MaxVisibleGraphemes = -1
+		elseif index < #lines then
+			index += 1
+			typeLine(lines[index])
+		else
+			close()
+		end
+	end
+
+	Bus.on("Dialog", function(id)
+		local state = Store.get()
+		if type(id) ~= "string" or current ~= "" or state == nil then
+			return
+		end
+		local picked = pickLines(id, state)
+		if picked == nil or #picked == 0 then
+			return
+		end
+		current, lines, index = id, picked, 1
+		name.Text = if id == "Flurfunk" then STRINGS.flurfunk else Npc.roles[id] or ""
+		UIKit.setBusy("Dialog", true)
+		gui.Enabled = true
+		box.Position = home + UDim2.fromOffset(0, 24)
+		UIKit.tween(box, 0.2, { Position = home })
+		typeLine(lines[1])
+		ContextActionService:BindAction(ACTION, function(_, inputState)
+			if inputState == Enum.UserInputState.Begin then
+				Bus.fire("Sound", "click")
+				advance()
+			end
+			return Enum.ContextActionResult.Sink
+		end, false, Enum.KeyCode.E, Enum.KeyCode.F, Enum.KeyCode.Return, Enum.KeyCode.ButtonA)
+	end)
+end
+
+return Dialog

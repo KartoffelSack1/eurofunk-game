@@ -1,0 +1,138 @@
+--!strict
+-- Every sound of the game as plain data. Pure module: no Roblox services in here.
+-- To use your own audio, paste Creator Store ids into `custom`, `ambience` or `music` (see docs/SOUND.md).
+
+export type File = { path: string, confirmed: boolean }
+export type Layer = {
+	file: string, -- name in SoundMap.files
+	speed: number, -- PlaybackSpeed, also changes the pitch
+	volume: number,
+	delay: number, -- seconds after the first layer
+	length: number, -- cut off after this many seconds
+}
+export type Slot = { id: string, volume: number }
+
+local SoundMap = {}
+
+SoundMap.MAX_LAYERS = 3
+SoundMap.MAX_PLAYING = 16
+SoundMap.MAX_COMBO = 8
+
+-- confirmed = listed in the file manifest of client 0.751.0.7511605:
+-- https://raw.githubusercontent.com/MaximumADHD/Roblox-Client-Tracker/roblox/rbxManifest.txt
+-- Not confirmed = known from memory only and NOT in that manifest, so probably removed. Never used by a key.
+local function shipped(name: string): File
+	return { path = "rbxasset://sounds/" .. name, confirmed = true }
+end
+local function fromMemory(name: string): File
+	return { path = "rbxasset://sounds/" .. name, confirmed = false }
+end
+
+SoundMap.files = {
+	falling = shipped("action_falling.ogg"),
+	footsteps = shipped("action_footsteps_plastic.mp3"),
+	getUp = shipped("action_get_up.mp3"),
+	jump = shipped("action_jump.mp3"),
+	land = shipped("action_jump_land.mp3"),
+	swim = shipped("action_swim.mp3"),
+	explosion = shipped("impact_explosion_03.mp3"),
+	water = shipped("impact_water.mp3"),
+	oof = shipped("oof.ogg"),
+	ouch = shipped("ouch.ogg"),
+	pop = shipped("volume_slider.ogg"),
+	oldPing = fromMemory("electronicpingshort.wav"),
+	oldButton = fromMemory("button.wav"),
+	oldClick = fromMemory("clickfast.wav"),
+	oldSnap = fromMemory("snap.mp3"),
+	oldBass = fromMemory("bass.wav"),
+} :: { [string]: File }
+
+function SoundMap.semitones(count: number): number
+	return 2 ^ (count / 12)
+end
+
+-- A short note made from the volume slider pop; `note` is in semitones.
+local function pop(note: number, volume: number, delay: number): Layer
+	return { file = "pop", speed = SoundMap.semitones(note), volume = volume, delay = delay, length = 1 }
+end
+local function layer(file: string, speed: number, volume: number, delay: number, length: number): Layer
+	return { file = file, speed = speed, volume = volume, delay = delay, length = length }
+end
+
+SoundMap.keys = {
+	click = { pop(5, 0.35, 0) },
+	step = { layer("footsteps", 1, 0.2, 0, 0.18) },
+	door = { layer("getUp", 0.7, 0.35, 0, 0.8), layer("land", 0.65, 0.3, 0.25, 0.8) },
+	locked = { layer("land", 1.5, 0.35, 0, 0.3), layer("land", 1.3, 0.35, 0.12, 0.3) },
+	correct = { pop(0, 0.5, 0), pop(7, 0.35, 0.07) },
+	wrong = { pop(-7, 0.45, 0), pop(-10, 0.45, 0.13) },
+	done = { pop(0, 0.5, 0), pop(4, 0.5, 0.1), pop(7, 0.55, 0.2) },
+	coin = { pop(12, 0.4, 0), pop(17, 0.4, 0.07) },
+	upgrade = { layer("jump", 1.3, 0.25, 0, 0.6), pop(5, 0.45, 0.08), pop(12, 0.45, 0.18) },
+	promotion = { pop(0, 0.55, 0), pop(7, 0.55, 0.15), pop(12, 0.65, 0.3) },
+	phone = { pop(4, 0.4, 0), pop(0, 0.4, 0.2) }, -- soft two notes, never an alarm
+	plug = { layer("land", 1.9, 0.4, 0, 0.3), pop(9, 0.3, 0.06) },
+	van = { layer("falling", 0.45, 0.35, 0, 1.8), layer("land", 0.5, 0.35, 0.05, 0.8) },
+	meow = { layer("ouch", 1.9, 0.3, 0, 0.8) },
+	cheer = { pop(3, 0.45, 0), pop(8, 0.45, 0.06), pop(14, 0.45, 0.14) },
+} :: { [string]: { Layer } }
+
+-- ===== PASTE CREATOR STORE IDS BELOW, for example click = "rbxassetid://<number>" =====
+
+-- Optional: your own sound instead of the built-in mix for a key, e.g. meow, phone, cheer.
+SoundMap.custom = {} :: { [string]: string }
+
+-- Background noise per area. Silent while id is "".
+SoundMap.ambience = {
+	Lobby = { id = "", volume = 0.25 },
+	Office = { id = "", volume = 0.25 },
+	Kitchen = { id = "", volume = 0.25 },
+	Garage = { id = "", volume = 0.25 },
+	ControlRoom = { id = "", volume = 0.25 },
+	Outside = { id = "", volume = 0.25 },
+} :: { [string]: Slot }
+
+-- Background music per place. Silent while id is "".
+SoundMap.music = {
+	EF1 = { id = "", volume = 0.3 },
+	Musterstadt = { id = "", volume = 0.3 },
+} :: { [string]: Slot }
+
+-- ===== END OF THE PART TO EDIT =====
+
+-- "123" and "rbxassetid://123" both work. Anything else counts as empty.
+function SoundMap.assetId(text: string?): string?
+	if type(text) ~= "string" then
+		return nil
+	end
+	local digits = string.match(text, "^%s*(%d+)%s*$") or string.match(text, "^%s*rbxassetid://(%d+)%s*$")
+	if not digits or tonumber(digits) == 0 then
+		return nil
+	end
+	return "rbxassetid://" .. digits
+end
+
+-- Streak after playing `key`: `correct` adds one, `wrong` resets, everything else keeps it.
+function SoundMap.nextStreak(streak: number, key: string): number
+	if key == "correct" then
+		return math.min(streak + 1, SoundMap.MAX_COMBO + 1)
+	elseif key == "wrong" then
+		return 0
+	end
+	return streak
+end
+
+-- Speed factor for `correct`: the first one is the normal note, then one semitone up each, at most 8.
+function SoundMap.comboSpeed(streak: number): number
+	return SoundMap.semitones(math.clamp(streak - 1, 0, SoundMap.MAX_COMBO))
+end
+
+-- Settings from the server can be missing or wrong; the result is always 0..1.
+function SoundMap.safeVolume(value: any, fallback: number): number
+	if type(value) ~= "number" or value ~= value then
+		return fallback
+	end
+	return math.clamp(value, 0, 1)
+end
+
+return SoundMap
