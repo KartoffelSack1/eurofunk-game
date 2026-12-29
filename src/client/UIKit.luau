@@ -1241,6 +1241,10 @@ type Face = {
 	neckset: boolean?, -- headset hanging around the neck
 	gloves: boolean?, -- yellow work gloves, thumbs up
 	beard: boolean?,
+	crown: boolean?,
+	hood: boolean?,
+	vest: string?,
+	held: string?, -- in the corner: tester | laptop | can | tea
 }
 local FACES: { [string]: Face } = {
 	FrontDesk = {
@@ -1311,6 +1315,53 @@ local FACES: { [string]: Face } = {
 		gloves = true,
 	},
 	GoblinHero = { skin = "#5FA83C", shirt = "#6B4A2B", back = "#3F4B66", goblin = true },
+	ITSolLead = { skin = "#5FA83C", shirt = "#6B4A2B", back = "#2C6E74", goblin = true, crown = true },
+	ITSolMate1 = {
+		skin = "#F2CDB0",
+		hair = "#DDB663",
+		style = "bun",
+		shirt = "#2C7A78",
+		back = "#A9C6D6",
+		neckset = true,
+		held = "tester",
+	},
+	ITSolMate2 = {
+		skin = "#5E3D2B",
+		hair = "#17120F",
+		style = "curly",
+		shirt = "#2F6FB3",
+		back = "#D8C79A",
+		held = "laptop",
+	},
+	FirstLevelLead = {
+		skin = "#F0C9AC",
+		hair = "#B5402A",
+		style = "short",
+		shirt = "#3F8F6B",
+		back = "#E8D3A6",
+		headset = true,
+	},
+	FirstLevelMate1 = {
+		skin = "#E2B189",
+		hair = "#4A2F1E",
+		style = "short",
+		shirt = "#5A55A8",
+		back = "#A7D3C4",
+		glasses = true,
+		rims = "#14171B",
+		hood = true,
+		held = "can",
+	},
+	FirstLevelMate2 = {
+		skin = "#EBC3A2",
+		hair = "#A5A8AD",
+		style = "short",
+		shirt = "#DDE3EA",
+		back = "#C7B7A4",
+		beard = true,
+		vest = "#6B4F3A",
+		held = "tea",
+	},
 	Trudi = {
 		skin = "#F2C29B",
 		hair = "#E3E6EA",
@@ -1337,6 +1388,34 @@ local function drawMug(at: Frame): Frame
 	box(at, 80, 102, 26, 26, colors.red, { c = true, r = 9, z = 7 })
 	box(at, 80, 102, 14, 14, hex("#EDF0F3"), { c = true, r = 5, z = 8 })
 	return steam
+end
+
+-- What somebody holds into the picture, lower right corner
+local function drawHeld(at: Frame, what: string, skin: Color3)
+	local ink = hex("#1A1D21")
+	if what == "tester" then
+		box(at, 116, 96, 30, 50, hex("#F2B632"), { r = 7, z = 9, to = hex("#D99A1E") })
+		box(at, 120, 102, 22, 14, hex("#BFF5D8"), { r = 3, z = 10 })
+		for i = 0, 2 do
+			box(at, 122 + i * 7, 121, 5, 5, if i == 2 then colors.red else colors.green, { rr = 0.5, z = 10 })
+		end
+		box(at, 129, 74, 4, 24, hex("#3BA0FF"), { r = 2, z = 8 })
+	elseif what == "laptop" then
+		box(at, 104, 112, 50, 40, hex("#B9BEC5"), { r = 5, z = 9, rot = -10, to = hex("#8E959D") })
+		box(at, 121, 124, 14, 14, colors.red, { r = 4, z = 10, rot = -10 })
+	elseif what == "can" then
+		box(at, 118, 92, 24, 48, hex("#2FD08A"), { r = 6, z = 9, to = hex("#1C8F5F") })
+		box(at, 118, 106, 24, 16, ink, { z = 10 })
+		box(at, 128, 104, 5, 20, colors.yellow, { z = 11, rot = 18 })
+		box(at, 121, 90, 18, 4, hex("#D3D8DD"), { r = 2, z = 10 })
+	else
+		box(at, 132, 104, 18, 20, colors.white, { t = 1, r = 8, z = 8, stroke = colors.white, sw = 4 })
+		box(at, 108, 98, 32, 34, colors.white, { r = 7, z = 9, to = hex("#C7CDD4") })
+		box(at, 124, 100, 28, 7, hex("#B5702A"), { c = true, rr = 0.5, z = 10 })
+		box(at, 113, 102, 2, 18, hex("#B9A98A"), { z = 11 })
+		box(at, 109, 118, 10, 10, colors.yellow, { r = 2, z = 11 })
+	end
+	box(at, 110, 132, 40, 22, skin, { r = 10, z = 10, to = skin:Lerp(colors.black, 0.12) })
 end
 
 function UIKit.portrait(id: string, props: Props): (Frame, (talking: boolean) -> ())
@@ -1394,7 +1473,18 @@ function UIKit.portrait(id: string, props: Props): (Frame, (talking: boolean) ->
 		end
 	end
 	box(head, 80, 68, 66, 78, skin, { c = true, r = 28, z = 2, to = skin:Lerp(colors.black, 0.1) })
-	if face.goblin then
+	if face.crown then
+		local gold, rune = hex("#E8B23A"), hex("#5CF2E3")
+		for i = -2, 2 do
+			local high = if i % 2 == 0 then 30 else 20
+			box(head, 80 + i * 15, 34 - high / 2, 13, high, gold, { c = true, r = 3, z = 4, rot = i * 5 })
+			if i % 2 == 0 then
+				box(head, 80 + i * 17, 34 - high, 10, 10, rune, { c = true, rr = 0.5, z = 5 })
+			end
+		end
+		box(head, 80, 36, 78, 16, gold, { c = true, r = 5, z = 5, to = hex("#B9861F") })
+		box(head, 80, 36, 11, 11, colors.red, { c = true, r = 2, z = 6, rot = 45 })
+	elseif face.goblin then
 		box(head, 80, 36, 72, 18, colors.red, { c = true, r = 9, z = 4 }) -- a hero wears a headband
 		box(head, 122, 44, 24, 8, colors.redDark, { c = true, r = 4, rot = 28, z = 3 })
 	elseif face.style == "cap" then
@@ -1458,6 +1548,13 @@ function UIKit.portrait(id: string, props: Props): (Frame, (talking: boolean) ->
 		shadow,
 		{ c = true, rr = 0.5, z = 6 }
 	)
+	if face.beard then
+		box(head, 80, 96, 62, 28, hair, { c = true, r = 13, z = 3, to = hair:Lerp(colors.white, 0.15) })
+		for _, side in { -1, 1 } do
+			box(head, 80 + side * 11, 84, 22, 6, hair, { c = true, r = 3, z = 9, rot = side * 10 })
+			box(head, 80 + side * 30, 80, 7, 28, hair, { c = true, r = 3, z = 4 })
+		end
+	end
 	-- a smile: a dark oval whose upper part is covered by skin
 	local mouth = box(head, 80, 90, 24, 14, hex("#7A2E2E"), { c = true, rr = 0.5, z = 5 })
 	local lip = box(head, 80, 86, 28, 10, skin:Lerp(colors.black, 0.065), { c = true, z = 5 })
@@ -1502,6 +1599,31 @@ function UIKit.portrait(id: string, props: Props): (Frame, (talking: boolean) ->
 				stroke = hex("#4A515A"),
 			})
 		end
+	end
+	if face.crown then -- the fur of the royal cape
+		for i = -3, 3 do
+			local tone = if i % 2 == 0 then hex("#F3EEE2") else hex("#DDD5C4")
+			box(at, 80 + i * 17, 116 + math.abs(i) * 2, 24, 20, tone, { c = true, rr = 0.5, z = 6 })
+		end
+	end
+	if face.hood then
+		box(at, 80, 116, 82, 24, shirt:Lerp(colors.black, 0.22), { c = true, r = 12, z = 5 })
+		box(at, 80, 111, 34, 14, skin, { c = true, r = 7, z = 6 })
+		for _, side in { -1, 1 } do
+			box(at, 80 + side * 14, 134, 3, 24, colors.white, { c = true, r = 1, z = 7 })
+		end
+	end
+	if face.vest then
+		for _, side in { -1, 1 } do
+			local cloth = hex(face.vest)
+			box(at, 80 + side * 30, 139, 34, 42, cloth, { c = true, r = 9, z = 6 })
+		end
+		for i = 0, 1 do
+			box(at, 80, 142 + i * 12, 5, 5, hex("#D9A53A"), { c = true, rr = 0.5, z = 7 })
+		end
+	end
+	if face.held then
+		drawHeld(at, face.held, skin)
 	end
 	if face.gloves then
 		-- one thumb up in the corner

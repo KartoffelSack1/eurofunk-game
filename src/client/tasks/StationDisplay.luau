@@ -433,7 +433,7 @@ local function play(ctx: TaskCtx.Ctx)
 	end)
 	local gloves = ctx.tools.MSol == true
 	local board = BoardKit.open(ctx, 4.4, 2.5, 2)
-	ctx.camera(BoardKit.view(board, 0, 4.4), 0.6)
+	ctx.camera(BoardKit.view(board, 0.1, 4.6), 0.6) -- both slips fit with a margin at 16:9 and 16:10
 
 	local function part(
 		name: string,
@@ -887,7 +887,7 @@ local function play(ctx: TaskCtx.Ctx)
 		table.insert(movers, move)
 		drawSlip(index)
 		ctx.after(late_, function()
-			move.go(x, 1.7, 0.9)
+			move.go(x, 1.55, 0.9)
 			Bus.fire("Sound", "phone")
 		end)
 	end

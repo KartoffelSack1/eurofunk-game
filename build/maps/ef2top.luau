@@ -24,7 +24,7 @@ local posters = Text.signs.posters
 local root = kit.group("EF2Top", nil)
 local S = Shell.new(root, { h = 3.2, wall = hex("#F1EDE6") })
 local G = S.G
-local H, PH, SH, IH = 3.2, 5.0, 5.0, 3.6 -- ceilings: normal, Piazza, studio, IT
+local H, PH, SH, IH = 3.2, 5.0, 5.0, 4.4 -- ceilings: normal, Piazza, studio, IT
 local IN = 0.12 -- outer walls reach this far into the roof, so no sun leaks in
 local WARM, DAY, COLD = Shell.WARM, Shell.DAY, Shell.COLD
 local BLACK, NIGHT = hex("#15171B"), hex("#1E2126")
@@ -37,7 +37,7 @@ do
 	S.slab(5, -2.4, 21, 3.4, 0.002, 0.1, hex("#59616C"), "Fabric")
 	S.slab(-8, 6, 8, 22, 0, 0.1, hex("#C9A67C"), "WoodPlanks", { name = "PiazzaFloor" })
 	S.slab(8, 6, 30, 22, 0, 0.1, hex("#32363D"), "SmoothPlastic", { name = "StudioFloor" })
-	S.slab(-26, 6, -8, 22, 0, 0.1, hex("#9FA6AD"), "SmoothPlastic", { name = "ITFloor" })
+	S.slab(-26, 6, -8, 22, 0, 0.1, hex("#788592"), "SmoothPlastic", { name = "ITFloor" })
 	S.slab(21, 3.4, 28, 6, 0, 0.1, hex("#8D9094"), "Concrete", { name = "BridgeFloor" })
 end
 
@@ -82,12 +82,12 @@ do
 	-- window front of the Piazza
 	S.glass(-8, 22, 8, 22, { h = PH, frost = false, post = 2, rails = { 1.0, 3.4 }, t = 0.9 })
 	-- IT Solutions
-	S.wall(-26, 6, -26, 22, { h = IH + IN, color = hex("#DDE4EA"), t = OUT, inn = -1, ops = { { at = 11, w = 4, kind = "window" } } })
-	S.wall(-26, 22, -8, 22, { h = IH + IN, color = hex("#DDE4EA"), t = OUT, inn = -1, ops = { { at = -22.4, w = 4.6, kind = "window" }, { at = -15, w = 5.6, kind = "window" } } })
-	S.wall(-26, 6, -19.5, 6, { h = IH + IN, color = hex("#DDE4EA") })
+	S.wall(-26, 6, -26, 22, { h = IH + IN, color = hex("#C3CED8"), t = OUT, inn = -1, ops = { { at = 11, w = 4, kind = "window" } } })
+	S.wall(-26, 22, -8, 22, { h = IH + IN, color = hex("#C3CED8"), t = OUT, inn = -1, ops = { { at = -22.9, w = 3.4, kind = "window" } } })
+	S.wall(-26, 6, -19.5, 6, { h = IH + IN, color = hex("#C3CED8") })
 	S.glass(-19.5, 6, -8, 6, { h = IH, frost = false })
 	S.glass(-19.5, 10.6, -9.6, 10.6, { h = IH, frost = false, ops = { { at = -10.6, w = 1.1, id = "ColdAisle", hinge = -1, side = 1 } } })
-	S.wall(-19.5, 6, -19.5, 10.6, { h = IH + IN, color = hex("#DDE4EA") }) S.wall(-9.6, 6, -9.6, 10.6, { h = IH + IN, color = hex("#DDE4EA") })
+	S.wall(-19.5, 6, -19.5, 10.6, { h = IH + IN, color = hex("#C3CED8") }) S.wall(-9.6, 6, -9.6, 10.6, { h = IH + IN, color = hex("#C3CED8") })
 end
 
 ------------------------------------------------------------------ ceilings
@@ -96,7 +96,7 @@ do
 	local function roof(x1, z1, x2, z2, y, color, material) return S.slab(x1, z1, x2, z2, y + 0.6, 0.6, color, material, { name = "Roof", parent = r, shadow = true }) end
 	roof(-19.8, -2.7, 21.2, 6.1, H, hex("#F4F1EB"), "Plaster")
 	roof(21.2, 3.2, 28, 5.92, H, hex("#8D9094"))
-	roof(-26.3, 6.1, -8, 22.3, IH, hex("#E4E6E8"), "Plaster")
+	roof(-26.3, 6.1, -8, 22.3, IH, hex("#42515F"), "Plaster")
 	roof(8, 5.9, 30.3, 22.3, SH, hex("#101215"))
 	-- Piazza: roof around the big roof light
 	local W = hex("#F4F1EB")
@@ -107,31 +107,25 @@ end
 S.station("WallBuilder", cf(28.9, 0, 11, -90), { w = 7.6, h = 3.6, y = 2.1, view = 5.6, eye = 1.8, stand = 3.4 })
 S.station("SignalSwitcher", cf(25.3, 0, 21.6, 180), { w = 6, h = 3.2, y = 2, view = 5.2, eye = 1.8, stand = 3 })
 S.station("StationDisplay", cf(11.8, 0, 21.55, 180), { w = 4.4, h = 2.5, y = 2, view = 4.4, eye = 1.8, stand = 2.8 })
+S.station("RackRoute", cf(-22.75, 0, 6.65), { w = 5, h = 3.2, y = 1.95, view = 5, eye = 1.8, stand = 3 })
+S.station("ServerTetris", cf(-25.3, 0, 17.6, 90), { w = 6, h = 3.4, y = 2, view = 5.4, eye = 1.8, stand = 3.2 })
+S.station("PacketGate", cf(-16, 0, 21.3, 180), { w = 6.4, h = 3.4, y = 2, view = 5.6, eye = 1.8, stand = 3.3 })
 do
 	kit.anchor("Spawn", { Id = "EF2Top" }, cf(0, 0.1, 2.2, 180), G.Anchors)
 	S.way("Lift", 0, 1.5) S.interact("Lift", 0.98, 1.25, 0.25)
 	S.way("MSol", 11.4, 10.3) S.interact("Talk:MSolLead", 12.4, 1.3, 9.1) S.npc("MSolLead", 12.7, 8.7, 140)
 	S.npc("MSolMate1", 17.4, 8.1, 20) S.npc("MSolMate2", 20.6, 13.6, 120)
 	S.way("ExamMSol", 18.15, 16.6) S.interact("Task:ExamMSol", 18.15, 1.3, 17.2)
-	S.way("ITSol", -11.6, 14.4) S.npc("ITSolLead", -12.8, 13.6, -120)
-	-- free places for the three IT-Sol stations, 7 x 5 m (used by the next department)
-	kit.anchor("StationSpot", { Id = "ITSol1" }, cf(-23.4, 0.05, 11.2, 90), G.Anchors, { 7, 0.1, 5 })
-	kit.anchor("StationSpot", { Id = "ITSol2" }, cf(-22.3, 0.05, 19.3), G.Anchors, { 7, 0.1, 5 })
-	kit.anchor("StationSpot", { Id = "ITSol3" }, cf(-15.1, 0.05, 19.3), G.Anchors, { 7, 0.1, 5 })
+	S.way("ITSol", -10.6, 17.2) S.interact("Talk:ITSolLead", -10.1, 1.3, 18.2) S.npc("ITSolLead", -9.95, 18.9, 10)
+	S.npc("ITSolMate1", -21.2, 12.7, -35) S.npc("ITSolMate2", -18.9, 16.2, -60)
+	S.way("ExamITSol", -12.35, 12.6) S.interact("Task:ExamITSol", -12.35, 1.3, 11.9)
 	S.ambience("Lobby", -19.5, 0, 21, 6) S.ambience("Lobby", -8, 6, 8, 22, PH) S.ambience("Kitchen", -8, 6, -4, 11.6, PH - 0.5)
 	S.ambience("Office", 8, 6, 30, 22, SH) S.ambience("Office", -26, 6, -8, 22, IH) S.ambience("Office", 5, -2.4, 21, 3.4)
 end
 
 ------------------------------------------------------------------ lift lobby
-local function slats(g, at, w, y1, y2, step, depth, tones)
-	B(g, at, { w, y2 - y1, 0.01 }, { 0, (y1 + y2) / 2, 0.005 }, tones and BLACK or hex("#2A211B"), FLAT)
-	local n = math.floor(w / step)
-	for i = 0, n - 1 do B(g, at, { step * 0.56, y2 - y1, depth or 0.035 }, { -w / 2 + (i + 0.5) * w / n, (y1 + y2) / 2, (depth or 0.035) / 2 + 0.008 }, tones and tones[i % #tones + 1] or (i % 3 == 0 and hex("#C79E70") or hex("#D2AC7D")), { material = tones and "Fabric" or "Wood", collide = false, shadow = false, name = "Slat" }) end
-end
-local function exitSign(at)
-	local s = B(G.Lobby, at, { 0.42, 0.2, 0.03 }, { 0, 0, 0 }, hex("#1E9E5A"), FLAT)
-	F.draw(s, "Back", { { 0, 0, 1, 1, bg = hex("#1E9E5A") }, { 0.08, 0.3, 0.3, 0.4, text = "<", color = K.white }, { 0.45, 0.15, 0.4, 0.7, bg = K.white }, { 0.52, 0.28, 0.1, 0.57, bg = hex("#1E9E5A") } }, true)
-end
+local slats = U.slats
+local function exitSign(at) U.exitSign(at, G.Lobby) end
 do
 	local g = G.Lobby
 	S.tiles(-19.5, 0, 21, 6, 1.35, 1.2, { hex("#DAD5CC"), hex("#C8C3BA"), hex("#D6D0C6") }, 2, "Marble", 2)
@@ -561,7 +555,7 @@ do
 	Cyl(g, cf(14.75, 2.5, 21.78, 0, 90), 0.36, 0.06, { 0, 0, 0 }, red, FLAT) Cyl(g, cf(14.75, 2.5, 21.75, 0, 90), 0.1, 0.06, { 0, 0, 0 }, hex("#D3D8DD"), METAL)
 	for r = 1, 3 do Cyl(g, cf(8.75, 1.75, 21.8 - r * 0.02, 0, 90), 0.62 - r * 0.13, 0.05, { 0, 0, 0 }, r % 2 == 1 and hex("#E3DCC8") or red, FLAT) end Cyl(g, cf(8.75, 1.75, 21.72, 0, 90), 0.1, 0.05, { 0, 0, 0 }, hex("#D9B24A"), METAL)
 	-- lockers on the left, gate on the right
-	U.lockers(cf(8.4, 0, 19.5, 90), g, 5, 0.66)
+	U.lockers(cf(8.4, 0, 18.86, 90), g, 4, 0.6) -- ends before the right slip of the task
 	U.gate(cf(15.2, 0, 19.75, -90), g, 3.2, 2.9, "GATE 1")
 	-- bench, boots ready, cones
 	B(g, O, { 0.36, 0.06, 2.2 }, { 9.35, 0.44, 19.6 }, C.oak, { material = "Wood", shadow = true }) for _, z in { 18.8, 20.4 } do B(g, O, { 0.3, 0.41, 0.06 }, { 9.35, 0.2, z }, K.dark, { shadow = false }) end
@@ -606,138 +600,264 @@ do
 	for _, x in { 16.4, 18.15, 19.9 } do B(g, O, { 0.1, 0.1, 0.1 }, { x, RIG, 16.8 }, hex("#4A515B"), METAL) end
 end
 
------------------------------------------------------------------- IT Solutions
+------------------------------------------------------------------ IT Solutions: steel blue, cable trays, LEDs, one very warm corner
 do
 	local g = G.ITSolutions
-	local blue = hex("#4FB6FF")
-	S.tiles(-26, 10.7, -8, 22, 1.8, 1.8, { hex("#A8AFB6"), hex("#959CA4"), hex("#AEB5BC") }, 4, "SmoothPlastic", 1)
+	local blue, ice, navy, steel = hex("#4FB6FF"), hex("#BFE6FF"), hex("#1B2A38"), hex("#8D949C")
+	local cables = { K.red, C.sky, C.yellow, hex("#3BE07A"), hex("#E9ECEF") }
+	S.tiles(-26, 10.7, -8, 22, 1.8, 1.8, { hex("#808D9A"), hex("#6D7A87"), hex("#87939F") }, 4, "SmoothPlastic", 1)
+	S.joints(-26, 10.7, -8, 22, 1.8, hex("#5E6A76"))
+	local function glowLight(x, y, z, r, br, color) S.fill(x, y, z, r, br, color) end
+	-- cable tray with bundles, hanging from the ceiling
+	local function tray(x1, z1, x2, z2, y)
+		local fr, len = Shell.frame(x1, z1, x2, z2)
+		for i = 0, math.floor(len / 1.3) do B(g, fr, { 0.05, 0.025, 0.42 }, { 0.2 + i * 1.3, y, 0 }, steel, METAL) end for _, s in { -1, 1 } do B(g, fr, { len, 0.1, 0.02 }, { len / 2, y + 0.04, s * 0.21 }, steel, METAL) end
+		for i, col in cables do B(g, fr, { len, 0.05, 0.05 }, { len / 2, y + 0.035, -0.21 + i * 0.07 }, col, { shape = "Cylinder", collide = false, shadow = false, name = "Bundle" }) end
+		local n = math.max(1, math.floor(len / 2.6))
+		for i = 0, n do Cyl(g, fr, 0.014, IH - y, { 0.3 + i * (len - 0.6) / n, (IH + y) / 2, -0.2 }, hex("#5B626B"), FLAT) end
+	end
 	-- cold aisle: perforated floor, racks look at the glass to the corridor
 	do
 		local a = kit.group("ColdAisle", g)
-		for i = 0, 15 do
-			local x = -19.2 + i * 0.6
-			local p = B(a, O, { 0.57, 0.012, 0.57 }, { x, 0.006, 7.7 }, hex("#C3C8CE"), { collide = false, shadow = false, material = "Metal", name = "FloorGrid" })
+		for i = 0, 7 do
+			local x = -18.9 + i * 1.2
+			local p = B(a, O, { 1.17, 0.012, 0.57 }, { x, 0.006, 7.7 }, hex("#C3C8CE"), { collide = false, shadow = false, material = "Metal", name = "FloorGrid" })
 			local it = {} for k = 0, 6 do table.insert(it, { 0.08, 0.08 + k * 0.125, 0.84, 0.06, bg = hex("#4A515B") }) end
 			F.draw(p, "Top", it, false, 40)
 		end
 		for i = 0, 11 do U.rack(cf(-18.95 + i * 0.63, 0, 9.35, 180), a, i + 1, { cables = i % 2 == 0 }) end
-		-- cooling units at the end, pipes
-		for i = 0, 1 do
-			local Q = cf(-10.95, 0, 9.35, 180) * cf(i * 0.0, 0, 0)
-			if i == 0 then
-				B(a, Q, { 0.95, 2.05, 0.9 }, { 0, 1.025, 0 }, hex("#C9CED4"), { shadow = true }) for k = 0, 9 do B(a, Q, { 0.8, 0.03, 0.02 }, { 0, 0.35 + k * 0.09, 0.455 }, hex("#5B626B"), FLAT) end
-				local d = B(a, Q, { 0.34, 0.2, 0.012 }, { 0, 1.65, 0.455 }, BLACK, FLAT) F.draw(d, "Back", { { 0, 0, 1, 1, bg = hex("#0F1C2B") }, { 0.1, 0.1, 0.8, 0.5, text = "18.0 C", color = blue }, { 0.1, 0.65, 0.8, 0.25, text = "bring a jacket", color = K.white, bold = false } }, true)
-			end
+		-- their backs, seen from the room through the glass
+		for i = 0, 11 do
+			local p = B(a, O, { 0.56, 1.92, 0.014 }, { -18.95 + i * 0.63, 1.03, 9.81 }, hex("#2A3038"), FLAT)
+			F.draw(p, "Back", U.art.rackBack(i + 1), false, 60)
+			if i % 2 == 0 then U.led(a, O, { 0.03, 0.03, 0.006 }, { -18.74 + i * 0.63, 1.9, 9.82 }, i % 4 == 0 and hex("#3BE07A") or blue, 0.6 + i * 0.15) end
 		end
+		local Q = cf(-10.95, 0, 9.35, 180)
+		B(a, Q, { 0.95, 2.05, 0.9 }, { 0, 1.025, 0 }, hex("#C9CED4"), { shadow = true }) for k = 0, 9 do B(a, Q, { 0.8, 0.03, 0.02 }, { 0, 0.35 + k * 0.09, 0.455 }, hex("#5B626B"), FLAT) end
+		local d = B(a, Q, { 0.34, 0.2, 0.012 }, { 0, 1.65, 0.455 }, BLACK, FLAT) F.draw(d, "Back", { { 0, 0, 1, 1, bg = hex("#0F1C2B") }, { 0.1, 0.1, 0.8, 0.5, text = "18.0 C", color = blue }, { 0.1, 0.65, 0.8, 0.25, text = "bring a jacket", color = K.white, bold = false } }, true)
 		for _, y in { 2.85, 3.1 } do B(a, O, { 9.6, 0.12, 0.12 }, { -14.6, y, 10.2 }, y < 3 and hex("#3F86B8") or K.red:Lerp(K.dark, 0.1), { shape = "Cylinder", collide = false, shadow = false, material = "Metal" }) end
 		-- cable tray over the racks with bundles
-		B(a, O, { 9.4, 0.03, 0.4 }, { -14.6, 2.45, 9.4 }, hex("#8D949C"), METAL) for _, z in { 9.21, 9.59 } do B(a, O, { 9.4, 0.09, 0.02 }, { -14.6, 2.49, z }, hex("#8D949C"), METAL) end
-		for i, col in { K.red, C.sky, C.yellow, hex("#3BE07A"), hex("#E9ECEF") } do B(a, O, { 9.3, 0.04, 0.04 }, { -14.6, 2.485, 9.2 + i * 0.065 }, col, { shape = "Cylinder", collide = false, shadow = false }) end
+		B(a, O, { 9.4, 0.03, 0.4 }, { -14.6, 2.45, 9.4 }, steel, METAL) for _, z in { 9.21, 9.59 } do B(a, O, { 9.4, 0.09, 0.02 }, { -14.6, 2.49, z }, steel, METAL) end
+		for i, col in cables do B(a, O, { 9.3, 0.04, 0.04 }, { -14.6, 2.485, 9.2 + i * 0.065 }, col, { shape = "Cylinder", collide = false, shadow = false }) end
 		for i = 0, 4 do Cyl(a, O, 0.015, IH - 2.45, { -18.8 + i * 2.1, (IH + 2.45) / 2, 9.4 }, hex("#5B626B"), FLAT) end
 		-- blue light lines and lamps in the aisle
-		B(a, O, { 9.6, 0.03, 0.04 }, { -14.6, 0.05, 8.86 }, blue, NEON) B(a, O, { 9.6, 0.03, 0.04 }, { -14.6, 2.12, 8.87 }, blue, NEON)
+		B(a, O, { 9.6, 0.03, 0.04 }, { -14.6, 0.05, 8.86 }, blue, NEON) B(a, O, { 9.6, 0.03, 0.04 }, { -14.6, 2.12, 8.87 }, blue, NEON) B(a, O, { 9.6, 0.03, 0.03 }, { -14.6, 2.12, 9.84 }, blue, NEON)
 		S.lamp(-17, 7.5, 3.6, 0, 6, 1.1, COLD, { h = IH, w = 0.12 }) S.lamp(-12.4, 7.5, 3.6, 0, 6, 1.1, COLD, { h = IH, w = 0.12 })
 		S.fill(-14.6, 1.6, 7.6, 7, 0.7, hex("#7CC4FF"))
 		F.sign(cf(-14.6, 2.95, 6.06, 180), a, { w = 3.4, h = 0.34, text = "Cold aisle. The goblin counts the lights.", bg = hex("#1F3340"), color = K.white, glow = true, depth = 0.02 })
 		F.sign(cf(-14.6, 2.95, 5.93, 180), a, { w = 3.4, h = 0.34, text = "Do not feed the servers", bg = hex("#1F3340"), color = K.white, glow = true, depth = 0.02 })
 	end
-	-- workbench island and desks
-	U.workbench(cf(-16.6, 0, 12.0, 180) * cf(0, 0, 0), g, 2.6, { peg = false })
-	F.monitor(cf(-16.2, 0.905, 12.15, 180), g, { style = 2 }) F.laptop(cf(-17.2, 0.905, 12.0, 170), g).Name = "BenchLaptop" F.mug(cf(-15.6, 0.905, 11.8), g, K.red)
-	F.barStool(cf(-16.6, 0, 12.95), g, hex("#3F86B8"))
-	F.officeDesk(cf(-20.4, 0, 15.0, 90), g, { w = 1.6, monitors = 2, style = 2, accent = blue, mug = K.red, plant = true })
-	-- wall on the left: whiteboard, shelves; status screens over the aisle glass
-	F.whiteboard(cf(-24.6, 1.65, 6.1), g, 2.2, 1.15, { { 0.05, 0.08, 0.6, 0.14, text = "Did you turn it off and on?", align = "Left", color = K.red }, { 0.08, 0.3, 0.2, 0.2, bg = C.sky, corner = 0.15 }, { 0.4, 0.3, 0.2, 0.2, bg = C.yellow, corner = 0.15 }, { 0.72, 0.3, 0.2, 0.2, bg = K.green, corner = 0.15 }, { 0.28, 0.39, 0.12, 0.02, bg = K.dark }, { 0.6, 0.39, 0.12, 0.02, bg = K.dark }, { 0.08, 0.62, 0.84, 0.1, text = "yes  ->  do it again", align = "Left", bold = false }, { 0.08, 0.76, 0.84, 0.1, text = "no  ->  why are you here", align = "Left", bold = false } })
-	F.shelf(cf(-22.2, 0, 6.5), g, { w = 1.6, h = 2.0, levels = 4, fill = true }) F.shelf(cf(-20.4, 0, 6.5), g, { w = 1.5, h = 2.0, levels = 4, fill = true })
-	-- blue wall field, big status screens over the bench, baffles under the ceiling
-	B(g, O, { 0.02, IH, 5.6 }, { -25.835, IH / 2, 19.05 }, hex("#1F4A66"), FLAT) F.sign(cf(-25.82, 2.45, 19.05, 90), g, { w = 4.6, h = 0.62, text = "Keep it running.", bg = hex("#1F4A66"), color = K.white, depth = 0.01 }) F.sign(cf(-25.82, 1.95, 19.05, 90), g, { w = 4.6, h = 0.26, text = "Uptime is a team sport", bg = hex("#1F4A66"), color = blue, depth = 0.01, bold = false })
-	B(g, O, { 5.2, 0.06, 0.06 }, { -16.6, 3.12, 11.0 }, hex("#3B424B"), METAL) for _, x in { -18.9, -16.6, -14.3 } do Cyl(g, O, 0.03, IH - 3.1, { x, (IH + 3.1) / 2, 11.0 }, hex("#3B424B"), FLAT) end
-	U.screen(cf(-18.3, 2.62, 11.05, 0, 8), g, 1.6, 0.92, U.art.status("Servers", { { "R1 to R6: fine", K.green }, { "R7: talks to the goblin", C.yellow }, { "R8 to R12: fine", K.green } })) U.screen(cf(-16.6, 2.62, 11.05, 0, 8), g, 1.6, 0.92, U.art.wave(hex("#3BE07A"))) U.screen(cf(-14.9, 2.62, 11.05, 0, 8), g, 1.6, 0.92, U.art.status("Tickets", { { "Printer is sad", K.red }, { "Mouse has no cheese", C.yellow }, { "Have you tried again?", K.green } }))
-	for i = 0, 8 do B(G.Ceiling, O, { 0.06, 0.26, 4.4 }, { -24.4 + i * 1.75, IH - 0.15, 16.2 }, i % 3 == 0 and hex("#3F86B8") or hex("#B9C4CE"), { material = "Fabric", collide = false, shadow = false, name = "Baffle" }) end
-	-- floor tape around the three free places
-	for _, p in { { -23.4, 11.2, 5, 7 }, { -22.3, 19.3, 7, 5 }, { -15.1, 19.3, 7, 5 } } do
-		for _, s in { -1, 1 } do B(g, O, { p[3], 0.008, 0.06 }, { p[1], 0.004, p[2] + s * (p[4] / 2 - 0.05) }, blue:Lerp(K.white, 0.2), FLAT) B(g, O, { 0.06, 0.008, p[4] }, { p[1] + s * (p[3] / 2 - 0.05), 0.004, p[2] }, blue:Lerp(K.white, 0.2), FLAT) end
+
+	-- status screens over the aisle glass, workbench under them, two desks that watch them
+	B(g, O, { 7.0, 0.06, 0.06 }, { -16.2, 3.42, 11.0 }, hex("#3B424B"), METAL) for _, x in { -19.4, -16.2, -13.0 } do Cyl(g, O, 0.03, IH - 3.4, { x, (IH + 3.4) / 2, 11.0 }, hex("#3B424B"), FLAT) end
+	for i, items in {
+		U.art.status("Servers", { { "R1 to R6: fine", K.green }, { "R7: talks to the goblin", C.yellow }, { "R8 to R12: fine", K.green } }), U.art.wave(hex("#3BE07A")),
+		U.art.status("Tickets", { { "Printer is sad", K.red }, { "Mouse has no cheese", C.yellow }, { "Have you tried again?", K.green } }),
+		U.art.status("Backup", { { "Yesterday: OK", K.green }, { "Today: OK", K.green }, { "Tomorrow: also OK", C.sky } }),
+	} do U.screen(cf(-18.75 + (i - 1) * 1.7, 2.92, 11.05, 0, 8), g, 1.6, 0.92, items) end
+	B(g, O, { 6.8, 0.025, 0.025 }, { -16.2, 2.4, 11.03 }, blue, NEON)
+	for _, x in { -19.55, -12.85 } do B(g, O, { 0.03, 1.06, 0.03 }, { x, 2.9, 11.02 }, hex("#3B424B"), METAL) end
+	U.workbench(cf(-16.8, 0, 11.22), g, 3.4, { peg = false })
+	F.monitor(cf(-17.7, 0.905, 11.08), g, { style = 2 }) F.laptop(cf(-16.9, 0.905, 11.25, 8), g).Name = "BenchLaptop" F.mug(cf(-15.3, 0.905, 11.45), g, K.red)
+	U.led(g, O, { 0.03, 0.02, 0.03 }, { -15.7, 0.93, 11.3 }, hex("#3BE07A"), 1.2) B(g, O, { 0.44, 0.045, 0.3 }, { -15.8, 0.93, 11.15 }, hex("#30363E"), FLAT) -- an open switch
+	F.barStool(cf(-16.9, 0, 12.05), g, hex("#3F86B8"))
+	for i, x in { -18.0, -16.2 } do F.officeDesk(cf(x, 0, 13.75), g, { w = 1.7, monitors = 2, style = i * 2, accent = i == 1 and blue or K.red, mug = i == 1 and K.red or K.white, plant = i == 2, top = hex("#3A4048") }) end
+	F.plant(cf(-19.35, 0, 13.6), g, { kind = "ficus", h = 1.9 })
+
+	-- ceiling: trays, dark baffles, light lines
+	tray(-25.7, 12.6, -8.2, 12.6, 3.75) tray(-20.6, 12.8, -20.6, 21.7, 3.75)
+	for i = 0, 6 do B(G.Ceiling, O, { 0.06, 0.24, 4.6 }, { -19 + i * 1.7, IH - 0.13, 16.0 }, i % 3 == 0 and hex("#3F86B8") or hex("#2F3E4C"), { material = "Fabric", collide = false, shadow = false, name = "Baffle" }) end
+	S.lamp(-22.75, 9.6, 4.2, 0, 8, 1.6, DAY, { h = IH, w = 0.1 }) S.lamp(-22.6, 17.6, 5.6, 90, 9, 1.7, COLD, { h = IH, w = 0.1 }) S.lamp(-16, 18.2, 6.2, 0, 9, 1.6, DAY, { h = IH, w = 0.1 }) S.lamp(-14.2, 13.3, 6, 0, 9, 1.7, DAY, { h = IH, w = 0.1 })
+	glowLight(-21, 2.0, 14.6, 12, 1.15, hex("#DDEBFF")) glowLight(-13.5, 2.0, 15.6, 12, 1.1, hex("#EEF3FF"))
+
+	-- station Rack & Route: behind the open racks
+	do
+		local s = kit.group("RackRouteSet", g)
+		B(s, O, { 6.2, IH - 0.1, 0.03 }, { -22.75, IH / 2, 6.09 }, navy, FLAT) for i = 0, 4 do B(s, O, { 0.05, IH - 0.1, 0.02 }, { -25.4 + i * 1.325, IH / 2, 6.115 }, hex("#2B3D4F"), FLAT) end
+		for _, q in { -1, 1 } do -- light gate and two thick cable ducts around the board
+			local x = -22.75 + q * 2.76
+			B(s, O, { 0.24, 3.85, 0.3 }, { x, 1.93, 6.35 }, hex("#3B4550"), { shadow = false }) for k = 0, 7 do B(s, O, { 0.2, 0.02, 0.012 }, { x, 0.35 + k * 0.45, 6.505 }, hex("#22292F"), FLAT) end
+			B(s, O, { 0.03, 3.7, 0.03 }, { x - q * 0.13, 1.9, 6.45 }, blue, NEON)
+		end
+		B(s, O, { 5.76, 0.2, 0.34 }, { -22.75, 3.83, 6.35 }, hex("#3B4550"), FLAT) B(s, O, { 5.3, 0.03, 0.03 }, { -22.75, 3.71, 6.5 }, blue, NEON)
+		F.sign(cf(-22.75, 3.83, 6.53), s, { w = 3.0, h = 0.17, text = "Back side. This is where the truth is.", bg = hex("#3B4550"), color = K.white, glow = true, depth = 0.01 })
+		B(s, O, { 5.3, 0.14, 0.42 }, { -22.75, 0.07, 6.35 }, hex("#2B3036"), { shadow = false })
+		for i = 0, 2 do U.rackBack(cf(-25.37, 0, 8.15 + i * 0.64, 90), s, i + 1) U.rackBack(cf(-20.06, 0, 8.15 + i * 0.64, -90), s, i + 5) end
+		-- drums, coils, trolley with label printer and zip ties
+		U.drum(cf(-25.2, 0, 10.75, 20), s, 0.62, hex("#2F6E9E")) U.drum(cf(-20.35, 0, 10.35, 75), s, 0.5, K.red:Lerp(K.dark, 0.2)) U.coil(cf(-24.35, 0, 7.75), s, 0.42, C.yellow, 3) U.coil(cf(-21.1, 0, 7.6), s, 0.4, hex("#3BA565"), 3)
+		local T = cf(-24.62, 0, 9.35, 78)
+		for _, y in { 0.35, 0.82 } do B(s, T, { 0.62, 0.03, 0.4 }, { 0, y, 0 }, hex("#5B656F"), { collide = false, shadow = false, material = "Metal" }) end for _, x in { -0.29, 0.29 } do for _, z in { -0.18, 0.18 } do B(s, T, { 0.025, 0.9, 0.025 }, { x, 0.47, z }, steel, METAL) end end
+		B(s, T, { 0.62, 0.9, 0.4 }, { 0, 0.45, 0 }, K.white, { t = 1, shadow = false })
+		local pr = B(s, T, { 0.24, 0.15, 0.2 }, { -0.14, 0.91, 0 }, hex("#E9E5DC"), FLAT) F.draw(pr, "Back", { { 0.1, 0.12, 0.5, 0.35, bg = hex("#BFD8A8") }, { 0.14, 0.17, 0.42, 0.25, text = "PORT 7" }, { 0.7, 0.2, 0.18, 0.2, bg = K.red, corner = 0.5 }, { 0.1, 0.62, 0.8, 0.12, bg = BLACK } }) B(s, T, { 0.14, 0.004, 0.16 }, { -0.14, 0.87, 0.17 }, K.white, { collide = false, shadow = false, rx = 14 })
+		for i = 0, 5 do B(s, T, { 0.008, 0.008, 0.26 }, { 0.1 + (i % 3) * 0.03, 0.842 + i * 0.004, -0.02 }, i % 3 == 0 and K.red or BLACK, { ry = i * 9 - 34, collide = false, shadow = false, name = "ZipTie" }) end
+		Cyl(s, T, 0.12, 0.05, { 0.2, 0.86, 0.1 }, C.yellow, FLAT) U.coil(T * cf(0, 0.37, 0), s, 0.3, C.sky, 3)
+		F.poster(cf(-19.6, 1.75, 10.12, -90), s, { w = 0.55, h = 0.75, title = "Label it", sub = "or guess forever", bg = hex("#1F4A66"), art = { { 0.2, 0.62, 0.6, 0.14, bg = K.white, corner = 0.1 }, { 0.26, 0.65, 0.48, 0.08, text = "???" } } })
+		glowLight(-22.75, 2.4, 8.4, 6, 0.8, ice)
 	end
-	F.sign(cf(-22.3, 0.012, 19.3, 0, -90), g, { w = 2.2, h = 0.5, text = "Reserved: IT Solutions", bg = hex("#9FA6AD"), color = hex("#5B7F9B"), depth = 0.004 }) F.sign(cf(-15.1, 0.012, 19.3, 0, -90), g, { w = 2.2, h = 0.5, text = "Reserved: IT Solutions", bg = hex("#9FA6AD"), color = hex("#5B7F9B"), depth = 0.004 }) F.sign(cf(-23.4, 0.012, 11.2, 90, -90), g, { w = 2.2, h = 0.5, text = "Reserved: IT Solutions", bg = hex("#9FA6AD"), color = hex("#5B7F9B"), depth = 0.004 })
+
+	-- station Server Tetris: cold aisle with empty hosts
+	do
+		local s = kit.group("ServerTetrisSet", g)
+		B(s, O, { 0.02, IH - 0.05, 8.5 }, { -25.835, IH / 2, 17.55 }, hex("#1F4A66"), FLAT)
+		for i = 0, 5 do B(s, O, { 0.02, IH - 0.05, 0.04 }, { -25.82, IH / 2, 14.05 + i * 1.42 }, hex("#2C6388"), FLAT) end
+		F.sign(cf(-25.815, 4.07, 17.6, 90), s, { w = 4.2, h = 0.36, text = "Keep it running.", bg = hex("#1F4A66"), color = K.white, depth = 0.01 })
+		for i, z in { 13.45, 14.07, 21.42 } do U.rack(cf(-25.38, 0, z, 90), s, i + 12, { cables = false }) end
+		-- light portal of the aisle
+		for _, z in { 14.56, 20.95 } do B(s, O, { 0.08, 3.86, 0.08 }, { -24.95, 1.93, z }, hex("#2B3D4F"), { shadow = false, collide = false }) B(s, O, { 0.03, 3.8, 0.03 }, { -24.9, 1.92, z }, ice, NEON) end
+		B(s, O, { 0.08, 0.08, 6.4 }, { -24.95, 3.88, 17.755 }, hex("#2B3D4F"), FLAT) B(s, O, { 0.03, 0.03, 6.4 }, { -24.9, 3.83, 17.755 }, ice, NEON)
+		B(s, O, { 0.04, 0.03, 6.3 }, { -24.9, 0.02, 17.755 }, blue, NEON)
+		for i = 0, 4 do
+			local p = B(s, O, { 0.57, 0.012, 1.17 }, { -24.5, 0.006, 15.2 + i * 1.2 }, hex("#C3C8CE"), { collide = false, shadow = false, material = "Metal", name = "FloorGrid" })
+			local it = {} for k = 0, 6 do table.insert(it, { 0.08, 0.08 + k * 0.125, 0.84, 0.06, bg = k % 2 == 0 and hex("#3C5D78") or hex("#4A515B") }) end F.draw(p, "Top", it, false, 40)
+		end
+		U.serverLift(cf(-23.9, 0, 21.3, 96), s)
+		F.carton(cf(-24.35, 0, 13.6, 82), s, { 0.62, 0.42, 0.5 }) F.carton(cf(-24.38, 0.42, 13.62, 96), s, { 0.5, 0.34, 0.42 }) F.carton(cf(-23.65, 0, 13.35, 70), s, { 0.5, 0.36, 0.44 })
+		F.carton(cf(-22.2, 0, 21.45, 8), s, { 0.7, 0.45, 0.5 }) F.carton(cf(-21.4, 0, 21.5, -6), s, { 0.6, 0.4, 0.5 }) F.carton(cf(-21.85, 0.45, 21.45, 14), s, { 0.5, 0.36, 0.4 })
+		glowLight(-23.6, 1.8, 17.6, 7, 0.9, hex("#8CCBFF"))
+	end
+
+	-- station Packet Gate: the firewall, taken literally
+	do
+		local s = kit.group("PacketGateSet", g)
+		local brick, brick2, stone = hex("#8E4438"), hex("#A3564A"), hex("#C9C2B6")
+		B(s, O, { 9.2, IH - 0.02, 0.05 }, { -16, IH / 2, 21.835 }, brick, { material = "Brick", collide = false, shadow = false })
+		for i = 0, 19 do B(s, O, { 0.36, 0.13, 0.02 }, { -20.3 + (i * 29 % 25) * 0.357 + (i % 2) * 0.17, 0.2 + (i * 11 % 26) * 0.16, 21.81 }, i % 3 == 0 and brick:Lerp(K.dark, 0.25) or brick2, { material = "Brick", collide = false, shadow = false, name = "BrickStone" }) end
+		-- towers and merlons
+		for _, q in { -1, 1 } do
+			local x = -16 + q * 4.06
+			-- glowing data tunnel: rings that get smaller
+			for k = 0, 3 do
+				Cyl(s, cf(x, 1.7, 21.79 - k * 0.006, 0, 90), 1.1 - k * 0.24, 0.012, { 0, 0, 0 }, ({ blue, hex("#3BE07A"), blue, ice })[k + 1], NEON)
+				Cyl(s, cf(x, 1.7, 21.787 - k * 0.006, 0, 90), 1.03 - k * 0.24, 0.012, { 0, 0, 0 }, ({ hex("#0D1C2A"), hex("#0B1722"), hex("#081019"), hex("#05090E") })[k + 1], FLAT)
+			end
+			for k = 0, 13 do local a = k * 360 / 14 B(s, cf(x, 1.7, 21.74) * cf(0, 0, 0, 0, 0, a), { 0.27, 0.13, 0.14 }, { 0, 0.62, 0 }, k % 2 == 0 and stone or stone:Lerp(K.dark, 0.18), { material = "Slate", collide = false, shadow = false, name = "Arch" }) end
+			for k = 0, 2 do U.led(s, O, { 0.14, 0.05, 0.05 }, { x - 0.2 + k * 0.2, 1.56 + (k % 2) * 0.22, 21.74 }, k == 1 and C.yellow or hex("#3BE07A"), 0.8 + k * 0.5) end
+			F.sign(cf(x, 2.68, 21.77, 180), s, { w = 1.0, h = 0.24, text = q == 1 and "Internet" or "Our network", bg = hex("#2A1D18"), color = q == 1 and C.yellow or ice, glow = true, depth = 0.03 })
+			-- barrier pole
+			local P = cf(-16 + q * 3.55, 0, 20.35)
+			B(s, P, { 0.24, 1.0, 0.24 }, { 0, 0.5, 0 }, hex("#30363E"), { shadow = true }) B(s, P, { 0.25, 0.1, 0.25 }, { 0, 0.86, 0 }, C.yellow, FLAT) U.led(s, P, { 0.08, 0.08, 0.08 }, { 0, 1.05, 0 }, q == 1 and K.red or hex("#3BE07A"), 1.1)
+			for k = 0, 6 do B(s, P * cf(0, 0.92, -0.02, 0, 0, q * -72), { 0.24, 0.07, 0.05 }, { q * (0.16 + k * 0.24), 0, -0.13 }, k % 2 == 0 and K.red or K.white, FLAT) end
+		end
+		for i = 0, 11 do B(s, O, { 0.42, 0.34, 0.3 }, { -20.2 + i * 0.764, 4.17, 21.68 }, i % 2 == 0 and stone or stone:Lerp(K.dark, 0.1), { material = "Slate", collide = false, shadow = false, name = "Merlon" }) end
+		B(s, O, { 9.2, 0.1, 0.34 }, { -16, 3.97, 21.66 }, stone, { material = "Slate", collide = false, shadow = false })
+		B(s, O, { 9.0, 0.04, 0.03 }, { -16, 0.03, 21.72 }, hex("#FF8A2B"), NEON) B(s, O, { 9.0, 0.03, 0.03 }, { -16, 3.9, 21.62 }, hex("#FFC27A"), NEON)
+		-- stamp desk of the gate keeper
+		local D = cf(-12.35, 0, 19.2, 200)
+		B(s, D, { 1.1, 0.06, 0.6 }, { 0, 0.98, 0 }, C.walnut, { material = "Wood", shadow = true }) B(s, D, { 1.0, 0.95, 0.5 }, { 0, 0.475, 0 }, hex("#5A2F28"), { material = "Wood", shadow = true })
+		F.sign(D * cf(0, 0.6, 0.255), s, { w = 0.8, h = 0.24, text = "Papers, please. JSON is fine.", bg = hex("#2A1D18"), color = hex("#E8B23A"), depth = 0.01 })
+		for i, col in { K.red, K.green } do Cyl(s, D, 0.09, 0.04, { -0.35 + i * 0.18, 1.03, 0.1 }, col, FLAT) Cyl(s, D, 0.035, 0.12, { -0.35 + i * 0.18, 1.1, 0.1 }, C.oak, FLAT) F.ball(s, D, 0.06, { -0.35 + i * 0.18, 1.17, 0.1 }, C.oak, FLAT) end
+		for i = 0, 4 do B(s, D, { 0.21, 0.006, 0.15 }, { 0.28, 1.014 + i * 0.006, 0.05 }, i == 4 and hex("#FFF8E6") or K.white, { ry = i * 7 - 12, collide = false, shadow = false }) end
+		F.mug(D * cf(0.45, 1.01, -0.15), s, K.red)
+		-- rules on an easel
+		local E = cf(-19.75, 0, 19.0, 145)
+		local pen = R.on(s, E)
+		for _, q in { -1, 1 } do pen.rod("Leg", { q * 0.38, 0, 0.12 }, { q * 0.12, 1.95, -0.06 }, 0.04, C.oak, "Wood") end pen.rod("Leg", { 0, 0, -0.4 }, { 0, 1.85, -0.08 }, 0.04, C.oak, "Wood")
+		local r = B(s, E, { 0.86, 1.05, 0.03 }, { 0, 1.32, 0.06 }, hex("#22302A"), { collide = false, shadow = false, rx = -5 })
+		F.draw(r, "Back", { { 0, 0, 1, 1, bg = hex("#8A6238") }, { 0.04, 0.03, 0.92, 0.94, bg = hex("#22302A") }, { 0.1, 0.06, 0.8, 0.13, text = "House rules", color = C.yellow }, { 0.1, 0.24, 0.8, 0.09, text = "1. Knock first", color = K.white, align = "Left", bold = false }, { 0.1, 0.37, 0.8, 0.09, text = "2. Say what you want", color = K.white, align = "Left", bold = false }, { 0.1, 0.5, 0.8, 0.09, text = "3. No free prizes", color = K.white, align = "Left", bold = false }, { 0.1, 0.63, 0.8, 0.09, text = "4. No princes", color = K.white, align = "Left", bold = false }, { 0.1, 0.8, 0.8, 0.09, text = "Default: no.", color = hex("#FF9C84"), align = "Left" } })
+		glowLight(-16, 1.4, 20.2, 7, 0.9, hex("#FFB27A"))
+	end
+
+	-- the red lever of patch night (exam)
+	do
+		local s = kit.group("PatchNight", g)
+		local P = cf(-12.35, 0, 11.05)
+		local red = K.red:Lerp(K.dark, 0.1)
+		B(s, P, { 1.0, 2.1, 0.42 }, { 0, 1.05, 0 }, red, { shadow = true }) B(s, P, { 1.06, 0.08, 0.48 }, { 0, 2.12, 0 }, hex("#22262C"), FLAT) B(s, P, { 1.06, 0.12, 0.48 }, { 0, 0.06, 0 }, hex("#22262C"), FLAT)
+		for i = 0, 6 do B(s, P, { 0.1, 0.09, 0.012 }, { -0.42 + i * 0.14, 1.72, 0.216 }, i % 2 == 0 and C.yellow or BLACK, FLAT) B(s, P, { 0.1, 0.09, 0.012 }, { -0.42 + i * 0.14, 0.42, 0.216 }, i % 2 == 0 and C.yellow or BLACK, FLAT) end
+		F.sign(P * cf(0, 1.92, 0.222), s, { w = 0.9, h = 0.2, text = "PATCH NIGHT", bg = red, color = K.white, glow = true, depth = 0.012 })
+		F.sign(P * cf(0, 0.25, 0.222), s, { w = 0.86, h = 0.14, text = "Pull only with snacks.", bg = red, color = K.white, depth = 0.012 })
+		B(s, P, { 0.86, 1.06, 0.03 }, { 0, 1.09, 0.215 }, hex("#30363E"), METAL) B(s, P, { 0.12, 0.8, 0.02 }, { 0, 1.09, 0.235 }, BLACK, FLAT)
+		F.sign(P * cf(-0.27, 1.45, 0.24), s, { w = 0.28, h = 0.1, text = "later", bg = hex("#30363E"), color = hex("#3BE07A"), depth = 0.01 }) F.sign(P * cf(-0.27, 0.75, 0.24), s, { w = 0.28, h = 0.1, text = "NOW", bg = hex("#30363E"), color = C.yellow, depth = 0.01 })
+		local pen = R.on(s, P)
+		pen.cyl("Hub", 0.02, 0.02, { 0, 1.09, 0.24 }, steel, "Metal") for _, q in { -1, 1 } do pen.box("Cheek", { 0.04, 0.26, 0.14 }, { q * 0.09, 1.09, 0.3 }, steel, "Metal") end
+		pen.rod("Lever", { 0, 1.09, 0.28 }, { 0, 1.5, 0.62 }, 0.05, hex("#D3D8DD"), "Metal") F.ball(s, P, 0.15, { 0, 1.55, 0.66 }, K.red, { collide = false, material = "Neon" })
+		for i = 0, 3 do U.led(s, P, { 0.06, 0.06, 0.03 }, { 0.3, 0.8 + i * 0.19, 0.235 }, i == 3 and K.red or C.yellow, 0.5 + i * 0.3) end
+		B(s, P, { 1.5, 0.01, 1.0 }, { 0, 0.006, 0.85 }, hex("#22262C"), FLAT) for i = 0, 4 do B(s, P, { 0.14, 0.012, 0.9 }, { -0.6 + i * 0.3, 0.008, 0.85 }, C.yellow, { ry = 25, collide = false, shadow = false }) end
+		B(s, P, { 0.14, 0.1, 0.14 }, { 0.32, 2.21, 0 }, BLACK, FLAT) Cyl(s, P, 0.12, 0.14, { 0.32, 2.33, 0 }, C.yellow, NEON)
+	end
+
 	-- the corner of the goblin hero, seen from the Piazza
 	do
 		local h = kit.group("GoblinCorner", g)
-		Cyl(h, O, 3.1, 0.014, { -9.9, 0.007, 19.8 }, hex("#5B2434"), { material = "Fabric", collide = false, shadow = false }) Cyl(h, O, 2.8, 0.018, { -9.9, 0.009, 19.8 }, hex("#7A2C40"), { material = "Fabric", collide = false, shadow = false })
+		local wood, dark, gold, rune = hex("#6B4A2B"), hex("#3A2516"), hex("#E8B23A"), hex("#5CF2E3")
+		Cyl(h, O, 3.1, 0.014, { -9.8, 0.007, 19.7 }, hex("#5B2434"), { material = "Fabric", collide = false, shadow = false }) Cyl(h, O, 2.8, 0.018, { -9.8, 0.009, 19.7 }, hex("#7A2C40"), { material = "Fabric", collide = false, shadow = false })
+		-- rune plate: here he stands
+		local N = cf(-9.95, 0, 18.9)
+		Cyl(h, N, 1.12, 0.03, { 0, 0.018, 0 }, gold, METAL) Cyl(h, N, 1.04, 0.034, { 0, 0.018, 0 }, hex("#1E2B2A"), FLAT) Cyl(h, N, 0.86, 0.036, { 0, 0.018, 0 }, rune, NEON) Cyl(h, N, 0.8, 0.038, { 0, 0.018, 0 }, hex("#1E2B2A"), FLAT)
+		for i = 0, 7 do B(h, N * cf(0, 0, 0, i * 45), { i % 2 == 0 and 0.05 or 0.14, 0.006, 0.05 }, { 0, 0.037, 0.475 }, rune, NEON) end
 		U.throne(cf(-10.0, 0, 20.75, 150), h)
-		-- hooks on a stand: cape, spare screwdriver
-		local Q = cf(-8.75, 0, 18.1, 90)
+		local Q = cf(-8.5, 0, 18.05, -90) -- stand with the cape for Mondays
 		local pen = R.on(h, Q)
-		pen.cyl("Stand", 0.05, 1.9, { 0, 0.95, 0 }, hex("#6B4A2B"), "Wood") pen.cyl("Foot", 0.42, 0.04, { 0, 0.02, 0 }, hex("#3A2516"), "Wood") pen.rod("Hook", { -0.28, 1.8, 0 }, { 0.28, 1.8, 0 }, 0.035, hex("#E8B23A"), "Metal")
-		for i = 0, 4 do pen.box("Cape", { 0.13, 1.25 - math.abs(i - 2) * 0.05, 0.05 }, { -0.24 + i * 0.12, 1.13, 0.07 + (i % 2) * 0.03 }, i % 2 == 0 and K.red or K.red:Lerp(BLACK, 0.2), "Fabric", nil, { 0, 3, (i - 2) * -2.5 }) end pen.box("Collar", { 0.5, 0.1, 0.12 }, { 0, 1.76, 0.06 }, hex("#E8B23A"), "Metal")
-		F.sign(cf(-9.2, 2.75, 21.835, 180), h, { w = 1.9, h = 0.34, text = "Home of the legend", bg = hex("#3A2516"), color = hex("#E8B23A"), depth = 0.03 })
-		-- treasure: broken disks, a mug of hero size, map of the realm
-		B(h, O, { 0.7, 0.34, 0.44 }, { -11.6, 0.17, 20.9 }, hex("#6B4A2B"), { material = "Wood", ry = 20, shadow = true }) B(h, O, { 0.72, 0.05, 0.46 }, { -11.6, 0.2, 20.9 }, hex("#E8B23A"), { material = "Metal", ry = 20, collide = false, shadow = false })
-		for i = 0, 7 do B(h, O, { 0.15, 0.03, 0.1 }, { -11.8 + (i * 5 % 8) * 0.06, 0.36 + math.floor(i / 3) * 0.035, 20.8 + (i * 3 % 5) * 0.05 }, i % 2 == 0 and hex("#C9CED4") or hex("#E8B23A"), { ry = i * 47, collide = false, shadow = false, material = "Metal" }) end
-		Cyl(h, O, 0.12, 0.1, { -8.6, 0.62, 20.4 }, hex("#5CF2E3"), NEON) Cyl(h, O, 0.3, 0.55, { -8.6, 0.28, 20.4 }, hex("#3A2516"), { material = "Wood", shadow = false })
-		local glow = B(h, O, { 0.05, 0.05, 0.05 }, { -10.2, 1.9, 19.5 }, blue, { t = 1, collide = false, shadow = false, name = "Fill" }) kit.light(glow, { range = 14, brightness = 1.3, color = hex("#7CF2E6") })
+		pen.cyl("Stand", 0.05, 1.9, { 0, 0.95, 0 }, wood, "Wood") pen.cyl("Foot", 0.42, 0.04, { 0, 0.02, 0 }, dark, "Wood") pen.rod("Hook", { -0.28, 1.8, 0 }, { 0.28, 1.8, 0 }, 0.035, gold, "Metal")
+		for i = 0, 4 do pen.box("Cape", { 0.13, 1.25 - math.abs(i - 2) * 0.05, 0.05 }, { -0.24 + i * 0.12, 1.13, 0.07 + (i % 2) * 0.03 }, i % 2 == 0 and hex("#2F5F8A") or hex("#234A6E"), "Fabric", nil, { 0, 3, (i - 2) * -2.5 }) end pen.box("Collar", { 0.5, 0.1, 0.12 }, { 0, 1.76, 0.06 }, gold, "Metal")
+		F.sign(Q * cf(0, 1.95, 0.03), h, { w = 0.5, h = 0.12, text = "Cape for Mondays", bg = dark, color = gold, depth = 0.02 })
+		-- banners left and right of the sign, tapestry colours
+		B(h, O, { 3.3, IH - 0.05, 0.03 }, { -9.75, IH / 2, 21.84 }, hex("#33231C"), { material = "WoodPlanks", collide = false, shadow = false })
+		F.sign(cf(-9.7, 3.3, 21.8, 180), h, { w = 2.4, h = 0.42, text = "Home of the legend", bg = dark, color = gold, depth = 0.04 }) B(h, O, { 2.5, 0.03, 0.03 }, { -9.7, 3.06, 21.78 }, rune, NEON)
+		for _, x in { -8.42, -10.98 } do
+			B(h, O, { 0.6, 1.7, 0.02 }, { x, 2.0, 21.8 }, hex("#7A2C40"), { material = "Fabric", collide = false, shadow = false }) B(h, O, { 0.68, 0.05, 0.05 }, { x, 2.87, 21.79 }, gold, METAL) B(h, O, { 0.44, 0.44, 0.018 }, { x, 1.15, 21.8 }, hex("#7A2C40"), { rz = 45, material = "Fabric", collide = false, shadow = false })
+			local m = B(h, O, { 0.44, 0.44, 0.01 }, { x, 2.1, 21.785 }, gold, FLAT) F.draw(m, "Front", { { 0, 0, 1, 1, bg = hex("#7A2C40") }, { 0.1, 0.1, 0.8, 0.8, bg = gold, corner = 0.5 }, { 0.18, 0.18, 0.64, 0.64, bg = hex("#7A2C40"), corner = 0.5 }, { 0.3, 0.32, 0.4, 0.1, bg = gold }, { 0.3, 0.46, 0.4, 0.1, bg = gold }, { 0.3, 0.6, 0.4, 0.1, bg = gold } })
+		end
+		-- treasure: broken disks, runes in a barrel
+		B(h, O, { 0.7, 0.34, 0.44 }, { -11.35, 0.17, 20.35 }, wood, { material = "Wood", ry = -30, shadow = true }) B(h, O, { 0.72, 0.05, 0.46 }, { -11.35, 0.2, 20.35 }, gold, { material = "Metal", ry = -30, collide = false, shadow = false })
+		for i = 0, 7 do B(h, O, { 0.15, 0.03, 0.1 }, { -11.55 + (i * 5 % 8) * 0.06, 0.36 + math.floor(i / 3) * 0.035, 20.25 + (i * 3 % 5) * 0.05 }, i % 2 == 0 and hex("#C9CED4") or gold, { ry = i * 47, collide = false, shadow = false, material = "Metal" }) end
+		Cyl(h, O, 0.12, 0.1, { -8.5, 0.62, 20.9 }, rune, NEON) Cyl(h, O, 0.3, 0.55, { -8.5, 0.28, 20.9 }, dark, { material = "Wood", shadow = false })
+		local glow = B(h, O, { 0.05, 0.05, 0.05 }, { -10.2, 2.1, 19.3 }, blue, { t = 1, collide = false, shadow = false, name = "Fill" }) kit.light(glow, { range = 13, brightness = 1.1, color = hex("#FFC98A") })
+		-- showcase with trophies on the glass to the Piazza
+		local V = cf(-8.42, 0, 16.55, -90)
+		B(h, V, { 1.9, 0.8, 0.46 }, { 0, 0.4, 0 }, dark, { material = "Wood", shadow = true }) B(h, V, { 1.94, 0.05, 0.5 }, { 0, 0.82, 0 }, gold, METAL)
+		for _, x in { -0.93, 0.93 } do B(h, V, { 0.04, 1.35, 0.44 }, { x, 1.52, 0 }, dark, { material = "Wood", collide = false, shadow = false }) end B(h, V, { 1.94, 0.06, 0.5 }, { 0, 2.21, 0 }, dark, { material = "Wood", collide = false, shadow = false }) B(h, V, { 1.8, 0.02, 0.4 }, { 0, 1.55, 0 }, K.glass, { material = "Glass", t = 0.5, collide = false, shadow = false }) B(h, V, { 1.8, 0.02, 0.03 }, { 0, 2.17, 0.15 }, WARM, NEON)
+		B(h, V, { 1.86, 1.34, 0.02 }, { 0, 1.52, 0.22 }, K.glass, { material = "Glass", t = 0.88, collide = false, shadow = false }) B(h, V, { 1.9, 2.2, 0.46 }, { 0, 1.1, 0 }, K.white, { t = 1, shadow = false })
+		for i, t in { { "Longest uptime", "4012 days" }, { "Fewest words", "Meeting record" }, { "Cable hero", "0 knots" }, { "Restart cup", "off and on" }, { "Saved USB sticks", "31 of 31" }, { "Best stare", "server gave up" } } do
+			local x, y = -0.6 + ((i - 1) % 3) * 0.6, i <= 3 and 0.845 or 1.56
+			local col = i % 3 == 1 and gold or (i % 3 == 2 and hex("#C9CED4") or hex("#C2703D"))
+			local W = V * cf(x, y, -0.02)
+			B(h, W, { 0.2, 0.05, 0.14 }, { 0, 0.025, 0 }, BLACK, FLAT)
+			if i == 1 then -- a golden server
+				B(h, W, { 0.2, 0.3, 0.13 }, { 0, 0.21, 0 }, gold, METAL) for k = 0, 3 do B(h, W, { 0.16, 0.02, 0.01 }, { 0, 0.11 + k * 0.065, 0.067 }, dark, FLAT) end F.ball(h, W, 0.07, { 0, 0.4, 0 }, rune, NEON)
+			else
+				Cyl(h, W, 0.04, 0.12, { 0, 0.11, 0 }, col, METAL) F.oval(h, W, { 0.19, 0.24, 0.19 }, { 0, 0.26, 0 }, col, { material = "Metal", shadow = false }) Cyl(h, W, 0.2, 0.03, { 0, 0.33, 0 }, col, METAL)
+				for _, q in { -1, 1 } do B(h, W, { 0.02, 0.12, 0.03 }, { q * 0.125, 0.27, 0 }, col, METAL) end
+			end
+			F.sign(W * cf(0, 0.02, 0.17), h, { w = 0.42, h = 0.11, text = t[1] .. ": " .. t[2], bg = dark, color = gold, depth = 0.008 })
+		end
+		-- snack corner: small fridge, Jause board, stool
+		local J = cf(-8.4, 0, 14.75, -90)
+		B(h, J, { 0.55, 0.85, 0.5 }, { -0.36, 0.425, 0 }, hex("#22262C"), { shadow = true }) B(h, J, { 0.45, 0.62, 0.014 }, { -0.36, 0.45, 0.252 }, hex("#BFE9FF"), { material = "Glass", t = 0.35, collide = false, shadow = false }) B(h, J, { 0.42, 0.6, 0.006 }, { -0.36, 0.45, 0.248 }, hex("#DDF3FF"), NEON)
+		for k = 0, 7 do Cyl(h, J, 0.06, 0.13, { -0.52 + (k % 4) * 0.107, 0.27 + math.floor(k / 4) * 0.28, 0.262 }, k % 3 == 0 and K.red or (k % 3 == 1 and hex("#3BA565") or C.yellow), FLAT) end
+		B(h, J, { 1.3, 0.05, 0.56 }, { 0, 0.89, 0 }, wood, { material = "Wood", shadow = true }) B(h, J, { 0.05, 0.86, 0.5 }, { 0.6, 0.43, 0 }, wood, { material = "Wood", shadow = false })
+		F.leberkaessemmel(J * cf(0.12, 0.915, 0.08, 30), h) F.leberkaessemmel(J * cf(0.32, 0.915, 0.02, -40), h) F.mug(J * cf(-0.38, 0.915, 0.08), h, hex("#3BA565")) F.cheapBeans(J * cf(-0.15, 0.915, -0.12, 14), h)
+		F.sign(J * cf(0.35, 1.0, -0.16, 0, -10), h, { w = 0.4, h = 0.17, text = "Goblin snacks. He counts them.", bg = C.yellow, depth = 0.01 })
 	end
-	S.lamp(-22.5, 10.5, 4.6, 90, 8, 1.7, DAY, { h = IH, w = 0.12 }) S.lamp(-22.5, 18.6, 4.6, 0, 8, 1.7, DAY, { h = IH, w = 0.12 }) S.lamp(-15.2, 18.6, 4.6, 0, 8, 1.7, DAY, { h = IH, w = 0.12 }) S.lamp(-15.4, 13.2, 5, 0, 8, 1.7, DAY, { h = IH, w = 0.12 })
-	S.fill(-21, 2.0, 14.6, 11, 0.9, hex("#EEF3FF")) S.fill(-13.5, 2.0, 15.6, 9, 0.6, hex("#EEF3FF"))
-	F.plant(cf(-25.3, 0, 15.6), g, { kind = "ficus", h = 1.9 })
-	F.extinguisher(cf(-25.84, 0, 14.6, 90), g)
+	-- round table with the whole network as a small light model
+	do
+		local N = cf(-12.3, 0, 15.0)
+		Cyl(g, N, 0.7, 0.8, { 0, 0.4, 0 }, navy, { shadow = true }) Cyl(g, N, 1.7, 0.07, { 0, 0.84, 0 }, hex("#2B3D4F"), { shadow = true }) Cyl(g, N, 1.62, 0.02, { 0, 0.88, 0 }, blue, NEON) Cyl(g, N, 1.54, 0.024, { 0, 0.881, 0 }, hex("#0D1C2A"), FLAT)
+		local pen = R.on(g, N)
+		local spots = { { 0, 1.55, 0 }, { 0.5, 1.2, 0.12 }, { -0.42, 1.25, 0.32 }, { -0.36, 1.2, -0.36 }, { 0.28, 1.25, -0.46 }, { 0.2, 1.1, 0.52 } }
+		for i, p in spots do
+			if i > 1 then pen.rod("NetLine", spots[1], p, 0.014, ice, "Neon") pen.rod("NetLine", p, { p[1], 0.89, p[3] }, 0.01, blue, "Neon") end
+			U.led(g, N, i == 1 and { 0.17, 0.17, 0.17 } or { 0.09, 0.09, 0.09 }, p, i == 1 and hex("#5CF2E3") or ({ hex("#3BE07A"), C.yellow, hex("#3BE07A") })[i % 3 + 1], 0.4 + i * 0.2)
+		end
+		pen.rod("NetLine", { 0, 0.89, 0 }, spots[1], 0.02, hex("#5CF2E3"), "Neon")
+		F.sign(N * cf(0, 0.5, 0.36, 0, -4), g, { w = 0.6, h = 0.2, text = "The network. Do not sneeze.", bg = navy, color = K.white, depth = 0.02 })
+	end
+	-- "follow the light": from the door to the stations
+	for _, l in { { -14.8, 16.4, 11.6, 0.05 }, { -20.6, 14.6, 0.05, 3.65 }, { -9.0, 14.9, 0.05, 3.05 }, { -8.6, 13.4, 0.85, 0.05 } } do B(g, O, { l[3], 0.008, l[4] }, { l[1], 0.005, l[2] }, blue, NEON) end
+	-- jokes on paper, small things
+	F.poster(cf(-8.09, 1.75, 10.98, -90), g, { w = 0.62, h = 0.86, title = "It is always DNS", bg = hex("#1F4A66"), art = { { 0.2, 0.58, 0.6, 0.12, text = "Even when", color = K.white }, { 0.2, 0.72, 0.6, 0.12, text = "it is not.", color = C.yellow } } })
+	F.poster(cf(-19.0, 1.62, 10.66), g, { w = 0.42, h = 0.62, title = "404", bg = K.red:Lerp(K.dark, 0.1), art = { { 0.14, 0.66, 0.72, 0.12, text = "Poster not found", color = K.white } } })
+	F.poster(cf(-14.35, 1.62, 10.66), g, { w = 0.62, h = 0.86, title = "99.9 %", bg = hex("#24705A"), art = { { 0.12, 0.6, 0.76, 0.12, text = "The rest was", color = K.white }, { 0.12, 0.73, 0.76, 0.12, text = "the coffee machine", color = K.white } } })
+	F.extinguisher(cf(-8.09, 0, 11.52, -90), g)
+	-- bench under the left window: spare parts
+	U.workbench(cf(-25.42, 0, 12.0, 90), g, 1.7, { peg = false }) F.mug(cf(-25.3, 0.905, 12.5), g, hex("#5F7480")) U.coil(cf(-25.45, 0.905, 11.6), g, 0.3, K.red, 3)
 end
 
------------------------------------------------------------------- outlook: town and mountains in front of the big window (cheap, no shadows)
--- The sun stands behind the mountains, so the colours are lighter than they would be in the sun.
+------------------------------------------------------------------ outlook, flat roof outside of the window: gravel, solar panels, a rail
 do
-	local g = kit.group("Outlook", root)
-	local far = { collide = false, shadow = false }
-	local rnd = R.random(23)
-	local BASE = -17
-	kit.part({ name = "Valley", size = { 620, 1, 480 }, cf = cf(-40, BASE - 0.5, 117), color = hex("#9DBB74"), material = "Grass", collide = false, shadow = false, parent = g })
-	for i = 0, 8 do B(g, cf(-104 + i * 26, BASE + 0.06, 118 + math.sin(i * 0.9) * 8, math.sin(i) * 14), { 30, 0.1, 7 }, { 0, 0, 0 }, hex("#A9D3E2"), far) end
-	for i = 0, 9 do B(g, cf(-115 + i * 25, BASE + 0.1, 128 + (i % 3) * 9, i * 23), { 26, 0.1, 11 + i % 4 * 3 }, { 0, 0, 0 }, ({ hex("#B4CE85"), hex("#D2CD84"), hex("#8FB46C") })[i % 3 + 1], { collide = false, shadow = false, material = "Grass" }) end
-	-- houses: body with windows, two roof wedges
-	local function house(x, z, ry, w, d, h, wall, roof)
-		local q = cf(x, BASE, z, ry)
-		local b = B(g, q, { w, h, d }, { 0, h / 2, 0 }, wall, far)
-		local win = {}
-		for row = 0, 2 do for k = 0, 4 do table.insert(win, { 0.07 + k * 0.186, 0.1 + row * 0.3, 0.1, 0.16, bg = hex("#5B6B79") }) end end
-		F.draw(b, "Front", win, false, 5)
-		for _, s in { -1, 1 } do kit.part({ class = "WedgePart", name = "RoofTop", size = { w + 1.2, d * 0.36, d / 2 + 0.7 }, cf = q * cf(0, h + d * 0.18 - 0.05, s * (d / 4 + 0.35), s == 1 and 180 or 0), color = roof:Lerp(K.white, s == 1 and 0 or 0.1), material = "Slate", collide = false, shadow = false, parent = g }) end
-		return q
-	end
-	local walls = { hex("#FFF8EA"), hex("#F6E6C8"), hex("#FFFFFF"), hex("#EFDCC0"), hex("#F8ECD8") }
-	local roofs = { hex("#B0644B"), hex("#8C6B5C"), hex("#C07458"), hex("#7D838B") }
-	for i = 0, 26 do
-		local row, k = i % 3, i // 3
-		house(-84 + k * 20 + row * 6.5 + rnd(-2.5, 2.5), 62 + row * 17 + rnd(-3, 3), rnd(-24, 24), 10 + rnd(0, 4), 8 + rnd(0, 2.5), 7 + rnd(0, 2), walls[i % 5 + 1], roofs[i * 3 % 4 + 1])
-	end
-	-- church with an onion tower, as everywhere in the valley
-	do
-		local q = house(19, 74, 14, 20, 9, 9, hex("#FFFDF6"), hex("#7D838B"))
-		B(g, q, { 4.6, 21, 4.6 }, { -12, 10.5, 0 }, hex("#FFFDF6"), far) for _, z in { -2.32 } do Cyl(g, q * cf(-12, 17.5, z, 0, 90), 2.6, 0.1, { 0, 0, 0 }, hex("#3B424B"), far) Cyl(g, q * cf(-12, 17.5, z - 0.06, 0, 90), 2.3, 0.1, { 0, 0, 0 }, hex("#F3E3B0"), far) end
-		B(g, q, { 5.2, 0.5, 5.2 }, { -12, 21.2, 0 }, hex("#8FB5A4"), far) F.oval(g, q, { 5.4, 4.6, 5.4 }, { -12, 23.2, 0 }, hex("#7FB09C")) Cyl(g, q, 1.7, 2.2, { -12, 26, 0 }, hex("#FFFDF6"), far) F.oval(g, q, { 2.6, 2.4, 2.6 }, { -12, 27.8, 0 }, hex("#7FB09C")) Cyl(g, q, 0.35, 5, { -12, 30.5, 0 }, hex("#E8B23A"), far) F.ball(g, q, 0.9, { -12, 31, 0 }, hex("#E8B23A"), far)
-	end
-	for i = 0, 35 do local x, z, s = rnd(-112, 112), rnd(56, 112), rnd(2.4, 4) F.oval(g, O, { s, s * 2.5, s }, { x, BASE + s * 1.15, z }, ({ hex("#6D9C62"), hex("#7FAE6C"), hex("#5E8D60") })[i % 3 + 1], { material = "Grass" }) end
-	-- mountains: ridges from uneven peaks with shoulders; forest, rock, snow
-	local layers = { { 150, 20, 30, "#7DA277", 13, "Grass", 0 }, { 200, 44, 62, "#8FA9A4", 12, "Slate", 0.2 }, { 262, 78, 116, "#A9BCCB", 12, "Slate", 0.4 } }
-	for l, L in layers do
-		for i = 0, L[5] do
-			local a = -118 + i * 184 / L[5] + rnd(-4, 4)
-			local h, w = rnd(L[2], L[3]), 2 * math.pi * L[1] * 184 / 360 / L[5]
-			local q = cf(0, BASE, 14, a) * cf(0, 0, L[1] + rnd(0, 14))
-			local function peak(x, ph, pw, z, snow)
-				local skew = rnd(0.35, 0.65)
-				for _, s in { -1, 1 } do
-					local half = pw * (s == 1 and skew or 1 - skew)
-					local base = hex(L[4]):Lerp(hex("#4F6272"), s == 1 and 0.2 or rnd(0, 0.06))
-					kit.part({ class = "WedgePart", name = "Mountain", size = { 9, ph, half }, cf = q * cf(x + s * half / 2, ph / 2 - 1, z, s == 1 and -90 or 90), color = base, material = L[6], collide = false, shadow = false, parent = g })
-					if snow > 0 then kit.part({ class = "WedgePart", name = "Snow", size = { 10, ph * snow, half * snow }, cf = q * cf(x + s * half * snow / 2, ph - 1 - ph * snow / 2 + 0.06, z, s == 1 and -90 or 90), color = hex("#FFFFFF"):Lerp(hex("#BFD0DF"), s == 1 and 0.55 or 0.05), material = "Snow", collide = false, shadow = false, parent = g }) end
-				end
-			end
-			peak(0, h, w * 1.55, 0, L[7])
-			peak(w * rnd(0.32, 0.5), h * rnd(0.62, 0.8), w * 1.1, -6, l == 3 and L[7] * 0.7 or 0)
-		end
-	end
-	-- flat roof outside of the window: gravel, solar panels, a rail
-	B(g, O, { 58, 0.5, 5 }, { 2, -0.9, 25 }, hex("#C9C4B8"), { material = "Pebble", collide = false, shadow = false }) B(g, O, { 58, 0.45, 0.3 }, { 2, -0.5, 27.4 }, hex("#8D949C"), far)
-	for i = 0, 3 do B(g, O, { 2.1, 0.06, 1.2 }, { -5.4 + i * 2.6, -0.38, 25.4 }, hex("#27466B"), { rx = 18, collide = false, shadow = false, material = "Glass" }) B(g, O, { 2.14, 0.4, 0.06 }, { -5.4 + i * 2.6, -0.5, 24.85 }, hex("#8D949C"), far) end
+	local g = require("../lib/outlook")(root, { base = -17, seed = 23 })
+	B(g, O, { 58, 0.5, 5 }, { 2, -0.9, 25 }, hex("#C9C4B8"), { material = "Pebble", collide = false, shadow = false }) B(g, O, { 58, 0.45, 0.3 }, { 2, -0.5, 27.4 }, hex("#8D949C"), FLAT)
+	for i = 0, 3 do B(g, O, { 2.1, 0.06, 1.2 }, { -5.4 + i * 2.6, -0.38, 25.4 }, hex("#27466B"), { rx = 18, collide = false, shadow = false, material = "Glass" }) B(g, O, { 2.14, 0.4, 0.06 }, { -5.4 + i * 2.6, -0.5, 24.85 }, hex("#8D949C"), FLAT) end
 end
 
 S.save("assets/maps/EF2Top.rbxm", 4000)

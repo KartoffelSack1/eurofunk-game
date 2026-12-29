@@ -17,6 +17,14 @@ local list: { Place } = {
 		x = 0,
 	},
 	{
+		id = "EF1First",
+		building = "EF1",
+		floor = "First floor",
+		name = "First Level Support",
+		info = "Service desk, HR, Surfer Lounge",
+		x = 6000,
+	},
+	{
 		id = "EF2Top",
 		building = "EF2",
 		floor = "Top floor",

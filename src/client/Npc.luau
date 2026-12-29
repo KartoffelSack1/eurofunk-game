@@ -12,6 +12,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Departments = require(Shared:WaitForChild("Departments"))
 local Places = require(Shared:WaitForChild("Places"))
 local Bus = require(script.Parent:WaitForChild("Bus"))
+local Store = require(script.Parent:WaitForChild("Store"))
 local UIKit = require(script.Parent:WaitForChild("UIKit"))
 
 local Npc = {}
@@ -69,9 +70,13 @@ type Look = {
 	trousers: Color3,
 	headset: boolean?,
 	staff: boolean?, -- wears the work jacket
-	prop: string?, -- cup | tablet
+	prop: string?, -- cup | can | tablet | tester | laptop
 	radio: boolean?,
 	goblin: boolean?,
+	crown: boolean?, -- the goblin on his own floor: crown, royal cape, rune stones around him
+	hood: boolean?,
+	vest: Color3?,
+	tea: boolean?,
 	scale: number?,
 	neckset: boolean?, -- the headset hangs around the neck
 	cap: Color3?,
@@ -177,6 +182,70 @@ local LOOKS: { [string]: Look } = {
 		gloves = hex("#F2C230"),
 		radio = true,
 		scale = 1.01,
+	},
+	ITSolLead = {
+		skin = hex("#6BB544"),
+		hair = hex("#2B2230"),
+		shirt = LEATHER,
+		trousers = hex("#43463A"),
+		goblin = true,
+		crown = true,
+		scale = 0.88,
+	},
+	ITSolMate1 = {
+		skin = hex("#F2CDB0"),
+		hair = hex("#E2BE72"),
+		hairStyle = "bun",
+		shirt = hex("#2C7A78"),
+		under = WHITE,
+		trousers = hex("#2B3038"),
+		neckset = true,
+		prop = "tester",
+		scale = 0.96,
+	},
+	ITSolMate2 = {
+		skin = hex("#5E3D2B"),
+		hair = hex("#17120F"),
+		hairStyle = "curly",
+		shirt = hex("#2F6FB3"),
+		under = WHITE,
+		trousers = hex("#3C424B"),
+		prop = "laptop",
+		scale = 1.03,
+	},
+	FirstLevelLead = {
+		skin = hex("#F0C9AC"),
+		hair = hex("#B5402A"),
+		hairStyle = "pixie",
+		shirt = hex("#3F8F6B"),
+		under = WHITE,
+		trousers = hex("#2B3038"),
+		headset = true,
+		scale = 0.97,
+	},
+	FirstLevelMate1 = {
+		skin = hex("#E2B189"),
+		hair = hex("#4A2F1E"),
+		hairStyle = "spiky",
+		glasses = true,
+		shirt = hex("#5A55A8"),
+		trousers = hex("#34425C"),
+		hood = true,
+		prop = "can",
+		scale = 1.01,
+	},
+	FirstLevelMate2 = {
+		skin = hex("#EBC3A2"),
+		hair = hex("#A5A8AD"),
+		hairStyle = "short",
+		beard = true,
+		shirt = hex("#DDE3EA"),
+		under = WHITE,
+		trousers = hex("#3E4338"),
+		vest = hex("#6B4F3A"),
+		prop = "cup",
+		tea = true,
+		scale = 1,
 	},
 	-- background colleagues, without a name tag
 	Desk1 = {
@@ -290,6 +359,95 @@ local LOOKS: { [string]: Look } = {
 		prop = "tablet",
 		scale = 1.03,
 	},
+	Desk7 = {
+		skin = hex("#7A4E36"),
+		hair = hex("#1A1412"),
+		hairStyle = "short",
+		shirt = hex("#5B6E8C"),
+		under = WHITE,
+		trousers = hex("#2B3038"),
+		headset = true,
+		beard = true,
+	},
+	Desk8 = {
+		skin = hex("#F2CFB2"),
+		hair = hex("#8A4B2A"),
+		hairStyle = "ponytail",
+		shirt = hex("#E0A13C"),
+		under = WHITE,
+		trousers = hex("#2B3038"),
+		headset = true,
+	},
+	Desk9 = {
+		skin = hex("#C68B60"),
+		hair = hex("#1D1816"),
+		hairStyle = "short",
+		shirt = hex("#3F7FA8"),
+		under = WHITE,
+		trousers = hex("#2B3038"),
+		headset = true,
+		glasses = true,
+	},
+	Desk10 = {
+		skin = hex("#6A4532"),
+		hair = hex("#17120F"),
+		hairStyle = "bun",
+		shirt = hex("#C4574A"),
+		under = WHITE,
+		trousers = hex("#2B3038"),
+		headset = true,
+	},
+	Desk11 = {
+		skin = hex("#EEC4A2"),
+		hair = hex("#C9A25A"),
+		hairStyle = "long",
+		shirt = hex("#6E9B5A"),
+		under = WHITE,
+		trousers = hex("#2B3038"),
+		headset = true,
+		glasses = true,
+	},
+	Desk12 = {
+		skin = hex("#E0AE84"),
+		hair = hex("#5B5E64"),
+		hairStyle = "bald",
+		shirt = SOFTSHELL,
+		under = WHITE,
+		trousers = hex("#2B3038"),
+		headset = true,
+		beard = true,
+		staff = true,
+	},
+	Desk13 = {
+		skin = hex("#F0C8A8"),
+		hair = hex("#33241A"),
+		hairStyle = "curls",
+		shirt = hex("#8A6BB0"),
+		under = WHITE,
+		trousers = hex("#2B3038"),
+		headset = true,
+	},
+	Walk7 = {
+		skin = hex("#F1CBAB"),
+		hair = hex("#6E4A2C"),
+		hairStyle = "ponytail",
+		shirt = hex("#D9694A"),
+		under = WHITE,
+		trousers = hex("#2B3038"),
+		prop = "tablet",
+		scale = 0.97,
+	},
+	Walk8 = {
+		skin = hex("#8F5F41"),
+		hair = hex("#1A1412"),
+		hairStyle = "short",
+		shirt = SOFTSHELL,
+		under = WHITE,
+		trousers = hex("#2B3038"),
+		staff = true,
+		prop = "cup",
+		scale = 1.03,
+	},
 	Walk6 = {
 		skin = hex("#D8A47C"),
 		hair = hex("#6A6D73"),
@@ -305,7 +463,7 @@ local LOOKS: { [string]: Look } = {
 }
 
 -- The first desk look of a floor; the next desks take the following numbers.
-local DESKS: { [string]: number } = { EF1 = 1, EF2Top = 4 }
+local DESKS: { [string]: number } = { EF1 = 1, EF2Top = 4, EF1First = 8 }
 
 -- A lead or mate without an own look in the list gets one of these.
 local SPARE_LOOKS = { "Walk5", "Desk2", "Walk6", "Walk1" }
@@ -313,6 +471,8 @@ local SPARE_LOOKS = { "Walk5", "Desk2", "Walk6", "Walk1" }
 -- Ways of the walkers in metres from the entrance or lift of the floor. They go to the end and back, no doors.
 type Way = { id: string, place: string?, points: { Vector2 } }
 local WALKS: { Way } = {
+	{ id = "Walk7", place = "EF1First", points = { Vector2.new(-16.5, 4.7), Vector2.new(17.5, 4.7) } },
+	{ id = "Walk8", place = "EF1First", points = { Vector2.new(-6.3, 12.35), Vector2.new(4.2, 12.35) } },
 	{ id = "Walk4", place = "EF2Top", points = { Vector2.new(-17.5, 5.1), Vector2.new(19.5, 5.1) } },
 	{ id = "Walk5", place = "EF2Top", points = { Vector2.new(4.15, 8), Vector2.new(4.05, 15.5) } },
 	{ id = "Walk6", place = "EF2Top", points = { Vector2.new(13.5, 12.1), Vector2.new(21.8, 12.1) } },
@@ -606,7 +766,12 @@ local function hair(head: Part, k: number, color: Color3, style: string)
 		lock(V(0.72, 0.3, 0.42), turned(-0.2, 0.47, -0.27, 0.35, 0, 0.38))
 		lock(V(0.6, 0.27, 0.4), turned(0.27, 0.48, -0.25, 0.35, 0, -0.42))
 	end
-	if style == "bun" then
+	if style == "pixie" then
+		for _, side in { -1, 1 } do
+			lock(V(0.2, 0.62, 0.42), turned(side * 0.55, 0.02, -0.12, 0.2, 0, side * 0.12))
+		end
+		lock(V(0.8, 0.26, 0.36), turned(0.16, 0.4, -0.42, 0.25, 0, -0.3), color:Lerp(WHITE, 0.08))
+	elseif style == "bun" then
 		ball(head, "Hair", 0.52 * k, at3(0, 0.72 * k, 0.45 * k), color)
 		lock(V(0.36, 0.14, 0.36), turned(0, 0.56, 0.36, 0.6, 0, 0), RED)
 	elseif style == "long" then
@@ -773,6 +938,26 @@ local function chestMark(torso: Part, k: number, back: Color3)
 	gui.Parent = plate
 end
 
+-- Words on the front of a flat part
+local function writing(plate: BasePart, text: string, color: Color3?)
+	local gui = Instance.new("SurfaceGui")
+	gui.Name = "Sign"
+	gui.Face = Enum.NormalId.Front
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 200
+	gui.LightInfluence = 1
+	local label = Instance.new("TextLabel")
+	label.Name = "Label"
+	label.BackgroundTransparency = 1
+	label.Size = UDim2.fromScale(1, 1)
+	label.FontFace = UIKit.fontBold
+	label.TextScaled = true
+	label.TextColor3 = color or WHITE
+	label.Text = text
+	label.Parent = gui
+	gui.Parent = plate
+end
+
 -- Softshell: high collar, zipper with a puller, pocket, seams.
 local function jacket(torso: Part, k: number, color: Color3)
 	local seam = color:Lerp(DARK, 0.45)
@@ -813,6 +998,56 @@ local function jacket(torso: Part, k: number, color: Color3)
 	box(torso, "Collar", V(0.62, 0.36, 0.09) * k, at3(0, 1.67 * k, 0.27 * k), color)
 end
 
+-- Hoodie: hood in the neck, strings, front pocket.
+local function hoodie(torso: Part, k: number, color: Color3)
+	local shade = color:Lerp(DARK, 0.25)
+	egg(torso, "Hood", V(1.16, 0.5, 0.92) * k, at3(0, 1.56 * k, 0.16 * k), shade)
+	egg(torso, "Hood", V(0.96, 0.62, 0.5) * k, at3(0, 1.5 * k, 0.46 * k), color)
+	trunk(torso, "Hem", V(1.82, 0.16, 0.9) * k, at3(0, -0.02 * k, 0), shade, Enum.Material.Fabric)
+	box(torso, "HoodPocket", V(0.86, 0.4, 0.05) * k, at3(0, 0.3 * k, -0.42 * k), shade)
+	for _, side in { -1, 1 } do
+		strap(
+			torso,
+			"String",
+			0.05 * k,
+			V(side * 0.18, 1.48, -0.4) * k,
+			V(side * 0.2, 1.05, -0.485) * k,
+			WHITE
+		)
+	end
+	local print = box(torso, "HoodPrint", V(0.62, 0.2, 0.02) * k, at3(0, 0.8 * k, -0.47 * k), color)
+	print.Transparency = 1
+	print.CastShadow = false
+	writing(print, "try again")
+end
+
+local function waistcoat(torso: Part, k: number, color: Color3, shirt: Color3)
+	egg(torso, "Vest", V(1.86, 0.94, 0.99) * k, at3(0, 1.13 * k, 0), color).Material = Enum.Material.Fabric
+	trunk(torso, "Vest", V(1.8, 1.0, 0.89) * k, at3(0, 0.5 * k, 0), color, Enum.Material.Fabric)
+	-- the open neck shows the shirt
+	for step = 0, 2 do
+		box(
+			torso,
+			"VestNeck",
+			V(0.42 - step * 0.12, 0.13, 0.04) * k,
+			at3(0, (1.42 - step * 0.12) * k, (-0.42 - step * 0.025) * k),
+			shirt
+		)
+	end
+	for index = 0, 3 do
+		ball(torso, "Button", 0.075 * k, at3(0.12 * k, (0.12 + index * 0.24) * k, -0.455 * k), GOLD)
+	end
+	for _, side in { -1, 1 } do
+		box(
+			torso,
+			"Pocket",
+			V(0.34, 0.04, 0.03) * k,
+			at3(side * 0.48 * k, 0.42 * k, -0.45 * k),
+			color:Lerp(DARK, 0.4)
+		)
+	end
+end
+
 local function lanyard(torso: Part, k: number)
 	local low = V(0.03, 0.6, -0.455) * k
 	for _, side in { -1, 1 } do
@@ -834,11 +1069,23 @@ local function radio(torso: Part, k: number)
 end
 
 -- In the hand of a bent arm "up" is -Z of the forearm.
-local function cup(forearm: Part, k: number)
+local function cup(forearm: Part, k: number, tea: boolean)
 	local hold = at3(-0.02 * k, -1.02 * k, -0.2 * k) * CFrame.Angles(-math.pi / 2, 0, 0)
 	rod(forearm, "Cup", 0.34 * k, 0.4 * k, hold, WHITE)
 	rod(forearm, "CupBand", 0.345 * k, 0.1 * k, hold, RED)
-	rod(forearm, "Coffee", 0.28 * k, 0.02 * k, hold * at3(0, 0.196 * k, 0), hex("#4A2A18"))
+	rod(
+		forearm,
+		"Coffee",
+		0.28 * k,
+		0.02 * k,
+		hold * at3(0, 0.196 * k, 0),
+		if tea then hex("#B5702A") else hex("#4A2A18")
+	)
+	if tea then
+		local tag = at3(-0.1 * k, 0.02 * k, -0.18 * k)
+		box(forearm, "TeaString", V(0.015, 0.3, 0.015) * k, hold * tag * at3(0, 0.05 * k, 0), WHITE)
+		box(forearm, "TeaTag", V(0.13, 0.13, 0.02) * k, hold * tag * at3(0, -0.12 * k, 0), hex("#F2C230"))
+	end
 	rod(
 		forearm,
 		"CupHandle",
@@ -846,6 +1093,67 @@ local function cup(forearm: Part, k: number)
 		0.05 * k,
 		hold * at3(0.2 * k, 0, 0) * CFrame.Angles(math.pi / 2, 0, 0),
 		WHITE
+	)
+end
+
+local function can(forearm: Part, k: number)
+	local hold = at3(-0.02 * k, -1.02 * k, -0.24 * k) * CFrame.Angles(-math.pi / 2, 0, 0)
+	rod(forearm, "Can", 0.25 * k, 0.6 * k, hold, hex("#2FD08A"))
+	rod(forearm, "CanTop", 0.21 * k, 0.64 * k, hold, STEEL)
+	rod(forearm, "CanBand", 0.255 * k, 0.16 * k, hold, DARK)
+	box(
+		forearm,
+		"Bolt",
+		V(0.08, 0.24, 0.02) * k,
+		hold * at3(0, 0, -0.13 * k) * CFrame.Angles(0, 0, -0.4),
+		GOLD
+	)
+end
+
+-- Cable tester with a short patch cable that ends in the second hand piece
+local function tester(forearm: Part, k: number)
+	local hold = at3(0.03 * k, -1.16 * k, -0.2 * k) * CFrame.Angles(-1.0, 0, 0)
+	box(forearm, "Tester", V(0.38, 0.62, 0.16) * k, hold, hex("#F2B632"))
+	box(forearm, "TesterGrip", V(0.42, 0.2, 0.18) * k, hold * at3(0, -0.24 * k, 0), DARK)
+	local screen =
+		box(forearm, "TesterScreen", V(0.28, 0.2, 0.17) * k, hold * at3(0, 0.16 * k, 0), hex("#BFF5D8"))
+	screen.Material = Enum.Material.Neon
+	for index = -1, 1 do
+		local led = ball(
+			forearm,
+			"TesterLight",
+			0.06 * k,
+			hold * at3(index * 0.1 * k, -0.02 * k, -0.09 * k),
+			if index == 1 then RED else hex("#3BE07A")
+		)
+		led.Material = Enum.Material.Neon
+	end
+	local before = (hold * at3(0, 0.32 * k, 0)).Position
+	for index, point in { V(0.1, -1.7, -0.62), V(0.3, -1.9, -0.4), V(0.42, -1.7, -0.12), V(0.4, -1.35, 0.02) } do
+		strap(
+			forearm,
+			"TesterCable",
+			0.07 * k,
+			before,
+			point * k,
+			if index == 4 then STEEL else hex("#3BA0FF")
+		)
+		before = point * k
+	end
+end
+
+-- Closed laptop between arm and body
+local function laptop(torso: Part, k: number)
+	local hold = at3(-1.02 * k, 0.28 * k, -0.12 * k) * CFrame.Angles(0.12, 0, -0.1)
+	box(torso, "Laptop", V(0.09, 0.78, 1.12) * k, hold, hex("#B9BEC5"))
+	box(torso, "LaptopLine", V(0.1, 0.8, 0.02) * k, hold * at3(0, 0, -0.54 * k), DARK)
+	box(torso, "LaptopSticker", V(0.1, 0.2, 0.2) * k, hold * at3(-0.005 * k, 0.1 * k, 0.1 * k), RED)
+	box(
+		torso,
+		"LaptopSticker",
+		V(0.1, 0.12, 0.26) * k,
+		hold * at3(-0.005 * k, -0.18 * k, -0.2 * k),
+		hex("#4FB6FF")
 	)
 end
 
@@ -1029,7 +1337,7 @@ local function goblinArmour(torso: Part, k: number)
 	end
 end
 
-local function cape(part: Part, k: number)
+local function cape(part: Part, k: number, royal: boolean)
 	-- folds next to each other, wider towards the floor
 	for index = -3, 3 do
 		local tone = if index % 2 == 0 then RED else RED:Lerp(DARK, 0.22)
@@ -1041,7 +1349,65 @@ local function cape(part: Part, k: number)
 				* CFrame.Angles(0, 0, index * 0.05),
 			tone
 		)
+		if royal then
+			-- golden hem, and a collar of light fur
+			local hem = at3(index * 0.29 * k, -1.5 * k, (0.06 + math.abs(index % 2) * 0.05) * k)
+				* CFrame.Angles(0, 0, index * 0.05)
+			egg(part, "CapeHem", V(0.44, 0.24, 0.24) * k, hem * at3(0, -1.42 * k, 0), GOLD)
+			egg(
+				part,
+				"Fur",
+				V(0.44, 0.4, 0.4) * k,
+				at3(index * 0.27 * k, (0.1 - math.abs(index) * 0.02) * k, (0.02 - math.abs(index) * 0.06) * k),
+				if index % 2 == 0 then hex("#F3EEE2") else hex("#DDD5C4")
+			)
+		end
 	end
+end
+
+-- Crown with rune gems; returns what glows.
+local function crown(head: Part, k: number): { BasePart }
+	local gems: { BasePart } = {}
+	local at = at3(0, 0.66 * k, 0.1 * k) * CFrame.Angles(0.08, 0, 0.05)
+	rod(head, "Crown", 1.02 * k, 0.2 * k, at, GOLD).Material = Enum.Material.Metal
+	rod(head, "CrownEdge", 1.08 * k, 0.06 * k, at * at3(0, -0.09 * k, 0), hex("#B9861F"))
+	rod(head, "CrownInside", 0.9 * k, 0.21 * k, at, hex("#7A1530"))
+	for index = 0, 7 do
+		local spot = at * CFrame.Angles(0, index * math.pi / 4, 0) * at3(0, 0, -0.47 * k)
+		local high = if index % 2 == 0 then 0.42 else 0.28
+		local spike = box(head, "CrownSpike", V(0.17, high, 0.06) * k, spot * at3(0, high / 2 * k, 0), GOLD)
+		spike.Material = Enum.Material.Metal
+		if index % 2 == 0 then
+			local gem = ball(head, "CrownGem", 0.14 * k, spot * at3(0, (high + 0.05) * k, 0), RUNE)
+			gem.Material, gem.CastShadow = Enum.Material.Neon, false
+			table.insert(gems, gem)
+		end
+	end
+	local stone = box(
+		head,
+		"CrownStone",
+		V(0.2, 0.2, 0.08) * k,
+		at * at3(0, 0.02 * k, -0.51 * k) * CFrame.Angles(0, 0, math.pi / 4),
+		RED
+	)
+	stone.Material = Enum.Material.Neon
+	return gems
+end
+
+-- Small rune stones that float around him on a turning joint.
+local function halo(part: Part, k: number): { BasePart }
+	part.Transparency = 1
+	part.CastShadow = false
+	local stones: { BasePart } = {}
+	for index = 0, 4 do
+		local spot = CFrame.Angles(0, index * math.pi * 0.4, 0)
+			* at3(0, (0.5 + (index % 2) * 0.55) * k, -1.75 * k)
+			* CFrame.Angles(0.4, 0.3, math.pi / 4)
+		local stone = box(part, "RuneStone", V(0.2, 0.2, 0.09) * k, spot, RUNE)
+		stone.Material, stone.CastShadow = Enum.Material.Neon, false
+		table.insert(stones, stone)
+	end
+	return stones
 end
 
 -- Handle, neon blade and three rune rings; returns what glows.
@@ -1174,8 +1540,19 @@ local function build(id: string, look: Look, home: CFrame, mode: string): Person
 	if goblin then
 		goblinHead(head, k * headScale, look)
 		goblinArmour(torso, k)
-		cape(joint("Cape", torso, at3(0, 1.45 * k, 0.5 * k), 0.3, RED), k)
+		cape(joint("Cape", torso, at3(0, 1.45 * k, 0.5 * k), 0.3, RED), k, look.crown == true)
 		runes, glow = runeScrewdriver(joints.ForeR.motor.Part1 :: Part, k)
+		if look.crown then
+			for _, gem in crown(head, k * headScale) do
+				table.insert(runes, gem)
+			end
+			for _, stone in halo(joint("Halo", torso, at3(0, 0, 0), 0.2, RUNE), k) do
+				table.insert(runes, stone)
+			end
+			if glow then
+				glow.Range = 11
+			end
+		end
 	else
 		if look.hair then
 			hair(head, k, look.hair, look.hairStyle or "short")
@@ -1184,7 +1561,11 @@ local function build(id: string, look: Look, home: CFrame, mode: string): Person
 			end
 		end
 		rod(torso, "Shirt", 0.6 * k, 0.2 * k, at3(0, 1.56 * k, -0.02 * k), look.under or WHITE)
-		if look.staff then
+		if look.hood then
+			hoodie(torso, k, look.shirt)
+		elseif look.vest then
+			waistcoat(torso, k, look.vest, look.shirt)
+		elseif look.staff then
 			jacket(torso, k, look.shirt)
 			chestMark(torso, k, look.shirt)
 		else
@@ -1219,7 +1600,13 @@ local function build(id: string, look: Look, home: CFrame, mode: string): Person
 			radio(torso, k)
 		end
 		if look.prop == "cup" then
-			cup(joints.ForeR.motor.Part1 :: Part, k)
+			cup(joints.ForeR.motor.Part1 :: Part, k, look.tea == true)
+		elseif look.prop == "can" then
+			can(joints.ForeR.motor.Part1 :: Part, k)
+		elseif look.prop == "tester" then
+			tester(joints.ForeR.motor.Part1 :: Part, k)
+		elseif look.prop == "laptop" then
+			laptop(torso, k)
 		elseif look.prop == "tablet" then
 			tablet(joints.ForeL.motor.Part1 :: Part, k)
 		end
@@ -1256,7 +1643,7 @@ local function build(id: string, look: Look, home: CFrame, mode: string): Person
 		talking = false,
 		phase = math.random() * 6,
 		mode = mode,
-		prop = look.prop,
+		prop = if look.prop == "can" then "cup" else look.prop,
 		walk = nil,
 		glow = glow,
 		runes = runes,
@@ -1288,6 +1675,15 @@ local function standing(pose: Pose, person: Person, t: number)
 		pose.ArmR = V(0.42 * tap + 0.05, 0, 0.11 - 0.06 * tap)
 		pose.ForeR = V(0.22 + 1.3 * tap + 0.06 * math.sin(t * 5) * tap, 0, -0.6 * tap)
 		pose.Head = V(-0.16 * tap, 0.1 * tap, 0)
+	elseif person.prop == "tester" then
+		-- looks at the little screen, then up again
+		local read = math.clamp(math.sin(t * 0.5) * 3, 0, 1)
+		pose.ArmR, pose.ForeR = V(0.35 + 0.15 * read, 0, 0.06), V(1.2 + 0.1 * read, 0, -0.35)
+		pose.ArmL, pose.ForeL =
+			V(0.4 + 0.1 * read, 0, -0.04), V(1.0 + 0.06 * math.sin(t * 2.3) * read, 0, 0.45)
+		pose.Head = V(-0.3 * read, -0.12 * read, 0)
+	elseif person.prop == "laptop" then
+		pose.ArmL, pose.ForeL = V(0.08, 0, -0.32), V(0.62, 0, 0.5)
 	end
 end
 
@@ -1335,6 +1731,53 @@ local function heroic(pose: Pose, _person: Person, t: number)
 	pose.LegL, pose.LegR = V(0.05, 0.3, -0.2), V(-0.02, -0.3, 0.2)
 	pose.ShinL, pose.ShinR = V(-0.05, 0, 0.06), V(-0.05, 0, -0.06)
 	pose.Cape = V(-0.13 - 0.05 * math.sin(t * 1.1), 0, 0.04 * math.sin(t * 0.7))
+end
+
+-- The goblin on his own floor: three poses of a legend, slowly one after the other.
+local GLORY: { Pose } = {
+	{ -- the screwdriver up in the light
+		ArmL = V(-0.35, 0, -0.85),
+		ForeL = V(0.5, 0, 1.55),
+		ArmR = V(2.35, 0, 0.3),
+		ForeR = V(0.45, 0, 0),
+		Head = V(0.2, -0.1, 0),
+		Torso = V(0.1, -0.08, 0),
+	},
+	{ -- shows a server where it stands
+		ArmL = V(-0.35, 0, -0.85),
+		ForeL = V(0.5, 0, 1.55),
+		ArmR = V(1.45, 0.25, 0.25),
+		ForeR = V(0.15, 0, 0),
+		Head = V(0, 0.2, 0),
+		Torso = V(0.02, 0.18, 0),
+	},
+	{ -- both hands low and wide, he listens to the fans
+		ArmL = V(0.25, 0, -0.5),
+		ForeL = V(0.75, 0, -0.2),
+		ArmR = V(0.3, 0, 0.5),
+		ForeR = V(0.95, 0, 0.3),
+		Head = V(-0.08, -0.35, 0.12),
+		Torso = V(0.04, -0.12, 0),
+	},
+}
+local function glorious(pose: Pose, _person: Person, t: number)
+	local turn = t / 7 % #GLORY
+	local index = math.floor(turn)
+	local share = math.clamp((turn - index - 0.78) / 0.22, 0, 1)
+	share = share * share * (3 - 2 * share)
+	local from, to = GLORY[index + 1], GLORY[(index + 1) % #GLORY + 1]
+	for name, value in from do
+		pose[name] = value:Lerp(to[name], share)
+	end
+	local breath = math.sin(t * 1.5)
+	pose.Torso += V(0.015 * breath, 0.03 * math.sin(t * 0.37), 0.02 * math.sin(t * 0.5))
+	pose.Head += V(0.02 * breath, 0.09 * math.sin(t * 0.43), 0)
+	pose.ArmR += V(0.05 * math.sin(t * 0.9), 0, 0.03 * math.sin(t * 1.3))
+	pose.ForeR += V(0.04 * breath, 0.1 * math.sin(t * 0.8), 0)
+	pose.LegL, pose.LegR = V(0.05, 0.3, -0.2), V(-0.02, -0.3, 0.2)
+	pose.ShinL, pose.ShinR = V(-0.05, 0, 0.06), V(-0.05, 0, -0.06)
+	pose.Cape = V(-0.16 - 0.06 * math.sin(t * 1.1), 0, 0.05 * math.sin(t * 0.7))
+	pose.Halo = V(0, t * 0.6, 0)
 end
 
 -- Hands that explain something, on top of the normal pose.
@@ -1431,7 +1874,11 @@ local function animate(person: Person, clock: number, delta: number, viewer: Vec
 	elseif person.mode == "desk" then
 		atDesk(pose, person, t)
 	elseif person.mode == "hero" then
-		heroic(pose, person, t)
+		if person.joints.Halo then
+			glorious(pose, person, t)
+		else
+			heroic(pose, person, t)
+		end
 	else
 		standing(pose, person, t)
 	end
@@ -1512,7 +1959,11 @@ local spare = 0
 
 local function addMarker(marker: Instance)
 	local id = marker:GetAttribute("Id")
-	if type(id) == "string" and Npc.roles[id] == nil and string.find(id, "Lead$") then
+	if
+		type(id) == "string"
+		and Npc.roles[id] == nil
+		and (string.find(id, "Lead$") or string.find(id, "Mate%d$"))
+	then
 		return -- a department that is still being built: its place is on the map already
 	end
 	local look: Look? = if type(id) == "string" and Npc.roles[id] then LOOKS[id] else nil
@@ -1532,6 +1983,91 @@ local function addMarker(marker: Instance)
 	end
 	local home = CFrame.lookAt(position, position + direction) * at3(0, HIPS * (chosen.scale or 1), 0)
 	people[marker] = build(id, chosen, home, if chosen.goblin then "hero" else "stand")
+end
+
+-- When the lift goes up to IT Solutions, the goblin lives there. In EF1 a cardboard figure takes over his job.
+local function cardboard(home: CFrame): Model
+	local model = Instance.new("Model")
+	model.Name = "GoblinHero"
+	local root = newPart(model, "Root", V(1.7, 0.1, 1.1), hex("#C79A62"))
+	root.Anchored = true
+	root.CFrame = home
+	local kraft, green, dark = hex("#D9B27C"), hex("#74BE4C"), hex("#4C8433")
+	local THIN = 0.04
+	-- one printed shape; outer shapes also get the cut edge behind them
+	local function cut(w: number, h: number, x: number, y: number, turn: number, color: Color3, layer: number)
+		egg(root, "Print", V(w, h, THIN), at3(x, y, -layer * 0.035) * CFrame.Angles(0, 0, turn), color)
+		if layer <= 1 then
+			egg(root, "Edge", V(w + 0.2, h + 0.2, THIN), at3(x, y, 0.05) * CFrame.Angles(0, 0, turn), WHITE)
+			egg(root, "Back", V(w + 0.2, h + 0.2, THIN), at3(x, y, 0.085) * CFrame.Angles(0, 0, turn), kraft)
+		end
+	end
+	cut(2.3, 3.5, 0, 1.75, 0, RED:Lerp(DARK, 0.25), 0)
+	for _, side in { -1, 1 } do
+		cut(0.6, 1.5, side * 0.4, 0.85, side * 0.1, hex("#43463A"), 1)
+		cut(0.8, 0.42, side * 0.5, 0.28, 0, LEATHER_DARK, 1)
+		cut(1.35, 0.44, side * 1.0, 3.72, side * 0.34, green, 0)
+		cut(0.9, 0.2, side * 0.95, 3.7, side * 0.34, hex("#C98A6A"), 1.2)
+	end
+	cut(1.6, 1.75, 0, 2.0, 0, LEATHER, 2)
+	box(root, "Print", V(1.44, 0.2, THIN), at3(0, 1.5, -0.12), LEATHER_DARK)
+	box(root, "Print", V(0.34, 0.3, THIN), at3(0, 1.5, -0.14), GOLD)
+	cut(0.42, 1.15, -1.0, 2.15, -0.75, green, 1) -- left hand on the hip
+	cut(0.42, 1.3, 1.12, 3.0, 2.6, green, 1) -- right hand up, with the tool
+	cut(0.36, 0.7, 1.42, 3.68, 0, RED, 1)
+	cut(0.24, 1.5, 1.42, 4.6, 0, RUNE, 1)
+	for _, side in { -1, 1 } do
+		cut(0.9, 0.6, side * 0.78, 2.72, side * -0.35, hex("#8D959F"), 2.2)
+	end
+	cut(1.25, 0.42, 0, 2.86, 0, RED, 3)
+	for index = -2, 2 do
+		cut(0.36, 0.95, index * 0.2, 4.45 - math.abs(index) * 0.08, index * -0.28, hex("#2B2230"), 1)
+	end
+	cut(1.4, 1.5, 0, 3.6, 0, green, 3.2)
+	box(root, "Print", V(1.3, 0.13, THIN), at3(0, 4.0, -0.15), LEATHER_DARK)
+	for _, side in { -1, 1 } do
+		cut(0.44, 0.44, side * 0.27, 4.02, 0, GOLD, 5)
+		cut(0.3, 0.3, side * 0.27, 4.02, 0, RUNE, 6)
+		cut(0.34, 0.26, side * 0.28, 3.62, side * -0.15, hex("#FFE98C"), 4.6)
+		cut(0.13, 0.17, side * 0.25, 3.61, 0, DARK, 5.6)
+	end
+	cut(0.62, 0.2, 0, 3.13, 0, hex("#5A2430"), 4.6)
+	for _, side in { -1, 1 } do
+		cut(0.09, 0.2, side * 0.19, 3.19, 0, WHITE, 5.6)
+	end
+	cut(0.3, 0.4, 0, 3.38, 0, dark, 5.6)
+	-- foot, strut, loudspeaker with a red button
+	local strut = at3(0, 1.4, 0.4) * CFrame.Angles(0.24, 0, 0)
+	box(root, "Strut", V(0.5, 2.7, 0.05), strut, kraft:Lerp(DARK, 0.12))
+	local sign = box(root, "CardSign", V(1.9, 0.46, 0.08), at3(0, 0.28, -0.42), DARK)
+	writing(sign, "The legend, life-size cardboard")
+	local speaker_ = box(root, "SpeakerBox", V(0.5, 0.42, 0.34), at3(-1.24, 0.26, -0.3), hex("#30363E"))
+	writing(speaker_, "press me")
+	rod(root, "SpeakerButton", 0.24, 0.1, at3(-1.24, 0.5, -0.3), RED).Material = Enum.Material.Neon
+	local blocker = newPart(model, "Blocker", V(1.8, 4.4, 0.8), DARK)
+	blocker.Transparency, blocker.CastShadow = 1, false
+	blocker.Anchored, blocker.CanCollide = true, true
+	blocker.CFrame = home * at3(0, 2.2, 0.1)
+	model.PrimaryPart = root
+	model.Parent = folder
+	return model
+end
+
+local moved = false
+local function moveGoblin(state: any)
+	if moved or not state or not Places.isOpen(state, "EF2Top") then
+		return
+	end
+	for marker, person in people do
+		if person.id == "GoblinHero" then
+			moved = true
+			people[marker] = nil
+			local home = person.home;
+			(person.root.Parent :: Instance):Destroy()
+			cardboard(home * at3(0, -HIPS * person.k + 0.05, 0))
+			return
+		end
+	end
 end
 
 -- Colleagues sit at the office desks of a floor, but never at the one with your laptop.
@@ -1623,6 +2159,8 @@ function Npc.start()
 			end
 		end
 		addWalkers()
+		Store.subscribe(moveGoblin)
+		moveGoblin(Store.get())
 	end)
 
 	RunService.Heartbeat:Connect(function(delta)

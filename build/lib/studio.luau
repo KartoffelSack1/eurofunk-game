@@ -85,6 +85,21 @@ function art.wave(color)
 	for i = 0, 47 do local h = 0.08 + 0.62 * math.abs(math.sin(i * 0.55) * math.sin(i * 0.21 + 1)) table.insert(t, { 0.03 + i * 0.0196, 0.5 - h / 2, 0.011, h, bg = color or hex("#4FB6FF") }) end
 	return t
 end
+-- back of a rack: fans, power plugs, ports
+function art.rackBack(seed)
+	local rnd = R.random(seed * 31 + 5)
+	local t = { { 0, 0, 1, 1, bg = hex("#1B2026") } }
+	local y = 0.02
+	while y < 0.93 do
+		local h = 0.045 + math.floor(rnd() * 3) * 0.02
+		table.insert(t, { 0.04, y, 0.92, h - 0.008, bg = hex(rnd() > 0.5 and "#3A424C" or "#2E353D") })
+		if rnd() > 0.45 then for i = 0, 3 do table.insert(t, { 0.08 + i * 0.16, y + h * 0.14, h * 2.4, h * 0.62, bg = hex("#0F1216"), corner = 0.5 }) end
+		else for i = 0, 7 do table.insert(t, { 0.08 + i * 0.075, y + h * 0.2, 0.055, h * 0.45, bg = i % 3 == 0 and hex("#C9B45A") or hex("#0F1216") }) end end
+		table.insert(t, { 0.78, y + h * 0.15, 0.14, h * 0.55, bg = hex("#101215"), corner = 0.2 })
+		y += h
+	end
+	return t
+end
 -- the invented town as a full screen
 function U.mapScreen(part, pins, o)
 	local gui = Instance.new("SurfaceGui")
@@ -449,6 +464,37 @@ function U.rack(at, parent, seed, o)
 	F.sign(at * cf(0, 2.01, 0.46), m, { w = 0.2, h = 0.05, text = "R" .. seed, bg = K.white, depth = 0.008 })
 	return m
 end
+-- Open rack from behind, 0.6 x 2.1 x 0.9: posts, server backs, cable bundles. The open back is +Z
+function U.rackBack(at, parent, seed)
+	local m = kit.group("RackBack", parent)
+	for _, x in { -1, 1 } do for _, z in { -0.42, 0.42 } do B(m, at, { 0.05, 2.1, 0.05 }, { x * 0.28, 1.05, z }, hex("#59636E"), METAL) end end
+	for _, y in { 0.06, 2.1 } do B(m, at, { 0.6, 0.05, 0.9 }, { 0, y, 0 }, hex("#59636E"), METAL) end
+	B(m, at, { 0.5, 1.95, 0.7 }, { 0, 1.06, -0.06 }, hex("#1B2026"), { shadow = true })
+	local p = B(m, at, { 0.5, 1.95, 0.012 }, { 0, 1.06, 0.295 }, hex("#1B2026"), FLAT) F.draw(p, "Back", art.rackBack(seed), false, 70)
+	local pen = R.on(m, at)
+	for s = -1, 1, 2 do
+		local col = ({ K.red, C.sky, C.yellow, hex("#3BE07A"), hex("#E9ECEF") })[(seed + s + 1) % 5 + 1]
+		pen.tube("Bundle", { { s * 0.23, 2.1, 0.34 }, { s * 0.22, 1.1, 0.36 }, { s * 0.23, 0.1, 0.34 } }, 0.05, col, "SmoothPlastic", 2)
+		for i = 0, 2 do local y = 0.42 + i * 0.52 + (seed % 3) * 0.06 pen.tube("Patch", { { s * 0.22, y + 0.12, 0.35 }, { s * 0.12, y + 0.02, 0.4 }, { s * 0.04, y, 0.305 } }, 0.018, col, "SmoothPlastic", 2) end
+		for i = 0, 1 do B(m, at, { 0.07, 0.02, 0.07 }, { s * 0.225, 0.7 + i * 0.8, 0.35 }, BLACK, FLAT) end
+	end
+	for i = 0, 2 do U.led(m, at, { 0.025, 0.025, 0.01 }, { 0.16, 0.45 + i * 0.55 + (seed % 4) * 0.05, 0.306 }, LEDS[(seed + i) % 6 + 1], 0.6 + i * 0.4) end
+	return m
+end
+-- Lifting trolley with a server on the fork, front +Z
+function U.serverLift(at, parent)
+	local m = kit.group("ServerLift", parent)
+	local yellow = hex("#F2B632")
+	for _, s in { -1, 1 } do
+		B(m, at, { 0.06, 0.07, 0.8 }, { s * 0.26, 0.09, 0.1 }, yellow, METAL) B(m, at, { 0.05, 1.75, 0.07 }, { s * 0.2, 0.95, -0.24 }, yellow, METAL) B(m, at, { 0.05, 0.03, 0.6 }, { s * 0.16, 0.98, 0.08 }, BLACK, METAL)
+		for _, z in { -0.24, 0.45 } do B(m, at, { 0.05, 0.1, 0.1 }, { s * 0.26, 0.05, z }, RUBBER, { shape = "Cylinder", collide = false, shadow = false }) end
+	end
+	B(m, at, { 0.46, 0.06, 0.07 }, { 0, 1.83, -0.24 }, yellow, METAL) B(m, at, { 0.46, 0.22, 0.12 }, { 0, 0.24, -0.26 }, DARK, FLAT) B(m, at, { 0.4, 0.05, 0.04 }, { 0, 1.2, -0.34 }, BLACK, METAL) Cyl(m, at, 0.012, 0.85, { 0, 1.4, -0.24 }, ALU, METAL)
+	B(m, at, { 0.5, 0.17, 0.58 }, { 0, 1.085, 0.1 }, hex("#30363E"), { collide = false, shadow = true }) local f = B(m, at, { 0.5, 0.15, 0.012 }, { 0, 1.085, 0.395 }, hex("#3D444D"), FLAT)
+	local it = {} for i = 0, 7 do table.insert(it, { 0.04 + i * 0.115, 0.15, 0.1, 0.7, bg = hex("#15181C") }) end F.draw(f, "Back", it) U.led(m, at, { 0.02, 0.02, 0.008 }, { 0.22, 1.12, 0.404 }, LEDS[3], 1.3)
+	B(m, at, { 0.6, 1.9, 0.8 }, { 0, 0.95, 0.05 }, K.white, { t = 1, shadow = false })
+	return m
+end
 -- The goblin's throne: two dead racks, a seat of servers, a crown of patch cables. Faces +Z
 function U.throne(at, parent)
 	local m = kit.group("GoblinThrone", parent)
@@ -476,5 +522,15 @@ function U.throne(at, parent)
 	for i = -2, 2 do kit.part({ class = "WedgePart", name = "Spike", size = { 0.05, 0.3 - math.abs(i) * 0.06, 0.12 }, cf = Q * cf(i * 0.15, 1.95 - math.abs(i) * 0.03, -0.38, 90), color = gold, material = "Metal", collide = false, shadow = false, parent = m }) end
 	U.coil(Q * cf(0, 1.5, -0.3, 0, 90), m, 0.34, hex("#5CF2E3"), 2)
 	return m
+end
+------------------------------------------------------------------ wall slats, exit sign
+function U.slats(g, at, w, y1, y2, step, depth, tones)
+	B(g, at, { w, y2 - y1, 0.01 }, { 0, (y1 + y2) / 2, 0.005 }, tones and BLACK or hex("#2A211B"), FLAT)
+	local n = math.floor(w / step)
+	for i = 0, n - 1 do B(g, at, { step * 0.56, y2 - y1, depth or 0.035 }, { -w / 2 + (i + 0.5) * w / n, (y1 + y2) / 2, (depth or 0.035) / 2 + 0.008 }, tones and tones[i % #tones + 1] or (i % 3 == 0 and hex("#C79E70") or hex("#D2AC7D")), { material = tones and "Fabric" or "Wood", collide = false, shadow = false, name = "Slat" }) end
+end
+function U.exitSign(at, parent)
+	local s = B(parent, at, { 0.42, 0.2, 0.03 }, { 0, 0, 0 }, hex("#1E9E5A"), FLAT)
+	F.draw(s, "Back", { { 0, 0, 1, 1, bg = hex("#1E9E5A") }, { 0.08, 0.3, 0.3, 0.4, text = "<", color = K.white }, { 0.45, 0.15, 0.4, 0.7, bg = K.white }, { 0.52, 0.28, 0.1, 0.57, bg = hex("#1E9E5A") } }, true)
 end
 return U
