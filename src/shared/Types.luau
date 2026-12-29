@@ -2,15 +2,17 @@
 -- The one description of the game state and of every message. Change only together with docs/CONTRACT.md.
 export type StepId =
 	"MeetFrontDesk" | "GoComSol" | "DeskFit" | "BuyLaptop" | "HearFlurfunk"
-	| "LoadVan" | "BuildDesk" | "ConnectDevices" | "TestCall" | "GoHome" | "Done"
+	| "LoadVan" | "BuildDesk" | "WireRack" | "ConnectDevices" | "TestCall" | "GoHome" | "Done"
 export type PartId =
 	"Frame" | "RackBody" | "Backbone" | "Top" | "Touchscreen" | "Monitors" | "LightBar"
+export type CableId = "Uplink" | "Desk" | "Radio" | "Phone" | "VideoWall"
 export type DeviceId = "Radio" | "Phone"
 export type UnitId = "Fire" | "Ambulance" | "Police"
 export type Place = "EF1" | "Musterstadt"
 
 export type Trip = {
 	parts: { [string]: boolean }, -- PartId -> placed
+	cables: { [string]: boolean }, -- CableId -> patched in the server rack
 	devices: { [string]: boolean }, -- DeviceId -> connected
 	answered: boolean,
 	located: boolean,
@@ -32,6 +34,8 @@ export type State = {
 	deskFitStartedAt: number, -- 0 when no round is running
 	deskFitPlaying: number, -- level being played, 0 when none
 	flurfunkHeard: number,
+	laptopOpen: boolean, -- true = left unlocked, costs a round of Leberkäsjause
+	jausen: number, -- rounds paid so far
 	trip: Trip?,
 	settings: Settings,
 }

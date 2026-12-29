@@ -26,6 +26,7 @@ Client `Store.luau`: `Store.get(): State?`, `Store.subscribe(fn(state, effects))
 | HearFlurfunk | HearFlurfunk | CoffeeKitchen |
 | LoadVan | AcceptTrip | LoadingBay |
 | BuildDesk | all 7 PartIds placed in order Frame,RackBody,Backbone,Top,Touchscreen,Monitors,LightBar | BuildDesk |
+| WireRack | all 5 CableIds (Uplink, Desk, Radio, Phone, VideoWall) patched, any order | ServerRack |
 | ConnectDevices | Radio and Phone connected | DeviceShelf |
 | TestCall | AnswerCall, LocateCall{place="OldOak"}, SendUnit{unit="Fire"} | TestPhone |
 | GoHome | ReturnHome | VanMusterstadt |
@@ -48,8 +49,8 @@ Trip pays 100 per star, XP 30 per star; DeskFit XP 10. Trip stars: 3 with at mos
 Built by lune scripts in `build/maps/*.luau` with `build/lib/kit.luau` into `assets/maps/*.rbxmx` (one Folder/Model per file). All parts Anchored.
 EF1 door origin = (0,0,0), floor top at y=0. Musterstadt origin = (2000,0,0) (its entrance door), floor top y=0. +X right, +Z towards the viewer of the plan.
 Anchors are invisible non-colliding Parts, tagged with CollectionService:
-- tag `Waypoint`, attribute `Id` = waypoint ids above. EF1: FrontDesk, ComSol, ComSolBench, CoffeeKitchen, LoadingBay. Musterstadt: BuildDesk, DeviceShelf, TestPhone, VanMusterstadt.
-- tag `Interact`, attributes `Action`, `Prompt` (key in Text.prompts), position where the prompt shows. Values: `Talk:FrontDesk`, `Talk:ComSolLead`, `DeskFit`, `HearFlurfunk`, `AcceptTrip`, `BuildDesk`, `Devices`, `TestPhone`, `ReturnHome`.
+- tag `Waypoint`, attribute `Id` = waypoint ids above. EF1: FrontDesk, ComSol, ComSolBench, CoffeeKitchen, LoadingBay. Musterstadt: BuildDesk, ServerRack, DeviceShelf, TestPhone, VanMusterstadt.
+- tag `Interact`, attributes `Action`, `Prompt` (key in Text.prompts), position where the prompt shows. Values: `Talk:FrontDesk`, `Talk:ComSolLead`, `DeskFit`, `HearFlurfunk`, `AcceptTrip`, `BuildDesk`, `Devices`, `TestPhone`, `ReturnHome`, `ServerRack` (Musterstadt technical room), `LockLaptop` (EF1, laptop on the Com-Sol desk).
 - tag `Spawn`, attribute `Id` = `EF1` or `Musterstadt`; also a SpawnLocation at EF1 outside the door.
 - tag `Ambience`, attribute `Id` = Lobby, Office, Kitchen, Garage, ControlRoom, Outside; a big invisible box covering the area.
 - tag `NPC`, attributes `Id` (FrontDesk, ComSolLead, Colleague1, Colleague2, GoblinHero, Dispatcher), a floor marker facing where the NPC looks; NPC models are created by the client.
@@ -59,7 +60,7 @@ Musterstadt contains Model `BuildDesk` with 7 child Models named exactly as Part
 
 ## Client modules (src/client), each returns { start = function() }
 `init.client.luau` starts them in this order: Store, Sound, UIKit users (Hud, Phone, Result), Waypoints, World (doors, prompts, NPCs, ambience), Dialog, DeskFit, Trip.
-Event bus `src/client/Bus.luau`: `Bus.on(name, fn)`, `Bus.fire(name, ...)`. Names: `Interact` (action string), `OpenPhone`, `Dialog` (npc id), `OpenDeskFit`, `OpenBuildDesk`, `OpenDevices`, `OpenTestPhone`, `Sound` (sound key), `UiBusy` (boolean; HUD hides while true).
+Event bus `src/client/Bus.luau`: `Bus.on(name, fn)`, `Bus.fire(name, ...)`. Names: `Interact` (action string), `OpenPhone`, `Dialog` (npc id), `OpenDeskFit`, `OpenBuildDesk`, `OpenDevices`, `OpenServerRack`, `OpenTestPhone`, `Ambience` (area id), `Distance` (meters), `Sound` (sound key), `UiBusy` (boolean; HUD hides while true).
 `UIKit.luau` API: `UIKit.screen(name, order) -> ScreenGui`; `UIKit.panel(props)`, `UIKit.label(props)`, `UIKit.button(props, onClick)`, `UIKit.icon(...)`; `UIKit.tween(inst, seconds, goals)` (respects reducedMotion); `UIKit.colors`, `UIKit.sizes`. Text never under 16, buttons at least 56 high on touch, bottom corners stay free for thumbstick and jump. Drag must work with mouse AND touch.
 Sound keys: click, step, door, locked, correct, wrong, done, coin, upgrade, promotion, phone, plug, van, meow, cheer.
 
@@ -67,3 +68,13 @@ Sound keys: click, step, door, locked, correct, wrong, done, coin, upgrade, prom
 Shared text: `src/shared/Text.luau` with tables `prompts` (key -> string), `steps` (StepId -> {title, hint}), `dialog` (npc id -> {lines}), `flurfunk` (list), `signs`, `call`.
 UI modules keep their own few extra strings in one table at the top of their file.
 Shared desk model: `build/lib/edesk.luau`, API `edesk.build(cf, parent, opts?) -> Model` with the 7 PartId child Models, origin = floor centre, operator side towards +Z.
+
+## Second round (user feedback)
+- **WireRack**: technical room (Serverraum) next to the control room. Action `PatchCable{cable, port}`; port must equal cable, else +1 mistake (`Mistake.what = "Cable"`). Effect `CablePatched{cable}`. Client module `src/client/ServerRack.luau`, opened by Bus `OpenServerRack`, same Session system as the other trip screens.
+- **Unlocked laptop**: accepted StartDeskFit sets `laptopOpen = true` once the Laptop upgrade is owned; buying the first Laptop also sets it. Action `LockLaptop` sets it false (effect `LaptopLocked`). HearFlurfunk or AcceptTrip while it is open: effect `Jause{cost}`, cost = min(money, 15), money goes down, `jausen` +1, `laptopOpen` = false. Never blocks progress.
+- **Coffee machine**: an expensive but normal office machine, nothing futuristic. The joke is the cheap Spar beans in it.
+- **Leberkäse**: everybody loves it (Leberkässemmel on the kitchen table, in dialogs, Jause effect).
+- **Benefits**: posters praise the benefits like magic; the only one people really use is the free gym.
+- **Refund form**: invented Lehrlingschef "Martin" is mentioned only through the refund form for school costs that never gets approved (status: "in review since 1969"). The joke is the form, never the person. Say "Berufsschule", no school name.
+- **Work jacket**: dark softshell with a small white and red eurofunk mark on the chest. Vans are silver with a small logo on the front door and a huge red mark on the rear side.
+- Logo from parts: `build/lib/logo.luau`, API `logo.mark(cf, height, parent)` (flat mark facing +Z) and `logo.full(cf, height, parent)` (mark + word).

@@ -4,6 +4,7 @@ local fs = require("@lune/fs")
 local kit = require("../lib/kit")
 local F = require("../lib/furniture")
 local Text = require("../../src/shared/Text")
+local logo = if fs.isFile("build/lib/logo.luau") then require("../lib/logo") else nil
 local edesk = if fs.isFile("build/lib/edesk.luau") then require("../lib/edesk") else nil
 local roblox = kit.roblox
 local CFrame, Vector3, Color3 = roblox.CFrame, roblox.Vector3, roblox.Color3
@@ -19,6 +20,7 @@ local T = {
 	flurfunk = "Flurfunk", flurfunkSub = "100% coverage, 0% encryption", up = "EF1 upstairs: coming soon", goblin = "IT-Sol field office",
 	betr = "Betriebsärztin", s1 = "Schulung 1", s2 = "Schulung 2", s3 = "Schulung 3", wc = rooms.Toilet, stairs = rooms.Stairs,
 	kitchen = rooms.CoffeeKitchen, showroom = "Showroom", garderobe = "Garderobe", garage = "Garage / " .. rooms.LoadingBay, lift = "Lift",
+	price = "Machine: 9.499 €   Beans: 1,99 €", laptop = "Laptop offen?\nLeberkäsjause!", refund = "Refund forms (Berufsschule)", refundSub = "in review since 1969",
 }
 
 local root = kit.group("EF1", nil)
@@ -336,7 +338,7 @@ do
 	-- big information screen on the way to the corridor
 	F.wallScreen(cf(7.7, 1.75, -0.2, -90), g, { w = 1.5, h = 0.95, name = "InfoScreen", art = { { 0, 0, 1, 1, bg = C.screen }, { 0, 0, 1, 0.14, bg = K.red }, { 0.04, 0.02, 0.92, 0.1, text = "Today at EF1", color = K.white },
 		{ 0.05, 0.2, 0.9, 0.16, text = "Welcome, new Lehrling!", color = K.white, align = "Left" }, { 0.05, 0.4, 0.9, 0.13, text = "Lunch: Käsnocken at the Biastra", color = hex("#9FD8F5"), align = "Left", bold = false },
-		{ 0.05, 0.56, 0.9, 0.13, text = "Coffee machine: ready for launch", color = hex("#9FD8F5"), align = "Left", bold = false }, { 0.05, 0.76, 0.9, 0.16, text = "Com-Sol: follow the red line >", color = C.yellow, align = "Left" } } })
+		{ 0.05, 0.56, 0.9, 0.13, text = "Coffee: 40 drinks, one kind of beans", color = hex("#9FD8F5"), align = "Left", bold = false }, { 0.05, 0.76, 0.9, 0.16, text = "Com-Sol: follow the red line >", color = C.yellow, align = "Left" } } })
 	B(g, O, { 0.3, 0.9, 1.1 }, { 7.55, 0.45, -0.2 }, K.white) B(g, O, { 0.34, 0.04, 1.16 }, { 7.54, 0.92, -0.2 }, C.oak, { material = "Wood" })
 	for i = 0, 3 do B(g, O, { 0.21, 0.02 + i * 0.012, 0.15 }, { 7.5, 0.955, -0.6 + i * 0.26 }, ({ K.red, K.white, K.grey, C.yellow })[i + 1], { collide = false }) end
 end
@@ -419,15 +421,24 @@ do
 	B(g, L, { W, 0.82, 0.58 }, { 0, 0.49, 0 }, hex("#3B424C")) B(g, L, { W, 0.08, 0.5 }, { 0, 0.04, -0.03 }, K.dark, { collide = false }) B(g, L, { W + 0.02, 0.045, 0.64 }, { 0, 0.92, 0.02 }, C.oak, { material = "Wood", shadow = true })
 	for i = 0, 6 do B(g, L, { 0.012, 0.74, 0.01 }, { -W / 2 + (i + 0.5) * W / 7 + 0.31, 0.5, 0.292 }, K.dark, { collide = false }) B(g, L, { 0.18, 0.015, 0.02 }, { -W / 2 + (i + 0.5) * W / 7, 0.83, 0.3 }, C.steel, { collide = false }) end
 	B(g, L, { W, 0.55, 0.02 }, { 0, 1.22, -0.31 }, hex("#E7ECEF"), { collide = false, material = "CeramicTiles" })
-	for _, x in { -1.55, 1.55 } do
-		B(g, L, { 1.25, 0.6, 0.34 }, { x, 1.95, -0.14 }, K.white, { collide = false })
-		B(g, L, { 0.012, 0.56, 0.01 }, { x, 1.95, 0.032 }, K.grey, { collide = false }) B(g, L, { 1.2, 0.02, 0.05 }, { x, 1.64, -0.05 }, hex("#FFE9C4"), { material = "Neon", collide = false })
+	-- wall cabinet far from the door, open shelf near the door (nothing big hangs in front of your face)
+	local cab = kit.group("WallCabinet", g)
+	B(cab, L, { 1.2, 0.6, 0.3 }, { 1.55, 1.95, -0.165 }, hex("#D5D9DD"), { collide = false, shadow = true })
+	for _, x in { 1.255, 1.845 } do
+		B(cab, L, { 0.58, 0.58, 0.018 }, { x, 1.95, -0.005 }, K.white, { collide = false })
+		B(cab, L, { 0.018, 0.16, 0.02 }, { x + (x < 1.5 and 0.24 or -0.24), 1.77, 0.012 }, C.steel, { collide = false, material = "Metal" })
 	end
+	B(cab, L, { 1.1, 0.012, 0.03 }, { 1.55, 1.644, -0.1 }, hex("#FFE9C4"), { material = "Neon", collide = false })
+	B(g, L, { 1.2, 0.035, 0.2 }, { -1.45, 1.6, -0.22 }, C.oak, { material = "Wood", collide = false, shadow = true })
+	for _, x in { -1.95, -0.95 } do B(g, L, { 0.03, 0.12, 0.16 }, { x, 1.525, -0.24 }, K.dark, { collide = false }) end
+	for i = 0, 3 do F.mug(L * cf(-1.92 + i * 0.13, 1.618, -0.21, 30 + i * 40), g, ({ C.sky, K.white, K.red, K.grey })[i + 1]) end
+	F.plant(L * cf(-1.02, 1.618, -0.22), g, { kind = "small", h = 0.26 })
+	F.sign(L * cf(-1.45, 2.24, -0.29), g, { w = 1.5, h = 0.62, text = T.laptop, bg = C.yellow, color = K.dark, name = "LaptopSign", size = 0.86, depth = 0.03 })
 	F.coffeeMachine(L * cf(0, 0.945, -0.02), g)
-	local halo = B(g, L, { 1.6, 0.05, 0.04 }, { 0, 2.34, -0.29 }, K.red, { material = "Neon", collide = false }) halo.Name = "MachineGlow"
-	F.sign(L * cf(0, 2.1, -0.29), g, { w = 1.55, h = 0.32, text = "MISSION CONTROL: COFFEE", bg = K.dark, color = K.white, glow = true, depth = 0.02 })
-	F.cheapBeans(L * cf(-0.88, 0.945, 0.05, 10), g) F.cheapBeans(L * cf(-1.1, 0.945, -0.08, -8), g)
-	for i = 0, 4 do F.mug(L * cf(0.85 + i * 0.13, 0.945, -0.1 + (i % 2) * 0.13, i * 50), g, ({ K.red, K.white, C.sky, C.yellow, K.grey })[i + 1]) end
+	F.sign(L * cf(0, 2.08, -0.29), g, { w = 1.35, h = 0.17, text = T.price, bg = K.dark, color = K.white, name = "PriceSign", depth = 0.02 })
+	F.cheapBeans(L * cf(-0.38, 0.945, 0.03, 8), g) F.cheapBeans(L * cf(-0.6, 0.945, -0.03, -6), g) F.cheapBeans(L * cf(-0.82, 0.945, 0.02, 5), g)
+	F.cheapBeans(L * cf(-0.5, 0.945, -0.17, 3), g) F.cheapBeans(L * cf(-1.08, 0.945, 0, 24), g, { lying = true })
+	for i = 0, 4 do F.mug(L * cf(0.75 + i * 0.13, 0.945, -0.1 + (i % 2) * 0.13, i * 50), g, ({ K.red, K.white, C.sky, C.yellow, K.grey })[i + 1]) end
 	B(g, L, { 0.5, 0.012, 0.36 }, { 1.85, 0.946, 0.03 }, C.steel, { material = "Metal", collide = false }) B(g, L, { 0.4, 0.013, 0.27 }, { 1.85, 0.95, 0.03 }, hex("#6E757D"), { collide = false })
 	B(g, L, { 0.03, 0.28, 0.03 }, { 1.85, 1.08, -0.18 }, C.steel, { collide = false }) B(g, L, { 0.03, 0.03, 0.2 }, { 1.85, 1.22, -0.09 }, C.steel, { collide = false })
 	F.sign(L * cf(-1.6, 1.3, -0.29), g, { w = 0.5, h = 0.3, text = "Your mug does not wash itself.", bg = C.yellow, size = 0.85, depth = 0.01 })
@@ -435,8 +446,9 @@ do
 	local fr = B(g, cf(10.52, 0, -4.8, 90), { 0.66, 1.9, 0.62 }, { 0, 0.95, 0 }, hex("#C9CED4"), { material = "Metal", name = "Fridge" })
 	F.draw(fr, "Back", { { 0, 0.32, 1, 0.006, bg = K.dark }, { 0.86, 0.36, 0.035, 0.22, bg = K.dark }, { 0.86, 0.2, 0.035, 0.1, bg = K.dark }, { 0.14, 0.42, 0.42, 0.1, bg = C.yellow }, { 0.16, 0.43, 0.38, 0.08, text = "Not your yoghurt!" }, { 0.2, 0.12, 0.16, 0.05, bg = K.red }, { 0.45, 0.17, 0.12, 0.05, bg = C.sky } })
 	-- bar table + sign
-	F.table(cf(12.45, 0, -2.3), g, { w = 0.72, h = 1.08, round = true }) F.mug(cf(12.4, 1.08, -2.5), g, K.red) F.mug(cf(12.5, 1.08, -2.1), g, K.white)
-	Cyl(g, O, 0.24, 0.03, { 12.62, 1.1, -2.3 }, K.white, { collide = false }) for i = 0, 2 do F.ball(g, cf(12.62, 1.14, -2.3, i * 120), 0.07, { 0.05, 0, 0 }, hex("#C98A45"), { collide = false }) end
+	F.table(cf(12.45, 0, -2.3), g, { w = 0.72, h = 1.08, round = true }) F.mug(cf(12.3, 1.08, -2.53), g, K.red) F.mug(cf(12.25, 1.08, -2.1), g, K.white)
+	Cyl(g, O, 0.36, 0.018, { 12.5, 1.09, -2.3 }, K.white, { collide = false, name = "Plate" })
+	for i = 0, 2 do F.leberkaessemmel(cf(12.5, 1.099, -2.3, 20 + i * 120) * cf(0, 0, 0.095), g) end
 	F.sign(cf(12.9, 2.2, -2.3, -90), g, { w = 2.5, h = 0.55, text = T.flurfunk, bg = K.red, color = K.white, name = "FlurfunkSign", glow = true, depth = 0.05 })
 	F.sign(cf(12.9, 1.8, -2.3, -90), g, { w = 2.5, h = 0.24, text = T.flurfunkSub, bg = K.dark, color = K.white, name = "FlurfunkSub", glow = true, depth = 0.05 })
 	F.poster(cf(12.91, 1.65, 0.2, -90), g, { w = 0.7, h = 0.95, title = posters[7], bg = hex("#2F5D7C") }) F.poster(cf(12.91, 1.65, -4.5, -90), g, { w = 0.7, h = 0.95, title = "Developers: 0 € revenue. 100% coffee.", bg = hex("#51466B") })
@@ -459,6 +471,20 @@ do
 	F.poster(cf(17, 1.75, 2.81, 180), g, { w = 0.95, h = 1.3, title = posters[5], bg = K.red, art = { { 0.44, 0.55, 0.12, 0.2, bg = K.white, corner = 0.5 }, { 0.25, 0.6, 0.06, 0.1, bg = K.white }, { 0.69, 0.6, 0.06, 0.1, bg = K.white }, { 0.12, 0.55, 0.06, 0.2, bg = K.white }, { 0.82, 0.55, 0.06, 0.2, bg = K.white } } })
 	F.poster(cf(31.8, 1.75, 2.81, 180), g, { w = 0.95, h = 1.3, title = posters[2], bg = hex("#2F5D7C") })
 	F.poster(cf(17.8, 1.75, -7.31), g, { w = 0.95, h = 1.3, title = posters[8], bg = hex("#24705A"), art = { { 0.42, 0.5, 0.16, 0.24, text = ";", color = K.white } } })
+	-- benefits: everything sounds like magic, only one box is ticked
+	local ben = B(g, O, { 1.7, 1.55, 0.03 }, { 21.4, 1.87, 2.81 }, K.dark, { ry = 180, collide = false, name = "BenefitsPoster" })
+	local list = { { 0.012, 0.013, 0.976, 0.974, bg = hex("#FFF6DC") }, { 0.012, 0.013, 0.976, 0.25, bg = K.red }, { 0.04, 0.03, 0.92, 0.13, text = "OUR LEGENDARY BENEFITS", color = K.white }, { 0.04, 0.165, 0.92, 0.075, text = "Songs will be written about them.", color = hex("#FFE9A8"), bold = false } }
+	for i, line in { "Fruit basket: one apple, blessed by the board", "Parking space, sometimes with a view", "Free tap water, now even wetter", "Chairs. For sitting. Included!", "Free gym" } do
+		local y, gym = 0.29 + (i - 1) * 0.118, i == 5
+		if gym then y += 0.012 table.insert(list, { 0.03, y - 0.012, 0.94, 0.172, bg = hex("#CDEFD9"), corner = 0.1 }) end
+		local bh = gym and 0.13 or 0.085
+		local bw = bh * 1.55 / 1.7
+		table.insert(list, { 0.06, y + 0.008, bw, bh, bg = K.dark }) table.insert(list, { 0.066, y + 0.015, bw - 0.012, bh - 0.014, bg = K.white })
+		if gym then for k, t in { { 0, 0.5 }, { 1, 0.64 }, { 2, 0.76 }, { 3, 0.62 }, { 4, 0.46 }, { 5, 0.3 }, { 6, 0.14 } } do table.insert(list, { 0.066 + t[1] * 0.0145, y + t[2] * bh - 0.008, 0.021, 0.034, bg = K.green }) end end
+		table.insert(list, { gym and 0.21 or 0.16, y, gym and 0.5 or 0.8, gym and 0.148 or 0.1, text = line, align = "Left", bold = gym })
+	end
+	F.draw(ben, "Back", list)
+	B(g, O, { 1.2, 0.03, 0.05 }, { 21.4, 2.72, 2.78 }, hex("#FFF3D8"), { material = "Neon", collide = false })
 	F.sign(cf(8.31, 2.3, -4.5, 90), g, { w = 1.2, h = 0.3, text = rooms.CoffeeKitchen .. " >", bg = K.dark, color = K.white, name = "KitchenArrow" })
 	-- sockets (two small dots on a plate), one part each
 	local function socket(x, z, ry) local p = B(g, cf(x, 0.32, z, ry), { 0.17, 0.09, 0.015 }, { 0, 0, 0 }, K.white, { collide = false, name = "Socket" }) F.draw(p, "Back", { { 0.08, 0.15, 0.36, 0.7, bg = C.steel, corner = 0.5 }, { 0.56, 0.15, 0.36, 0.7, bg = C.steel, corner = 0.5 } }) end
@@ -515,12 +541,37 @@ do
 		{ 0.335, 0.08, 0.004, 0.84, bg = K.grey }, { 0.66, 0.08, 0.004, 0.84, bg = K.grey }, { 0.06, 0.24, 0.11, 0.2, bg = C.yellow }, { 0.19, 0.26, 0.11, 0.2, bg = C.sky }, { 0.07, 0.5, 0.11, 0.2, bg = hex("#F49AAB") }, { 0.2, 0.52, 0.11, 0.2, bg = C.yellow }, { 0.12, 0.74, 0.11, 0.2, bg = C.sky },
 		{ 0.42, 0.26, 0.13, 0.22, bg = C.yellow }, { 0.5, 0.55, 0.11, 0.2, bg = hex("#F49AAB") }, { 0.74, 0.28, 0.16, 0.24, bg = hex("#A9E5BF") }, { 0.75, 0.3, 0.14, 0.18, text = "coffee" } })
 	-- four desks, two and two face to face
+	-- the desk nearest to the workbench side has your own laptop
 	for i = 0, 3 do
 		local x, z, ry = 26.3 + (i % 2) * 1.62, 6.42 + (i < 2 and 0.41 or -0.41), i < 2 and 0 or 180
-		F.officeDesk(cf(x, 0, z, ry), g, { mug = ({ K.red, C.sky, C.yellow, K.white })[i + 1], plant = i == 1 or i == 2, accent = ({ K.red, C.sky, K.green, C.yellow })[i + 1], chairTurn = ({ 14, -25, 8, 30 })[i + 1] })
+		F.officeDesk(cf(x, 0, z, ry), g, { mug = ({ K.red, C.sky, C.yellow, K.white })[i + 1], plant = i == 1 or i == 2, laptop = i == 1, accent = ({ K.red, C.sky, K.green, C.yellow })[i + 1], chairTurn = ({ 14, -25, 8, 30 })[i + 1] })
 	end
 	B(g, O, { 3.2, 0.42, 0.04 }, { 27.11, 0.95, 6.42 }, hex("#8C95A1"), { material = "Fabric", name = "Divider" })
 	B(g, O, { 0.26, 0.4, 0.5 }, { 25.2, 0.2, 7.0 }, K.dark, { collide = false }) -- pc on the floor
+	-- refund corner: the tray has been full for a while
+	local rf = kit.group("RefundCorner", g)
+	local Q = cf(22.86, 0, 3.75, 90) -- local X = -z, front looks to +x
+	local rc = B(rf, Q, { 0.95, 0.82, 0.42 }, { 0, 0.41, 0 }, hex("#C4C9D0"), { name = "FileCabinet" })
+	F.draw(rc, "Back", { { 0.02, 0.03, 0.47, 0.3, bg = hex("#DDE0E4") }, { 0.51, 0.03, 0.47, 0.3, bg = hex("#DDE0E4") }, { 0.02, 0.35, 0.47, 0.3, bg = hex("#DDE0E4") }, { 0.51, 0.35, 0.47, 0.3, bg = hex("#DDE0E4") }, { 0.02, 0.67, 0.47, 0.3, bg = hex("#DDE0E4") }, { 0.51, 0.67, 0.47, 0.3, bg = hex("#DDE0E4") },
+		{ 0.17, 0.09, 0.17, 0.03, bg = K.dark }, { 0.66, 0.09, 0.17, 0.03, bg = K.dark }, { 0.17, 0.41, 0.17, 0.03, bg = K.dark }, { 0.66, 0.41, 0.17, 0.03, bg = K.dark }, { 0.17, 0.73, 0.17, 0.03, bg = K.dark }, { 0.66, 0.73, 0.17, 0.03, bg = K.dark } })
+	local tray = Q * cf(-0.1, 0.82, 0.01)
+	B(rf, tray, { 0.36, 0.012, 0.3 }, { 0, 0.008, 0 }, K.dark, { collide = false })
+	for _, x in { -0.18, 0.18 } do B(rf, tray, { 0.01, 0.09, 0.3 }, { x, 0.05, 0 }, K.dark, { collide = false }) end
+	B(rf, tray, { 0.36, 0.09, 0.01 }, { 0, 0.05, -0.15 }, K.dark, { collide = false })
+	local y = 0.014
+	for i = 0, 13 do
+		local th = 0.022 + (i * 5 % 3) * 0.008
+		B(rf, tray, { 0.3, th, 0.215 }, { ((i * 7) % 5 - 2) * 0.006 * (1 + i / 7), y + th / 2, ((i * 3) % 5 - 2) * 0.006 }, ({ C.paper, hex("#EFE6CB"), hex("#F8F5EC") })[i % 3 + 1], { ry = ((i * 11) % 7 - 3) * (1 + i * 0.35), collide = false })
+		y += th
+	end
+	local form = B(rf, tray, { 0.3, 0.004, 0.215 }, { 0.01, y + 0.003, 0 }, C.paper, { ry = 9, collide = false })
+	F.draw(form, "Top", { { 0.06, 0.08, 0.6, 0.18, text = "Refund form", align = "Left" }, { 0.06, 0.34, 0.8, 0.04, bg = K.grey }, { 0.06, 0.46, 0.8, 0.04, bg = K.grey }, { 0.06, 0.58, 0.5, 0.04, bg = K.grey }, { 0.55, 0.66, 0.4, 0.22, text = "LATER", color = K.red } })
+	for _, p in { { 0.3, 0.823, 0.05, 18 }, { 0.27, 0.829, -0.04, -31 }, { -0.36, 0.823, 0.1, 40 }, { 0.12, 0.004, 0.42, 25 }, { -0.25, 0.004, 0.36, -15 }, { 0.36, 0.004, 0.31, 70 } } do
+		B(rf, Q, { 0.3, 0.005, 0.215 }, { p[1], p[2], p[3] }, C.paper, { ry = p[4], collide = false })
+	end
+	B(rf, Q, { 0.215, 0.3, 0.004 }, { 0.12, 0.68, 0.225 }, C.paper, { rx = -4, rz = 5, collide = false }) -- one is just falling
+	F.sign(Q * cf(0, 1.86, -0.24), rf, { w = 1.3, h = 0.2, text = T.refund, bg = K.dark, color = K.white, name = "RefundSign", size = 0.8 })
+	F.sign(Q * cf(0, 1.67, -0.24), rf, { w = 1.3, h = 0.18, text = T.refundSub, bg = C.yellow, color = K.dark, name = "RefundStatus", size = 0.8 })
 	-- workbench along the right wall, user stands on the left (-x) side
 	local b = kit.group("Workbench", g)
 	local W = cf(33.98, 0, 5.9, -90) -- local X = +z, local +Z = -x
@@ -680,7 +731,7 @@ do
 	local function way(id, x, z) kit.anchor("Waypoint", { Id = id }, cf(x, 0.15, z), a) end
 	way("FrontDesk", -0.4, -4.5) way("ComSol", 24, 4.5) way("ComSolBench", 32.7, 5.7) way("CoffeeKitchen", 11.55, -2.3) way("LoadingBay", 36, 5.6)
 	local function interact(action, x, y, z) kit.anchor("Interact", { Action = action, Prompt = action }, cf(x, y, z), a) end
-	interact("Talk:FrontDesk", -0.4, 1.45, -5.45) interact("Talk:ComSolLead", 23.7, 1.3, 5.75) interact("DeskFit", 33.7, 1.25, 5.75) interact("HearFlurfunk", 12.3, 1.35, -2.3) interact("AcceptTrip", 34.85, 1.5, 5.6)
+	interact("Talk:FrontDesk", -0.4, 1.45, -5.45) interact("Talk:ComSolLead", 23.7, 1.3, 5.75) interact("DeskFit", 33.7, 1.25, 5.75) interact("HearFlurfunk", 12.3, 1.35, -2.3) interact("AcceptTrip", 34.85, 1.5, 5.6) interact("LockLaptop", 28.28, 1.05, 6.9)
 	local function npc(id, x, z, ry) kit.anchor("NPC", { Id = id }, cf(x, 0, z, ry), a) end -- looks to local -Z
 	npc("FrontDesk", -0.4, -6.5, 180) npc("ComSolLead", 23.5, 6.1, -10) npc("Colleague1", 12.35, -3.2, 170) npc("Colleague2", 12.35, -1.4, 10) npc("GoblinHero", 36.35, -5.2, -135)
 	kit.anchor("Spawn", { Id = "EF1" }, cf(-3.6, 0.1, 3.6, -45), a)

@@ -19,6 +19,8 @@ local prompts: { [string]: string } = {
 	Devices = "Connect the devices",
 	TestPhone = "Answer the test call",
 	ReturnHome = "Drive home",
+	ServerRack = "Patch the server rack",
+	LockLaptop = "Lock the laptop",
 	Locked = "Try the door",
 }
 
@@ -35,6 +37,10 @@ local steps: { [Types.StepId]: StepText } = {
 	BuildDesk = {
 		title = "Build the desk",
 		hint = "Place all 7 parts in the right order. Start with the frame.",
+	},
+	WireRack = {
+		title = "Five cables, five ports",
+		hint = "Go to the Serverraum and patch every cable into its own port.",
 	},
 	ConnectDevices = { title = "Plug it in", hint = "Connect the radio and the phone, each to its own port." },
 	TestCall = {
@@ -82,9 +88,9 @@ local dialog: { [NpcId]: { Lines } } = {
 	},
 	Colleague2 = {
 		{
-			"Our coffee machine looks like a spaceship. It has more buttons than my car.",
-			"And inside? The cheapest beans from the supermarket.",
-			"We can land on the moon, but it will taste like the moon.",
+			"See the coffee machine? Very expensive. It gets a service more often than my car.",
+			"And inside? The cheapest beans from Spar.",
+			"It grinds them with great care. You can taste the care, and then the beans.",
 		},
 		{
 			"Our developers are paid in semicolons.",
@@ -107,7 +113,8 @@ local dialog: { [NpcId]: { Lines } } = {
 		{
 			"Welcome to Musterstadt! It is very flat here. You can see tomorrow's visitors today.",
 			"Our old desk has retired. Please build the new one over there.",
-			"When it stands, we make a test call together.",
+			"Then patch the rack in the Serverraum next door. The cables are labelled, I checked.",
+			"When everything is plugged in, we make a test call together.",
 		},
 		{
 			"Listen first, then find the place, then send help. Always in that order.",
@@ -149,9 +156,10 @@ local flurfunk: { string } = {
 	"Cat in a tree? Send the fire brigade. The police only asked the cat for its papers.",
 	"A better laptop means more money for every desk you fit. The laptop told me itself.",
 	"One small mistake on a trip and you can still get three stars. Two mistakes, and it is two stars.",
+	"The cables in the Serverraum are labelled. Read the label, find the same port, done.",
 	"The meeting about shorter meetings is now a series. Season two starts on Monday.",
-	"The coffee machine got an update. It can do 40 drinks now. All of them taste like Tuesday.",
-	"The machine costs like a spaceship, the beans cost like gravel. The balance is perfect.",
+	"The coffee machine can do 40 drinks. With the cheapest Spar beans, all of them taste like Tuesday.",
+	"The coffee machine has a service contract. The beans have a Spar discount sticker.",
 	"The developers got a bonus: two semicolons each, and a bracket at Christmas.",
 	"A developer fixed one bug yesterday. The three new ones are called features.",
 	"The goblin of IT-Sol touched a broken printer. It now prints things before you send them.",
@@ -163,6 +171,12 @@ local flurfunk: { string } = {
 	"The Lehrling before you found the good biscuits. He never told us where. A true professional.",
 	"The Flurfunk is faster than our network. IT Core is looking into it.",
 	"Außendienst rule number one: the tool you need is in the other van.",
+	"Somebody said 'Leberkäse' very quietly in the Lager. Eleven people came.",
+	"The Leberkässemmel is the only project here that is always finished before the deadline.",
+	"An unlocked laptop was found at 9:02. At 9:15 there was Leberkäse for everybody. Good system.",
+	"Some people lock the laptop even to stand up and stretch. They have paid for one Jause too many.",
+	"Ask about our benefits and you get a brochure. Ask what people use and they show you a gym bag.",
+	"The refund form for the Berufsschule has moved to a new pile. The old pile gave it a farewell party.",
 }
 
 local signs = {
@@ -192,7 +206,7 @@ local signs = {
 		"56 kinds of seats. One of them is yours.",
 		"Flurfunk: always on air, never on paper.",
 		"Label your cables. The goblin sees everything.",
-		"This machine can do 40 drinks. Please choose coffee.",
+		"Premium machine. Spar beans. Please lower your expectations.",
 		"Lost a semicolon? Please return it to the developers.",
 	} :: { string },
 }
@@ -264,6 +278,54 @@ local partHints: { [Types.PartId]: string } = {
 	LightBar = "The light on top. It shows from far away if the desk is busy.",
 }
 
+-- The five cables of the server rack. The name is also on the label of the cable.
+local cables: { [Types.CableId]: { name: string, hint: string } } = {
+	Uplink = { name = "Uplink", hint = "The way out into the world. Without it, we only talk to ourselves." },
+	Desk = { name = "Desk", hint = "Goes to the new desk. It is waiting and tries not to look nervous." },
+	Radio = { name = "Radio", hint = "Brings the Funk into eurofunk. The euro comes later." },
+	Phone = { name = "Phone", hint = "For the calls. Trudi has the number and she will use it." },
+	VideoWall = { name = "Video wall", hint = "The big picture. Please do not use it for football. Again." },
+}
+
+-- You left the laptop unlocked and pay a round of Leberkäsjause.
+local jause: Lines = {
+	"Laptop open, nobody there. House rule: you pay a round of Leberkäsjause!",
+	"Somebody wrote 'Leberkäse for all, I pay' from your laptop. Everybody said yes at once.",
+	"The whole floor thanks you. Sweet mustard or hot? That is the only open question.",
+	"Expensive for you, a public holiday for everybody else. Mahlzeit!",
+}
+
+local laptopLocked: Lines = {
+	"Locked. Somewhere a colleague puts the mustard back in the fridge.",
+	"Laptop locked. IT-Sol is proud, the Leberkäse is a little sad.",
+	"Locked. Your money stays in your pocket, and the Jause waits for the next victim.",
+}
+
+-- The refund form for Berufsschule costs. The joke is always the form, and it never gets approved.
+local refundForm = {
+	title = "Refund form: Berufsschule costs",
+	contact = "Form: Martin, Lehrlingschef",
+	statuses = {
+		"In review since 1969.",
+		"Almost approved. Please hand in the form for handing in the form.",
+		"Page 2 is missing. The form has only one page.",
+		"Returned: signed in blue. This week, blue is black.",
+		"The form is on holiday. Its replacement is also a form.",
+		"Lost and found again. It is now at the front of the wrong queue.",
+	} :: Lines,
+}
+
+local benefits = {
+	posters = {
+		"Free parking! Kings had horses. You have space 14.",
+		"Fruit basket! One apple. Legends say there was a banana.",
+		"Flexible hours! Bend time itself, from 7:00 to 9:00.",
+		"Free water! From the Alps, through a pipe, to YOU.",
+		"Team events! Bowling so good, people cried. Mostly the pins.",
+	} :: Lines,
+	truth = "The only benefit everybody really uses: the free gym.",
+}
+
 -- Index = stars, 1 to 3.
 local results: { [string]: { StepText } } = {
 	DeskFit = {
@@ -289,5 +351,10 @@ return {
 	call = call,
 	cutscene = cutscene,
 	partHints = partHints,
+	cables = cables,
+	jause = jause,
+	laptopLocked = laptopLocked,
+	refundForm = refundForm,
+	benefits = benefits,
 	results = results,
 }

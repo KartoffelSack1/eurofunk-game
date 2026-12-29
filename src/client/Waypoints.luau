@@ -162,6 +162,22 @@ local function resample(points: { PathWaypoint }): { Vector3 }
 	return result
 end
 
+-- Paths start and end on the floor; anchors and characters float above it.
+local function onFloor(point: Vector3): Vector3
+	local params = RaycastParams.new()
+	params.RespectCanCollide = true
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	local ignore: { Instance } = { folder }
+	for _, player in Players:GetPlayers() do
+		if player.Character then
+			table.insert(ignore, player.Character)
+		end
+	end
+	params.FilterDescendantsInstances = ignore
+	local hit = workspace:Raycast(point + Vector3.new(0, 0.5, 0), Vector3.new(0, -12, 0), params)
+	return if hit then hit.Position + Vector3.new(0, 0.2, 0) else point
+end
+
 local function compute(from: Vector3, goal: BasePart)
 	computing = true
 	local path = PathfindingService:CreatePath({
@@ -170,7 +186,7 @@ local function compute(from: Vector3, goal: BasePart)
 		AgentCanJump = false,
 	})
 	local ok = pcall(function()
-		path:ComputeAsync(from, goal.Position)
+		path:ComputeAsync(onFloor(from), onFloor(goal.Position))
 	end)
 	computing = false
 	if goal ~= target then

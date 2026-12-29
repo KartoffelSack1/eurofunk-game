@@ -1,5 +1,6 @@
 --!strict
--- Makes the map alive: prompts, doors, the growing desk, ambience areas. Also starts the NPCs.
+-- Makes the map alive: prompts, doors, the growing desk, patched cables, the laptop, ambience areas.
+-- Also starts the NPCs.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -23,6 +24,8 @@ local DOOR_OPEN_AT, DOOR_CLOSE_AT = 9, 12 -- studs
 local DOOR_SECONDS = 0.45
 local DOOR_ANGLE = math.rad(95)
 local LOCKED_SECONDS = 4
+local CABLES = { "Uplink", "Desk", "Radio", "Phone", "VideoWall" }
+local SCREEN_ON, SCREEN_OFF = Color3.fromHex("#7FC8FF"), Color3.fromHex("#0B0D10")
 local GHOST = 0.12 -- how much of a missing part is visible
 
 type State = Types.State
@@ -72,10 +75,21 @@ local USEFUL: { [string]: (State) -> boolean } = {
 			and (state.step == "LoadVan" or state.step == "Done")
 	end,
 	BuildDesk = tripAt("BuildDesk"),
+	ServerRack = tripAt("WireRack"),
 	Devices = tripAt("ConnectDevices"),
 	TestPhone = tripAt("TestCall"),
 	ReturnHome = tripAt("GoHome"),
+	LockLaptop = function(state)
+		return state.place == "EF1" and state.laptopOpen == true
+	end,
 }
+
+-- Prompts that stand close to another one get their own key; with the same key only one would show.
+local KEYS: { [string]: { Enum.KeyCode } } = {
+	AcceptTrip = { Enum.KeyCode.T, Enum.KeyCode.DPadUp }, -- next to the workbench
+	LockLaptop = { Enum.KeyCode.L, Enum.KeyCode.ButtonB },
+}
+local SIDE_KEYS = { Enum.KeyCode.F, Enum.KeyCode.ButtonY } -- small talk and locked doors
 
 local RUN: { [string]: () -> () } = {
 	DeskFit = function()
@@ -84,11 +98,18 @@ local RUN: { [string]: () -> () } = {
 	HearFlurfunk = function()
 		Bus.fire("Dialog", "Flurfunk") -- Dialog sends the action after the last line
 	end,
+	-- Trip listens to these two: it sends the action itself while the screen is dark
 	AcceptTrip = function()
-		Store.send({ type = "AcceptTrip" })
+		Bus.fire("Interact", "AcceptTrip")
+	end,
+	ReturnHome = function()
+		Bus.fire("Interact", "ReturnHome")
 	end,
 	BuildDesk = function()
 		Bus.fire("OpenBuildDesk")
+	end,
+	ServerRack = function()
+		Bus.fire("OpenServerRack")
 	end,
 	Devices = function()
 		Bus.fire("OpenDevices")
@@ -96,8 +117,9 @@ local RUN: { [string]: () -> () } = {
 	TestPhone = function()
 		Bus.fire("OpenTestPhone")
 	end,
-	ReturnHome = function()
-		Store.send({ type = "ReturnHome" })
+	LockLaptop = function()
+		Bus.fire("Sound", "click")
+		Store.send({ type = "LockLaptop" })
 	end,
 }
 
@@ -121,7 +143,9 @@ local function addPrompt(
 	prompt.MaxActivationDistance = distance
 	prompt.RequiresLineOfSight = false
 	prompt.Enabled = false
-	prompt.Triggered:Connect(run)
+	prompt.Triggered:Connect(function()
+		run()
+	end)
 	prompt.Parent = owner
 	prompts[owner] = { prompt = prompt, useful = useful }
 	refreshPrompts()
@@ -138,14 +162,17 @@ local function addInteract(anchor: Instance)
 	local key = anchor:GetAttribute("Prompt")
 	local text = (if type(key) == "string" then Text.prompts[key] else nil) or Text.prompts[action] or action
 	local npc = string.match(action, "^Talk:(.+)$")
-	addPrompt(anchor, text, PROMPT_DISTANCE, useful, function()
-		Bus.fire("Interact", action)
+	local prompt = addPrompt(anchor, text, PROMPT_DISTANCE, useful, function()
 		if npc then
 			Bus.fire("Dialog", npc)
 		else
 			RUN[action]()
 		end
 	end)
+	local keys = KEYS[action]
+	if keys then
+		prompt.KeyboardKeyCode, prompt.GamepadKeyCode = keys[1], keys[2]
+	end
 end
 
 -- Small talk with every NPC, on another key so it never hides the prompt of the current step.
@@ -160,9 +187,15 @@ local function addChat(marker: Instance)
 	end, function()
 		Bus.fire("Dialog", id)
 	end)
-	prompt.KeyboardKeyCode = Enum.KeyCode.F
-	prompt.GamepadKeyCode = Enum.KeyCode.ButtonY
+	prompt.KeyboardKeyCode, prompt.GamepadKeyCode = SIDE_KEYS[1], SIDE_KEYS[2]
 	prompt.ObjectText = Npc.roles[id] or ""
+	if marker:IsA("BasePart") then
+		local chest = Instance.new("Attachment") -- the marker lies on the floor
+		chest.Name = "ChatPoint"
+		chest.Parent = marker
+		chest.WorldPosition = marker.Position + Vector3.new(0, 3, 0)
+		prompt.Parent = chest
+	end
 end
 
 -- Locked doors -------------------------------------------------------------------------------
@@ -206,12 +239,19 @@ local function showLocked(owner: Instance)
 	end)
 end
 
-local function addLockedDoor(door: Instance)
-	addPrompt(door, Text.prompts.Locked, PROMPT_DISTANCE - 2, function()
+local function addLockedDoor(tagged: Instance)
+	local door = tagged
+	if not door:IsA("BasePart") then
+		door = tagged:FindFirstChild("Leaf", true)
+			or tagged:FindFirstChildWhichIsA("BasePart", true)
+			or tagged
+	end
+	local prompt = addPrompt(door, Text.prompts.Locked, PROMPT_DISTANCE - 2, function()
 		return true
 	end, function()
 		showLocked(door)
 	end)
+	prompt.KeyboardKeyCode, prompt.GamepadKeyCode = SIDE_KEYS[1], SIDE_KEYS[2]
 end
 
 -- Working doors ------------------------------------------------------------------------------
@@ -374,11 +414,15 @@ end
 
 local pieces: { [string]: Piece } = {}
 local pieceModels: { [string]: Instance } = {}
+local cables: { [string]: { Piece } } = {} -- CableId -> its parts in the server rack
+local serverRack: Instance? = nil
 local outline: Highlight? = nil
 
 local function newPiece(model: Instance): Piece
 	local looks: { Look } = {}
-	for _, inst in model:GetDescendants() do
+	local all = model:GetDescendants()
+	table.insert(all, model)
+	for _, inst in all do
 		if inst:IsA("BasePart") then
 			table.insert(looks, { inst = inst, property = "Transparency", shown = inst.Transparency })
 			table.insert(looks, { inst = inst, property = "CanCollide", shown = inst.CanCollide })
@@ -399,8 +443,9 @@ local function setPiece(piece: Piece, mode: string, animate: boolean)
 	piece.mode = mode
 	for _, look in piece.looks do
 		local value = look.shown
-		if mode == "ghost" then
-			value = if look.property == "Transparency" then 1 - (1 - look.shown) * GHOST else false
+		if mode ~= "shown" then
+			local visible = if mode == "ghost" then GHOST else 0
+			value = if look.property == "Transparency" then 1 - (1 - look.shown) * visible else false
 		end
 		if animate and look.property == "Transparency" then
 			UIKit.tween(look.inst, 0.35, { Transparency = value })
@@ -430,6 +475,17 @@ local function findPieces()
 			end
 		elseif inst.Name == "Radio" or inst.Name == "Phone" then
 			pieceModels[inst.Name] = inst
+		elseif inst.Name == "ServerRackModel" then
+			serverRack = inst
+			for _, id in CABLES do
+				local found: { Piece } = {}
+				for _, cable in inst:GetDescendants() do
+					if cable.Name == "Cable_" .. id then
+						table.insert(found, newPiece(cable))
+					end
+				end
+				cables[id] = found
+			end
 		end
 	end
 	for id, model in pieceModels do
@@ -448,26 +504,79 @@ end
 
 local function showPieces(state: State)
 	local trip = state.trip
+	local now = if trip then Steps.ofTrip(trip) else nil
 	local nextModel: Instance? = nil
-	local function show(id: string, placed: boolean)
+	local function show(id: string, placed: boolean, step: string)
 		local piece = pieces[id]
 		if piece == nil then
 			return
 		end
 		setPiece(piece, if placed then "shown" else "ghost", trip ~= nil and piece.mode ~= "")
-		if trip and not placed and nextModel == nil then
+		if now == step and not placed and nextModel == nil then
 			nextModel = pieceModels[id]
 		end
 	end
 	for _, id in Steps.partOrder do
-		show(id, trip ~= nil and trip.parts[id] == true)
+		show(id, trip ~= nil and trip.parts[id] == true, "BuildDesk")
 	end
 	for _, id in Steps.devices do
-		show(id, trip ~= nil and trip.devices[id] == true)
+		show(id, trip ~= nil and trip.devices[id] == true, "ConnectDevices")
+	end
+	local patched = trip and trip.cables
+	for id, list in cables do
+		local plugged = patched ~= nil and patched[id] == true
+		for _, piece in list do
+			setPiece(piece, if plugged then "shown" else "hidden", plugged and piece.mode ~= "")
+		end
+	end
+	if (now :: string?) == "WireRack" then
+		nextModel = serverRack
 	end
 	if outline then
 		outline.Adornee = nextModel
 		outline.Enabled = nextModel ~= nil
+	end
+end
+
+-- The laptop on the Com-Sol desk --------------------------------------------------------------
+
+type Screen = { part: BasePart, light: PointLight }
+local screens: { Screen } = {}
+
+local function findScreens()
+	local map = workspace:FindFirstChild("Map")
+	local place = map and map:FindFirstChild("EF1")
+	if place == nil then
+		warn("[eurofunk] World: EF1 is missing")
+		return
+	end
+	for _, inst in place:GetDescendants() do
+		if inst.Name == "LaptopScreen" and inst:IsA("BasePart") then
+			local light = Instance.new("PointLight")
+			light.Color = SCREEN_ON
+			light.Range = 6
+			light.Brightness = 1
+			light.Shadows = false
+			light.Enabled = false
+			light.Parent = inst
+			table.insert(screens, { part = inst, light = light })
+		end
+	end
+	if #screens == 0 then
+		warn("[eurofunk] World: LaptopScreen is missing in EF1")
+	end
+end
+
+local function showLaptop(open: boolean)
+	for _, screen in screens do
+		screen.part.Material = if open then Enum.Material.Neon else Enum.Material.SmoothPlastic
+		screen.part.Color = if open then SCREEN_ON else SCREEN_OFF
+		screen.light.Enabled = open
+		for _, child in screen.part:GetDescendants() do
+			if child:IsA("SurfaceGui") then
+				child.Enabled = open
+			end
+		end
 	end
 end
 
@@ -522,6 +631,7 @@ local function setup()
 	eachTagged("Door", addDoor)
 	eachTagged("NPC", addChat)
 	findPieces()
+	findScreens()
 	Bus.on("UiBusy", function(on)
 		busy = on == true
 		refreshPrompts()
@@ -529,6 +639,7 @@ local function setup()
 	Store.subscribe(function(state)
 		refreshPrompts()
 		showPieces(state)
+		showLaptop(state.laptopOpen == true)
 	end)
 	task.spawn(watch)
 end

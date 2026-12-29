@@ -19,7 +19,7 @@ Npc.roles = {
 	Dispatcher = "Dispatcher",
 } :: { [string]: string }
 
-local SHIRT_TEXT = "eurofunk"
+local JACKET_TEXT = "eurofunk"
 local FACE_DISTANCE = 16 -- studs: turns to the player
 local MOVE_DISTANCE = 90 -- studs: farther away nobody moves
 local STEP = 1 / 30
@@ -27,6 +27,7 @@ local TURN_SPEED = 6
 
 local hex = Color3.fromHex
 local RED, DARK, STEEL = hex("#E4003B"), hex("#1A1D21"), hex("#A9AFB7")
+local SOFTSHELL, ZIP = hex("#262B31"), hex("#4A515A")
 local RUNE = hex("#5CF2E3")
 
 type Look = {
@@ -36,7 +37,7 @@ type Look = {
 	shirt: Color3,
 	trousers: Color3,
 	headset: boolean?,
-	staff: boolean?, -- lettering on the shirt
+	staff: boolean?, -- wears the work jacket
 	goblin: boolean?,
 	scale: number?,
 }
@@ -45,7 +46,7 @@ local LOOKS: { [string]: Look } = {
 		skin = hex("#8D5A3B"),
 		hair = hex("#1F1613"),
 		hairStyle = "bun",
-		shirt = RED,
+		shirt = SOFTSHELL,
 		trousers = DARK,
 		staff = true,
 	},
@@ -53,7 +54,7 @@ local LOOKS: { [string]: Look } = {
 		skin = hex("#F1C9A5"),
 		hair = hex("#8A8F96"),
 		hairStyle = "short",
-		shirt = RED,
+		shirt = SOFTSHELL,
 		trousers = hex("#2F3B52"),
 		headset = true,
 		staff = true,
@@ -62,7 +63,7 @@ local LOOKS: { [string]: Look } = {
 		skin = hex("#D9A066"),
 		hair = hex("#3A2418"),
 		hairStyle = "long",
-		shirt = RED,
+		shirt = SOFTSHELL,
 		trousers = hex("#4A4F57"),
 		staff = true,
 	},
@@ -70,7 +71,7 @@ local LOOKS: { [string]: Look } = {
 		skin = hex("#5C3A28"),
 		hair = hex("#15110F"),
 		hairStyle = "short",
-		shirt = RED,
+		shirt = SOFTSHELL,
 		trousers = hex("#2F3B52"),
 		staff = true,
 	},
@@ -231,21 +232,39 @@ local function headset(head: Part, k: number)
 	)
 end
 
-local function lettering(torso: Part)
+-- Dark softshell: a zip, and a small red ring with the white word on the chest.
+local function jacket(torso: Part, k: number)
+	stick(torso, "Zip", Vector3.new(0.07, 1.9, 0.04) * k, CFrame.new(0, 0, -0.51 * k), ZIP)
 	local gui = Instance.new("SurfaceGui")
 	gui.Name = "Sign"
 	gui.Face = Enum.NormalId.Front
 	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-	gui.PixelsPerStud = 60
+	gui.PixelsPerStud = 150
+	local ring = Instance.new("Frame")
+	ring.Name = "Mark"
+	ring.AnchorPoint = Vector2.new(0.5, 0.5)
+	ring.BackgroundTransparency = 1
+	ring.Position = UDim2.fromScale(0.59, 0.27)
+	ring.Size = UDim2.fromOffset(20, 20)
+	local round = Instance.new("UICorner")
+	round.CornerRadius = UDim.new(1, 0)
+	round.Parent = ring
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = RED
+	stroke.Thickness = 6
+	stroke.Parent = ring
+	ring.Parent = gui
 	local label = Instance.new("TextLabel")
 	label.Name = "Label"
+	label.AnchorPoint = Vector2.new(0, 0.5)
 	label.BackgroundTransparency = 1
-	label.Position = UDim2.fromScale(0.44, 0.2)
-	label.Size = UDim2.fromScale(0.48, 0.14)
+	label.Position = UDim2.fromScale(0.655, 0.265)
+	label.Size = UDim2.fromScale(0.31, 0.14)
 	label.FontFace = UIKit.fontBold
 	label.TextScaled = true
 	label.TextColor3 = UIKit.colors.white
-	label.Text = SHIRT_TEXT
+	label.TextXAlignment = Enum.TextXAlignment.Left
+	label.Text = JACKET_TEXT
 	label.Parent = gui
 	gui.Parent = torso
 	torso:SetAttribute("Logo", true)
@@ -416,7 +435,14 @@ local function build(marker: Instance)
 
 	local function arm(side: number, at: CFrame): (Part, Motor6D)
 		local limb = newPart(model, "Arm", Vector3.new(0.72, 1.9, 0.8) * k, look.skin)
-		stick(limb, "Sleeve", Vector3.new(0.8, 0.8, 0.88) * k, CFrame.new(0, 0.6 * k, 0), look.shirt)
+		local long = look.staff == true -- the jacket ends at the wrist
+		stick(
+			limb,
+			"Sleeve",
+			Vector3.new(0.8, if long then 1.6 else 0.8, 0.88) * k,
+			CFrame.new(0, (if long then 0.2 else 0.6) * k, 0),
+			look.shirt
+		)
 		return limb, joint(torso, limb, at, CFrame.new(-side * 0.1 * k, 0.8 * k, 0))
 	end
 	local leftAt = CFrame.new(-1.3 * k, 0.8 * k, 0)
@@ -443,12 +469,12 @@ local function build(marker: Instance)
 			"Collar",
 			Vector3.new(1, 0.2, 1.06) * k,
 			CFrame.new(0, 0.95 * k, 0),
-			if look.staff then DARK else UIKit.colors.white
+			if look.staff then ZIP else UIKit.colors.white
 		)
 		stick(torso, "Belt", Vector3.new(2.04, 0.2, 1.04) * k, CFrame.new(0, -0.95 * k, 0), DARK)
 	end
 	if look.staff then
-		lettering(torso)
+		jacket(torso, k)
 	end
 	nameTag(head, Npc.roles[id] or id)
 

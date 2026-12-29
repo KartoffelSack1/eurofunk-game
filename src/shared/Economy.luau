@@ -6,6 +6,8 @@ Economy.MAX_LAPTOP = 10
 Economy.MAX_DESKFIT_LEVEL = 3
 Economy.DESKFIT_XP = 10
 Economy.DESKFIT_MIN_SECONDS = 4
+Economy.DESKFIT_MAX_MISTAKES = 20
+Economy.JAUSE_COST = 15
 Economy.TRIP_MONEY_PER_STAR = 100
 Economy.TRIP_XP_PER_STAR = 30
 
@@ -34,6 +36,11 @@ end
 
 function Economy.tripPay(stars: number): (number, number)
 	return Economy.TRIP_MONEY_PER_STAR * stars, Economy.TRIP_XP_PER_STAR * stars
+end
+
+-- A round of Leberkäsjause. Whoever has less pays what is there, so nobody gets stuck.
+function Economy.jauseCost(money: number): number
+	return math.min(money, Economy.JAUSE_COST)
 end
 
 return Economy

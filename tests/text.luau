@@ -59,6 +59,7 @@ local STEPS = {
 	"HearFlurfunk",
 	"LoadVan",
 	"BuildDesk",
+	"WireRack",
 	"ConnectDevices",
 	"TestCall",
 	"GoHome",
@@ -74,10 +75,13 @@ local PROMPTS = {
 	"Devices",
 	"TestPhone",
 	"ReturnHome",
+	"ServerRack",
+	"LockLaptop",
 	"Locked",
 }
 local NPCS = { "FrontDesk", "ComSolLead", "Colleague1", "Colleague2", "GoblinHero", "Dispatcher" }
 local PARTS = { "Frame", "RackBody", "Backbone", "Top", "Touchscreen", "Monitors", "LightBar" }
+local CABLES = { "Uplink", "Desk", "Radio", "Phone", "VideoWall" }
 
 checkMap(Text.prompts, PROMPTS, "prompts", 28)
 
@@ -102,10 +106,23 @@ end
 checkDialog(Text.dialog, NPCS, "dialog")
 checkDialog(Text.dialogDone, { "FrontDesk", "ComSolLead" }, "dialogDone")
 
-checkList(Text.flurfunk, "flurfunk", 20, 110)
+checkList(Text.flurfunk, "flurfunk", 27, 110)
 checkList(Text.lockedDoors, "lockedDoors", 10, 90)
 checkList(Text.cutscene, "cutscene", 4, 60)
 checkMap(Text.partHints, PARTS, "partHints", 70)
+
+checkKeys(Text.cables :: any, CABLES, "cables")
+for id, cable in Text.cables do
+	checkText(cable.name, `cables.{id}.name`, 20)
+	checkText(cable.hint, `cables.{id}.hint`, 70)
+end
+checkList(Text.jause, "jause", 4, 90)
+checkList(Text.laptopLocked, "laptopLocked", 3, 90)
+checkText(Text.refundForm.title, "refundForm.title", 40)
+checkText(Text.refundForm.contact, "refundForm.contact", 40)
+checkList(Text.refundForm.statuses, "refundForm.statuses", 6, 70)
+checkList(Text.benefits.posters, "benefits.posters", 5, 60)
+checkText(Text.benefits.truth, "benefits.truth", 60)
 
 for key, value in Text.signs.rooms do
 	checkText(value, `signs.rooms.{key}`, 24)

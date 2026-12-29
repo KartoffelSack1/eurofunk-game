@@ -23,6 +23,10 @@ local STRINGS = {
 	reward = "+%s   +%d XP",
 	rewardXp = "+%d XP",
 	phoneKey = "P",
+	laptopOpen = "Laptop open",
+	laptopLocked = "Locked",
+	jause = "Leberkäsjause!",
+	jausePay = "You pay %s",
 }
 local STUDS_PER_METRE = 3.571
 local XP_PER_LEVEL = 100
@@ -31,6 +35,9 @@ local SIDE_HEIGHT = 48
 local PHONE_SIZE = 64
 local JUMP_GAP = 12
 local COINS = 7
+local CHIP_HEIGHT = 32
+local LOCKED_SECONDS = 1.5
+local JAUSE_WIDTH, JAUSE_HEIGHT = 400, 116
 
 local colors = UIKit.colors
 
@@ -53,6 +60,49 @@ local function waypointPosition(id: string): Vector3?
 		end
 	end
 	return nil
+end
+
+local function stepText(step: string): { title: string, hint: string }
+	return (Text.steps :: { [string]: any })[step] or { title = step, hint = "" }
+end
+
+-- A Leberkässemmel, 72 x 56, drawn from frames.
+local function drawSemmel(parent: Instance)
+	local box = UIKit.panel({
+		Name = "Semmel",
+		AnchorPoint = Vector2.new(0, 0.5),
+		BackgroundTransparency = 1,
+		Position = UDim2.new(0, 12, 0.5, 0),
+		Size = UDim2.fromOffset(72, 56),
+		Parent = parent,
+	})
+	local function bit(
+		x: number,
+		y: number,
+		w: number,
+		h: number,
+		color: string,
+		radius: number,
+		order: number
+	)
+		UIKit.panel({
+			BackgroundColor3 = Color3.fromHex(color),
+			Position = UDim2.fromOffset(x, y),
+			Size = UDim2.fromOffset(w, h),
+			ZIndex = order,
+			radius = radius,
+			Parent = box,
+		})
+	end
+	bit(6, 38, 60, 16, "#C98A45", 8, 1) -- lower half of the Semmel
+	bit(6, 2, 60, 30, "#DDA35A", 14, 1) -- upper half
+	bit(14, 6, 26, 5, "#EDC184", 2, 2) -- light on the crust
+	bit(28, 14, 3, 12, "#B87A38", 1, 2) -- cuts in the crust
+	bit(41, 14, 3, 12, "#B87A38", 1, 2)
+	bit(1, 28, 70, 13, "#D98877", 4, 3) -- thick slice of Leberkäse
+	bit(1, 28, 70, 4, "#9C5638", 2, 4) -- its brown crust
+	bit(10, 38, 48, 5, "#F2C230", 2, 5) -- mustard
+	bit(46, 40, 6, 9, "#F2C230", 3, 5)
 end
 
 function Hud.start()
@@ -118,6 +168,55 @@ function Hud.start()
 	})
 	local _, setXp =
 		UIKit.bar({ Position = UDim2.fromOffset(10, 35), Size = UDim2.new(1, -20, 0, 6), Parent = level }, 0)
+
+	-- Laptop left unlocked: a chip below the level card. A short green tick when it gets locked.
+	local chip = UIKit.panel({
+		Name = "LaptopChip",
+		AnchorPoint = Vector2.new(1, 0),
+		Size = UDim2.fromOffset(SIDE_WIDTH, CHIP_HEIGHT),
+		Visible = false,
+		radius = 10,
+		Parent = gui,
+	})
+	local function chipIcon(name: string, color: Color3): Frame
+		return UIKit.icon(name, {
+			AnchorPoint = Vector2.new(0, 0.5),
+			Position = UDim2.new(0, 10, 0.5, 0),
+			Size = UDim2.fromOffset(20, 20),
+			color = color,
+			Parent = chip,
+		})
+	end
+	local openIcon = chipIcon("laptop", colors.yellow)
+	local lockedIcon = chipIcon("check", colors.green)
+	local chipText = UIKit.label({
+		Position = UDim2.fromOffset(38, 0),
+		Size = UDim2.new(1, -42, 1, 0),
+		TextSize = 16,
+		TextWrapped = false,
+		bold = true,
+		Parent = chip,
+	})
+	local laptopOpen = false
+	local lockedRun, lockedShown = 0, false
+	local function drawChip()
+		chip.Visible = laptopOpen or lockedShown
+		openIcon.Visible = laptopOpen
+		lockedIcon.Visible = not laptopOpen
+		chipText.Text = if laptopOpen then STRINGS.laptopOpen else STRINGS.laptopLocked
+	end
+	local function showLocked()
+		lockedRun += 1
+		local run = lockedRun
+		lockedShown = true
+		Bus.fire("Sound", "correct")
+		task.delay(LOCKED_SECONDS, function()
+			if lockedRun == run then
+				lockedShown = false
+				drawChip()
+			end
+		end)
+	end
 
 	-- Task
 	local task_ = UIKit.panel({ Name = "Task", AnchorPoint = Vector2.new(0.5, 0), Parent = gui })
@@ -232,8 +331,8 @@ function Hud.start()
 		end
 		local half = PHONE_SIZE / 2
 		x = math.clamp(x, half + margin, math.max(width - half - margin, half + margin))
-		-- never up into the level card
-		bottom = math.max(bottom, margin + SIDE_HEIGHT + 8 + PHONE_SIZE)
+		-- never up into the level card and the laptop chip
+		bottom = math.max(bottom, margin + SIDE_HEIGHT + CHIP_HEIGHT + 16 + PHONE_SIZE)
 		phone.Position = UDim2.fromOffset(math.round(x), math.round(bottom))
 	end
 
@@ -253,7 +352,43 @@ function Hud.start()
 		bold = true,
 		Parent = banner,
 	})
-	type Notice = { text: string, icon: string, color: Color3, sound: string? }
+	-- The same queue also shows this bigger card, when a round of Leberkäse has to be paid.
+	local jause = UIKit.panel({
+		Name = "Jause",
+		AnchorPoint = Vector2.new(0.5, 0),
+		Visible = false,
+		stroke = colors.yellow,
+		Parent = gui,
+	})
+	drawSemmel(jause)
+	UIKit.label({
+		Position = UDim2.fromOffset(98, 8),
+		Size = UDim2.new(1, -226, 0, 26),
+		Text = STRINGS.jause,
+		TextWrapped = false,
+		bold = true,
+		Parent = jause,
+	})
+	local jauseCost = UIKit.label({
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -12, 0, 8),
+		Size = UDim2.fromOffset(112, 26),
+		TextColor3 = colors.yellow,
+		TextSize = 16,
+		TextWrapped = false,
+		TextXAlignment = Enum.TextXAlignment.Right,
+		bold = true,
+		Parent = jause,
+	})
+	local jauseText = UIKit.label({
+		Position = UDim2.fromOffset(98, 36),
+		Size = UDim2.new(1, -110, 0, 74),
+		LineHeight = 0.9,
+		TextSize = 16,
+		TextYAlignment = Enum.TextYAlignment.Top,
+		Parent = jause,
+	})
+	type Notice = { text: string, icon: string, color: Color3, sound: string?, jauseCost: number? }
 	local notices: { Notice } = {}
 	local showing = false
 	local function showNotices()
@@ -268,29 +403,45 @@ function Hud.start()
 					break
 				end
 				local notice = table.remove(notices, 1) :: Notice
-				local old = banner:FindFirstChild("Mark")
-				if old then
-					old:Destroy()
+				local cost = notice.jauseCost
+				local card = if cost then jause else banner
+				if cost then
+					jauseText.Text = notice.text
+					jauseCost.Text = string.format(STRINGS.jausePay, UIKit.money(cost))
+				else
+					local old = banner:FindFirstChild("Mark")
+					if old then
+						old:Destroy()
+					end
+					UIKit.icon(notice.icon, {
+						Name = "Mark",
+						AnchorPoint = Vector2.new(0, 0.5),
+						Position = UDim2.new(0, 14, 0.5, 0),
+						Size = UDim2.fromOffset(22, 22),
+						color = notice.color,
+						Parent = banner,
+					})
+					bannerText.Text = notice.text
 				end
-				UIKit.icon(notice.icon, {
-					Name = "Mark",
-					AnchorPoint = Vector2.new(0, 0.5),
-					Position = UDim2.new(0, 14, 0.5, 0),
-					Size = UDim2.fromOffset(22, 22),
-					color = notice.color,
-					Parent = banner,
-				})
-				bannerText.Text = notice.text
 				local y = margin + task_.Size.Y.Offset + 8
-				banner.Size = UDim2.fromOffset(math.min(340, width - 2 * margin), 44)
-				banner.Position = UDim2.new(0.5, 0, 0, y - 24)
-				banner.Visible = true
+				card.Size = UDim2.fromOffset(
+					math.min(if cost then JAUSE_WIDTH else 340, width - 2 * margin),
+					if cost then JAUSE_HEIGHT else 44
+				)
+				card.Position = UDim2.new(0.5, 0, 0, y - 24)
+				card.Visible = true
 				if notice.sound then
 					Bus.fire("Sound", notice.sound)
 				end
-				UIKit.tween(banner, 0.3, { Position = UDim2.new(0.5, 0, 0, y) }, Enum.EasingStyle.Back)
-				task.wait(2)
-				banner.Visible = false
+				UIKit.tween(card, 0.3, { Position = UDim2.new(0.5, 0, 0, y) }, Enum.EasingStyle.Back)
+				local left = if cost then 5 else 2
+				while left > 0 do
+					local passed = task.wait()
+					if not busy then -- time behind another screen does not count
+						left -= passed
+					end
+				end
+				card.Visible = false
 			end
 			showing = false
 		end)
@@ -375,7 +526,7 @@ function Hud.start()
 	local function render(state: Types.State)
 		local step = shownStep(state)
 		if step ~= shown then
-			local text = Text.steps[step]
+			local text = stepText(step)
 			title.Text = text.title
 			hint.Text = text.hint
 			fitTask()
@@ -387,7 +538,7 @@ function Hud.start()
 					end
 				end
 				notify({
-					text = string.format(STRINGS.done, Text.steps[shown].title),
+					text = string.format(STRINGS.done, stepText(shown).title),
 					icon = "check",
 					color = colors.green,
 					sound = "done",
@@ -411,6 +562,8 @@ function Hud.start()
 		end
 		shownLevel = now
 		local cost = Economy.laptopCost(state.laptop)
+		laptopOpen = state.laptopOpen == true
+		drawChip()
 		badge.Visible = step == "BuyLaptop" or (state.laptop > 0 and cost ~= nil and state.money >= cost)
 	end
 
@@ -419,6 +572,18 @@ function Hud.start()
 			if effect.type == "Reward" then
 				gotMoney += effect.money
 				gotXp += effect.xp
+			elseif effect.type == "LaptopLocked" then
+				showLocked()
+			elseif effect.type == "Jause" then
+				local lines = (Text :: any).jause
+				local count = if type(lines) == "table" then #lines else 0
+				notify({
+					text = if count > 0 then lines[(math.max(state.jausen or 1, 1) - 1) % count + 1] else "",
+					icon = "coin",
+					color = colors.yellow,
+					sound = "cheer",
+					jauseCost = tonumber(effect.cost) or 0,
+				})
 			elseif effect.type == "NotEnough" and not busy then
 				UIKit.shake(money)
 				Bus.fire("Sound", "wrong")
@@ -451,6 +616,7 @@ function Hud.start()
 		money.Position = UDim2.fromOffset(margin, margin)
 		gain.Position = UDim2.fromOffset(margin + 6, margin + SIDE_HEIGHT + 2)
 		level.Position = UDim2.new(1, -margin, 0, margin)
+		chip.Position = UDim2.new(1, -margin, 0, margin + SIDE_HEIGHT + 8)
 		task_.Position = UDim2.new(0.5, 0, 0, margin)
 		fitTask()
 		placePhone()

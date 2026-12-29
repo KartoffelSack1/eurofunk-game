@@ -39,6 +39,7 @@ MOTION. All of these follow reduced motion.
 INPUT
   UIKit.drag(guiObject, { began, moved, ended }) -> off    mouse and touch. Each callback gets a
       Vector2 in the same space as AbsolutePosition. Use Active = true on the object.
+      `ended` always comes, also when the mouse is released outside the window.
   UIKit.isTouch() -> boolean
   UIKit.money(n) -> "1,250 €"
   UIKit.setBusy(owner, on)     optional: like Bus.fire("UiBusy", on), but several screens can be open at once
@@ -48,6 +49,7 @@ INPUT
 ]]
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
@@ -548,55 +550,95 @@ export type DragHandlers = {
 	ended: ((position: Vector2) -> ())?,
 }
 
+-- Follows one pointer from press to release; a second finger is ignored. `ended` runs exactly once per
+-- `began`, also when no InputEnded comes: mouse released outside the window, or window focus lost.
 function UIKit.drag(object: GuiObject, on: DragHandlers): () -> ()
 	local active: InputObject? = nil
+	local touch = false
+	local last = Vector2.zero
+	local seenPressed = false
+	local lostFrames = 0
 	local function at(input: InputObject): Vector2
 		return Vector2.new(input.Position.X, input.Position.Y)
 	end
-	-- A mouse drag reports movement with a different InputObject; a touch keeps its own.
-	local function follows(input: InputObject): boolean
-		local first = active
-		if not first then
-			return false
+	local function finish()
+		if active then
+			active = nil
+			if on.ended then
+				on.ended(last)
+			end
 		end
-		return input == first
-			or (
-				first.UserInputType == Enum.UserInputType.MouseButton1
-				and input.UserInputType == Enum.UserInputType.MouseMovement
-			)
+	end
+	-- A mouse reports press, movement and release with different InputObjects; a touch keeps its own.
+	local function follows(input: InputObject, mouseType: Enum.UserInputType): boolean
+		return active ~= nil and (input == active or (not touch and input.UserInputType == mouseType))
+	end
+	local function released(input: InputObject): boolean
+		if touch then
+			local state = input.UserInputState
+			return state == Enum.UserInputState.End or state == Enum.UserInputState.Cancel
+		end
+		local pressed = UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1)
+		seenPressed = seenPressed or pressed
+		return seenPressed and not pressed
 	end
 	local connections = {
 		object.InputBegan:Connect(function(input)
 			local kind = input.UserInputType
-			if
-				not active and (kind == Enum.UserInputType.MouseButton1 or kind == Enum.UserInputType.Touch)
-			then
-				active = input
-				if on.began then
-					on.began(at(input))
+			if kind ~= Enum.UserInputType.MouseButton1 and kind ~= Enum.UserInputType.Touch then
+				return
+			end
+			local old = active
+			if old then
+				-- a new mouse press, or a finger that is already up, means that the old release got lost
+				local lost = if touch then released(old) else kind == Enum.UserInputType.MouseButton1
+				if not lost then
+					return
 				end
+				finish()
+			end
+			active = input
+			touch = kind == Enum.UserInputType.Touch
+			last = at(input)
+			seenPressed, lostFrames = false, 0
+			if on.began then
+				on.began(last)
 			end
 		end),
 		UserInputService.InputChanged:Connect(function(input)
-			if follows(input) and on.moved then
-				on.moved(at(input))
+			if follows(input, Enum.UserInputType.MouseMovement) then
+				last = at(input)
+				if on.moved then
+					on.moved(last)
+				end
 			end
 		end),
 		UserInputService.InputEnded:Connect(function(input)
-			if active and input == active then
-				active = nil
-				if on.ended then
-					on.ended(at(input))
+			if follows(input, Enum.UserInputType.MouseButton1) then
+				last = at(input)
+				finish()
+			end
+		end),
+		UserInputService.WindowFocusReleased:Connect(finish),
+		RunService.RenderStepped:Connect(function()
+			local input = active
+			if input then
+				-- one more frame of patience: a normal InputEnded may still be on its way
+				lostFrames = if released(input) then lostFrames + 1 else 0
+				if lostFrames >= 2 then
+					finish()
 				end
 			end
 		end),
 	}
-	return function()
+	local function off()
 		active = nil
 		for _, connection in connections do
 			connection:Disconnect()
 		end
 	end
+	table.insert(connections, object.Destroying:Connect(off))
+	return off
 end
 
 -- Controls -----------------------------------------------------------------------------------

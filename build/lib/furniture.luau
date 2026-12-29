@@ -44,14 +44,14 @@ function F.ball(parent, cf, d, pos, color, o)
 end
 -- Draws flat art on one face of a part; costs no extra parts and moves with the part.
 -- items: { x, y, w, h (0..1), bg = color?, text?, color?, corner?, align?, bold? }
-function F.draw(part, face, items, glow)
+function F.draw(part, face, items, glow, pps)
 	local idx = (face == "Left" or face == "Right") and part.Size.Z or part.Size.X
 	local idy = (face == "Top" or face == "Bottom") and part.Size.Z or part.Size.Y
 	local gui = Instance.new("SurfaceGui")
 	gui.Name = "Art"
 	gui.Face = Enum.NormalId[face]
 	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-	gui.PixelsPerStud = math.clamp(620 / math.max(idx, idy), 20, 200)
+	gui.PixelsPerStud = pps or math.clamp(620 / math.max(idx, idy), 20, 200)
 	gui.LightInfluence = glow and 0 or 1
 	for i, it in items do
 		local l = Instance.new(it.text and "TextLabel" or "Frame")
@@ -244,8 +244,20 @@ function F.monitor(cf, parent, o)
 	F.draw(s, "Back", items, true)
 	return m
 end
+-- Open laptop, unlocked. The lid is the part `LaptopScreen`, screen towards +Z.
+function F.laptop(cf, parent)
+	local m = kit.group("Laptop", parent)
+	local base = B(m, cf, { 0.36, 0.018, 0.25 }, { 0, 0.01, 0 }, C.steel, { collide = false, material = "Metal", name = "LaptopBase" })
+	local art = { { 0.35, 0.68, 0.3, 0.24, bg = hex("#9298A1"), corner = 0.08 } }
+	for r = 0, 3 do for k = 0, 10 do table.insert(art, { 0.06 + k * 0.081, 0.1 + r * 0.13, 0.068, 0.1, bg = C.black }) end end
+	F.draw(base, "Top", art)
+	local lid = B(m, cf, { 0.36, 0.235, 0.012 }, { 0, 0.13, -0.15 }, C.black, { collide = false, rx = -14, name = "LaptopScreen" })
+	F.draw(lid, "Back", { { 0.02, 0.03, 0.96, 0.92, bg = hex("#2D6E9E") }, { 0.02, 0.86, 0.96, 0.09, bg = K.dark }, { 0.05, 0.1, 0.07, 0.11, bg = C.yellow }, { 0.05, 0.27, 0.07, 0.11, bg = K.white }, { 0.05, 0.44, 0.07, 0.11, bg = K.red },
+		{ 0.22, 0.12, 0.7, 0.62, bg = K.white }, { 0.22, 0.12, 0.7, 0.1, bg = K.red }, { 0.26, 0.27, 0.6, 0.15, text = "Inbox: 214", align = "Left" }, { 0.26, 0.46, 0.52, 0.045, bg = K.grey }, { 0.26, 0.54, 0.6, 0.045, bg = K.grey }, { 0.26, 0.62, 0.4, 0.045, bg = K.grey } }, true)
+	return m
+end
 -- Office desk with two monitors, keyboard, mouse, phone, mug, cables. Person sits at +Z.
--- opts: w, d, monitors (0..2), chair (bool), mug (color), plant (bool), accent
+-- opts: w, d, monitors (0..2), laptop (bool: one monitor and an open laptop), chair (bool), mug (color), plant (bool), accent
 function F.officeDesk(cf, parent, o)
 	o = o or {}
 	local m = kit.group("OfficeDesk", parent)
@@ -258,19 +270,24 @@ function F.officeDesk(cf, parent, o)
 	end
 	B(m, cf, { w - 0.36, 0.3, 0.02 }, { 0, h - 0.24, -d / 2 + 0.1 }, K.grey, { collide = false })
 	B(m, cf, { 0.03, h - 0.1, 0.03 }, { w / 2 - 0.25, h / 2, -d / 2 + 0.06 }, C.black, { collide = false }) -- cable
-	local n = o.monitors or 2
+	local n = if o.laptop then 1 else o.monitors or 2
+	local kx = o.laptop and -0.27 or 0 -- a desk with a laptop has its keyboard on the left
 	for i = 1, n do
-		F.monitor(cf * kit.cf((i - (n + 1) / 2) * 0.59, h, -0.18, (i - (n + 1) / 2) * -14), m, { accent = o.accent })
+		F.monitor(cf * kit.cf(kx + (i - (n + 1) / 2) * 0.59, h, -0.18, o.laptop and 8 or (i - (n + 1) / 2) * -14), m, { accent = o.accent })
 	end
-	local kb = B(m, cf, { 0.42, 0.018, 0.14 }, { 0, h + 0.01, 0.17 }, C.black, { collide = false })
+	local kb = B(m, cf, { 0.42, 0.018, 0.14 }, { kx, h + 0.01, 0.17 }, C.black, { collide = false })
 	local keys = {}
 	for r = 0, 3 do table.insert(keys, { 0.03, 0.08 + r * 0.22, 0.94, 0.16, bg = K.grey }) end
 	F.draw(kb, "Top", keys)
-	B(m, cf, { 0.06, 0.025, 0.1 }, { 0.32, h + 0.013, 0.18 }, C.black, { collide = false })
-	B(m, cf, { 0.17, 0.05, 0.19 }, { -w / 2 + 0.17, h + 0.025, 0.1 }, C.black, { collide = false, rx = 8 }) -- phone
-	B(m, cf, { 0.05, 0.03, 0.2 }, { -w / 2 + 0.12, h + 0.07, 0.1 }, C.black, { collide = false, rx = 8 })
-	B(m, cf, { 0.21, 0.01, 0.29 }, { w / 2 - 0.3, h + 0.006, 0.2 }, C.paper, { collide = false, ry = 12 })
-	F.mug(cf * kit.cf(w / 2 - 0.14, h, -0.06, 40), m, o.mug or K.red)
+	B(m, cf, { 0.06, 0.025, 0.1 }, { kx + 0.3, h + 0.013, 0.18 }, C.black, { collide = false })
+	B(m, cf, { 0.17, 0.05, 0.19 }, { -w / 2 + 0.17, h + 0.025, -0.02 }, C.black, { collide = false, rx = 8 }) -- phone
+	B(m, cf, { 0.05, 0.03, 0.2 }, { -w / 2 + 0.12, h + 0.07, -0.02 }, C.black, { collide = false, rx = 8 })
+	if o.laptop then
+		F.laptop(cf * kit.cf(0.36, h, 0.06, -10), m)
+	else
+		B(m, cf, { 0.21, 0.01, 0.29 }, { w / 2 - 0.3, h + 0.006, 0.2 }, C.paper, { collide = false, ry = 12 })
+	end
+	F.mug(cf * kit.cf(w / 2 - 0.12, h, -0.2, 40), m, o.mug or K.red)
 	if o.plant then F.plant(cf * kit.cf(-w / 2 + 0.14, h, -0.24), m, { kind = "small" }) end
 	if o.chair ~= false then F.officeChair(cf * kit.cf(0.05, 0, d / 2 + 0.22, o.chairTurn or 12), m) end
 	return m
@@ -283,49 +300,96 @@ function F.wallScreen(cf, parent, o)
 end
 
 ------------------------------------------------------------------ kitchen
--- Ridiculously big silver coffee machine. Stands on a counter, 1.3 wide, 0.95 high, front = +Z
+-- Expensive automatic office coffee machine, black and stainless steel. Stands on a counter, 0.45 wide, 0.8 high,
+-- 0.5 deep, front = +Z. The milk container stands on its right side (another 0.16 m).
 function F.coffeeMachine(cf, parent)
 	local m = kit.group("CoffeeMachine", parent)
-	local st = { material = "Metal" }
-	B(m, cf, { 1.24, 0.07, 0.52 }, { 0, 0.06, 0 }, C.black)
-	for _, x in { -0.52, 0.52 } do Cyl(m, cf, 0.08, 0.03, { x, 0.015, 0.16 }, C.steel) end
-	B(m, cf, { 1.14, 0.42, 0.26 }, { 0, 0.3, -0.12 }, C.steel, st)
-	B(m, cf, { 1.24, 0.22, 0.5 }, { 0, 0.6, 0 }, C.steel, st) -- bridge
-	for _, x in { -1, 1 } do -- engine pods
-		B(m, cf, { 0.56, 0.24, 0.24 }, { x * 0.62, 0.62, 0.02 }, K.white, { shape = "Cylinder", ry = 90 })
-		B(m, cf, { 0.02, 0.17, 0.17 }, { x * 0.62, 0.62, 0.31 }, K.red, { shape = "Cylinder", ry = 90, material = "Neon", collide = false })
-		B(m, cf, { 0.05, 0.28, 0.2 }, { x * 0.72, 0.8, -0.1 }, K.red, { rz = x * -22, collide = false })
+	local black, dark, metal = hex("#1C1E22"), hex("#2A2D32"), { material = "Metal", collide = false }
+	-- body: base, back column, head that hangs over the drip tray, steel cheeks
+	for _, x in { -0.18, 0.18 } do B(m, cf, { 0.05, 0.02, 0.42 }, { x, 0.01, 0 }, K.dark, { collide = false }) end
+	B(m, cf, { 0.45, 0.06, 0.5 }, { 0, 0.05, 0 }, black)
+	B(m, cf, { 0.426, 0.3, 0.27 }, { 0, 0.23, -0.115 }, dark)
+	B(m, cf, { 0.426, 0.24, 0.46 }, { 0, 0.49, -0.02 }, black, { shadow = true })
+	for _, x in { -1, 1 } do
+		B(m, cf, { 0.012, 0.53, 0.27 }, { x * 0.219, 0.345, -0.115 }, C.steel, metal)
+		B(m, cf, { 0.012, 0.24, 0.19 }, { x * 0.219, 0.49, 0.115 }, C.steel, metal)
 	end
-	B(m, cf, { 1.24, 0.02, 0.012 }, { 0, 0.5, 0.255 }, K.red, { material = "Neon", collide = false })
-	local s = B(m, cf, { 0.46, 0.17, 0.02 }, { 0, 0.61, 0.258 }, C.black, { collide = false, name = "Display" })
-	F.draw(s, "Back", { { 0.02, 0.06, 0.96, 0.88, bg = hex("#0C3350") }, { 0.05, 0.12, 0.9, 0.42, text = "CAFFEINE ORBIT: STABLE", color = hex("#7CF3FF") },
-		{ 0.06, 0.62, 0.2, 0.26, bg = K.green }, { 0.29, 0.62, 0.2, 0.26, bg = C.yellow }, { 0.52, 0.62, 0.2, 0.26, bg = K.red }, { 0.75, 0.62, 0.19, 0.26, bg = K.white } }, true)
-	-- domes with beans, chimney, antenna dish
-	for _, x in { -0.3, 0.3 } do
-		Cyl(m, cf, 0.27, 0.05, { x, 0.735, -0.04 }, C.black, { collide = false })
-		F.ball(m, cf, 0.25, { x, 0.8, -0.04 }, C.soil, { collide = false })
-		F.ball(m, cf, 0.3, { x, 0.81, -0.04 }, K.glass, { material = "Glass", t = 0.6, collide = false, shadow = false })
+	B(m, cf, { 0.4, 0.27, 0.01 }, { 0, 0.225, 0.023 }, C.steel, metal) -- steel splash plate behind the cups
+	-- drip tray with a grille
+	B(m, cf, { 0.4, 0.03, 0.215 }, { 0, 0.095, 0.135 }, C.steel, metal)
+	local grille = B(m, cf, { 0.36, 0.006, 0.18 }, { 0, 0.112, 0.135 }, hex("#8D939B"), { collide = false })
+	local slots = {}
+	for i = 0, 11 do table.insert(slots, { 0.03 + i * 0.08, 0.08, 0.045, 0.84, bg = K.dark, corner = 0.5 }) end
+	F.draw(grille, "Top", slots)
+	-- touch display with coffee pictures
+	local s = B(m, cf, { 0.32, 0.2, 0.012 }, { 0, 0.495, 0.214 }, K.dark, { collide = false, name = "Display" })
+	local art = { { 0.015, 0.02, 0.97, 0.96, bg = hex("#12161C") }, { 0.04, 0.04, 0.7, 0.11, text = "Please choose", color = K.white, align = "Left" }, { 0.8, 0.045, 0.16, 0.1, text = "09:00", color = K.grey, bold = false } }
+	for i, d in { { "Espresso", 0.35, "#4A2A18" }, { "Verlängerter", 0.7, "#5A3420" }, { "Cappuccino", 0.8, "#C99B6B" }, { "Latte", 1, "#E3C9A4" }, { "Cocoa", 0.8, "#7A4A2E" }, { "Hot water", 0.75, "#A9D8EC" } } do
+		local x, y = 0.035 + ((i - 1) % 3) * 0.315, 0.18 + math.floor((i - 1) / 3) * 0.405
+		local h = 0.18 * d[2]
+		table.insert(art, { x, y, 0.3, 0.385, bg = hex("#2A313B"), corner = 0.08 })
+		table.insert(art, { x + 0.175, y + 0.245 - h * 0.8, 0.05, h * 0.6, bg = K.white, corner = 0.4 })
+		table.insert(art, { x + 0.09, y + 0.255 - h, 0.11, h, bg = K.white, corner = 0.12 })
+		table.insert(art, { x + 0.1, y + 0.265 - h, 0.09, h * 0.62, bg = hex(d[3]), corner = 0.1 })
+		table.insert(art, { x + 0.01, y + 0.27, 0.28, 0.1, text = d[1], color = K.white, bold = false })
 	end
-	Cyl(m, cf, 0.1, 0.18, { 0, 0.8, -0.1 }, C.steel, { material = "Metal", collide = false })
-	Cyl(m, cf, 0.16, 0.02, { 0, 0.9, -0.1 }, K.red, { collide = false })
-	-- spouts, steam wands, cups
-	for _, x in { -0.3, 0, 0.3 } do
-		Cyl(m, cf, 0.09, 0.07, { x, 0.46, 0.12 }, C.black, { collide = false })
-		B(m, cf, { 0.025, 0.07, 0.025 }, { x - 0.025, 0.4, 0.12 }, C.steel, { collide = false })
-		B(m, cf, { 0.025, 0.07, 0.025 }, { x + 0.025, 0.4, 0.12 }, C.steel, { collide = false })
+	F.draw(s, "Back", art, true, 420)
+	-- outlet with two nozzles and one cup under it
+	B(m, cf, { 0.12, 0.09, 0.09 }, { 0, 0.335, 0.115 }, dark, { collide = false })
+	B(m, cf, { 0.122, 0.014, 0.092 }, { 0, 0.345, 0.115 }, C.steel, metal)
+	for _, x in { -0.025, 0.025 } do Cyl(m, cf, 0.018, 0.04, { x, 0.275, 0.125 }, C.steel, metal) end
+	Cyl(m, cf, 0.014, 0.12, { 0.155, 0.31, 0.12 }, C.steel, metal) -- hot water
+	F.mug(cf * kit.cf(0, 0.115, 0.125, -35), m, K.white)
+	-- cup warmer: steel deck with a rail and cups upside down
+	B(m, cf, { 0.45, 0.014, 0.47 }, { 0, 0.617, -0.015 }, C.steel, metal)
+	B(m, cf, { 0.42, 0.01, 0.01 }, { 0, 0.66, 0.205 }, C.steel, metal)
+	for _, x in { -0.205, 0.205 } do
+		B(m, cf, { 0.01, 0.01, 0.17 }, { x, 0.66, 0.125 }, C.steel, metal)
+		B(m, cf, { 0.01, 0.045, 0.01 }, { x, 0.64, 0.205 }, C.steel, metal)
 	end
-	for _, x in { -0.5, 0.5 } do B(m, cf, { 0.02, 0.34, 0.02 }, { x, 0.34, 0.18 }, C.steel, { rx = -12, collide = false }) end
-	F.mug(cf * kit.cf(-0.3, 0.1, 0.12, 30), m, K.white)
-	F.mug(cf * kit.cf(0.3, 0.1, 0.12, -30), m, K.red)
+	for i = 0, 3 do Cyl(m, cf, 0.075, 0.06, { -0.142 + i * 0.095, 0.655, 0.125 }, K.white, { collide = false }) Cyl(m, cf, 0.045, 0.008, { -0.142 + i * 0.095, 0.688, 0.125 }, hex("#D9DCE0"), { collide = false }) end
+	-- two bean hoppers
+	for _, x in { -0.107, 0.107 } do
+		B(m, cf, { 0.17, 0.09, 0.18 }, { x, 0.669, -0.135 }, hex("#3B2417"), { collide = false, material = "Pebble" })
+		B(m, cf, { 0.195, 0.15, 0.21 }, { x, 0.699, -0.135 }, hex("#8C9AA5"), { collide = false, material = "Glass", t = 0.62, shadow = false })
+		B(m, cf, { 0.203, 0.026, 0.218 }, { x, 0.787, -0.135 }, black, { collide = false })
+		B(m, cf, { 0.06, 0.008, 0.02 }, { x, 0.797, -0.05 }, C.steel, metal)
+	end
+	-- milk container with a hose to the outlet
+	local M = cf * kit.cf(0.32, 0, 0.04)
+	local can = B(m, M, { 0.14, 0.24, 0.2 }, { 0, 0.12, 0 }, C.steel, metal)
+	F.draw(can, "Back", { { 0.15, 0.3, 0.7, 0.26, bg = K.white, corner = 0.15 }, { 0.2, 0.33, 0.6, 0.2, text = "Milk" } })
+	B(m, M, { 0.146, 0.03, 0.206 }, { 0, 0.253, 0 }, black, { collide = false })
+	B(m, M, { 0.012, 0.09, 0.012 }, { 0, 0.305, 0.03 }, black, { collide = false })
+	B(m, M, { 0.2, 0.012, 0.012 }, { -0.1, 0.345, 0.03 }, black, { collide = false })
 	return m
 end
--- Plain bag of beans with a price sticker
-function F.cheapBeans(cf, parent)
+-- Plain cheap bag of beans with a yellow price sticker. opts.lying puts it on its back, opts.color
+function F.cheapBeans(cf, parent, o)
+	o = o or {}
 	local m = kit.group("CheapBeans", parent)
-	local b = B(m, cf, { 0.2, 0.32, 0.12 }, { 0, 0.16, 0 }, hex("#E9E2D3"), { collide = false })
-	B(m, cf, { 0.2, 0.05, 0.04 }, { 0, 0.34, 0 }, hex("#D8CFBC"), { collide = false })
-	F.draw(b, "Back", { { 0.08, 0.1, 0.84, 0.3, text = "BEANS" }, { 0.08, 0.42, 0.84, 0.16, text = "basic, cheap", bold = false }, { 0.3, 0.64, 0.64, 0.3, bg = C.yellow, corner = 0.3 },
-		{ 0.34, 0.68, 0.56, 0.22, text = "1,99" } })
+	local c = o.color or hex("#EDE8DC")
+	if o.lying then cf = cf * kit.cf(0, 0.055, 0.14, 0, -90) end
+	local b = B(m, cf, { 0.18, 0.24, 0.11 }, { 0, 0.12, 0 }, c, { collide = false })
+	for _, s in { 0, 180 } do -- sloped shoulders
+		kit.part({ class = "WedgePart", name = "BagTop", size = { 0.18, 0.05, 0.055 }, cf = cf * kit.cf(0, 0.265, s == 0 and -0.0275 or 0.0275, s), color = c, collide = false, shadow = false, parent = m })
+	end
+	B(m, cf, { 0.18, 0.035, 0.022 }, { 0, 0.295, 0 }, c:Lerp(K.dark, 0.12), { collide = false })
+	B(m, cf, { 0.12, 0.012, 0.028 }, { 0, 0.3, 0 }, K.dark, { collide = false }) -- clip
+	F.draw(b, "Back", { { 0.08, 0.07, 0.84, 0.32, text = "Spar" }, { 0.1, 0.4, 0.8, 0.13, text = "coffee beans", bold = false }, { 0.36, 0.6, 0.6, 0.33, bg = C.yellow, corner = 0.15 }, { 0.4, 0.63, 0.52, 0.27, text = "1,99 €", color = K.red } }, false, 300)
+	return m
+end
+-- Leberkässemmel: roll, thick slice of Leberkäse with a crust, mustard
+function F.leberkaessemmel(cf, parent)
+	local m = kit.group("Leberkaessemmel", parent)
+	local roll, top = hex("#D69A4E"), hex("#C98638")
+	Cyl(m, cf, 0.125, 0.03, { 0, 0.015, 0 }, roll, { collide = false })
+	B(m, cf, { 0.14, 0.032, 0.1 }, { 0, 0.046, 0 }, hex("#E79C8C"), { collide = false })
+	B(m, cf, { 0.142, 0.033, 0.014 }, { 0, 0.046, 0.05 }, hex("#8A4B22"), { collide = false })
+	B(m, cf, { 0.1, 0.007, 0.085 }, { 0.005, 0.065, 0.006 }, C.yellow, { collide = false })
+	Cyl(m, cf, 0.125, 0.022, { 0, 0.079, 0 }, roll, { collide = false })
+	Cyl(m, cf, 0.1, 0.016, { 0, 0.098, 0 }, top, { collide = false })
+	for _, r in { 0, 90 } do B(m, cf, { 0.09, 0.004, 0.008 }, { 0, 0.107, 0 }, hex("#EFCB8E"), { collide = false, ry = r }) end
 	return m
 end
 

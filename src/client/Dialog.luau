@@ -2,6 +2,7 @@
 -- The talk box at the bottom centre. Bus "Dialog" (id) opens it: an NPC id or "Flurfunk".
 -- After the last line it sends Talk or HearFlurfunk.
 local ContextActionService = game:GetService("ContextActionService")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -25,35 +26,51 @@ local MARGIN = 12
 local ACTION = "DialogNext"
 local INTRO: { [string]: string } = { FrontDesk = "MeetFrontDesk", ComSolLead = "GoComSol" }
 
+local FORM_DESK = "FrontDesk" -- keeps the pile with the refund forms
+
 type Lines = { string }
 
 local Dialog = {}
 local started = false
 local visits: { [string]: number } = {}
+local formAsked = 0
+
+-- Asking about the refund form. A new status each time, never a refund.
+local function refundLines(): Lines
+	local form = Text.refundForm
+	formAsked += 1
+	return { form.title .. ".", form.statuses[(formAsked - 1) % #form.statuses + 1], form.contact }
+end
 
 -- First meeting: the first conversation. After that the others take turns.
 local function pickLines(id: string, state: Types.State): Lines?
 	if id == "Flurfunk" then
 		return { Text.flurfunk[state.flurfunkHeard % #Text.flurfunk + 1] }
 	end
-	local visit = visits[id] or 0
-	visits[id] = visit + 1
 	local all = (Text.dialog :: { [string]: { Lines } })[id]
 	if all == nil or #all == 0 then
 		return nil
 	end
 	local intro = INTRO[id]
-	if intro == nil then
-		return all[visit % #all + 1]
-	end
-	local done = (Text.dialogDone :: { [string]: { Lines } })[id]
-	if state.step == "Done" and done and #done > 0 then
-		return done[visit % #done + 1]
-	end
-	if #all == 1 or (Steps.index(state.step) or 0) <= (Steps.index(intro) or 0) then
+	if intro and (Steps.index(state.step) or 0) <= (Steps.index(intro) or 0) then
 		return all[1]
 	end
-	return all[2 + visit % (#all - 1)]
+	local done = (Text.dialogDone :: { [string]: { Lines } })[id]
+	local choices: { Lines } = {}
+	if state.step == "Done" and done and #done > 0 then
+		choices = table.clone(done)
+	else
+		-- the first conversation of a story person was the welcome
+		for index = if intro and #all > 1 then 2 else 1, #all do
+			table.insert(choices, all[index])
+		end
+	end
+	if id == FORM_DESK then
+		table.insert(choices, refundLines())
+	end
+	local visit = visits[id] or 0
+	visits[id] = visit + 1
+	return choices[visit % #choices + 1]
 end
 
 function Dialog.start()
@@ -145,14 +162,17 @@ function Dialog.start()
 		end)
 	end
 
-	local function close()
+	-- told = false: the talk was cut off, so it does not count
+	local function close(told: boolean)
 		local id = current
 		current = ""
 		typing = 0
 		gui.Enabled = false
 		ContextActionService:UnbindAction(ACTION)
 		UIKit.setBusy("Dialog", false)
-		if id == "Flurfunk" then
+		if not told then
+			return
+		elseif id == "Flurfunk" then
 			Store.send({ type = "HearFlurfunk" })
 		else
 			Store.send({ type = "Talk", npc = id })
@@ -169,9 +189,14 @@ function Dialog.start()
 			index += 1
 			typeLine(lines[index])
 		else
-			close()
+			close(true)
 		end
 	end
+	Players.LocalPlayer.CharacterRemoving:Connect(function()
+		if current ~= "" then
+			close(false)
+		end
+	end)
 
 	Bus.on("Dialog", function(id)
 		local state = Store.get()

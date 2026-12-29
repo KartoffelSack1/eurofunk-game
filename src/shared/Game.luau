@@ -13,7 +13,7 @@ type Effect = Types.Effect
 type Handler = (state: State, action: Action, now: number, effects: { Effect }) -> boolean
 
 local Game = {}
-Game.VERSION = 1
+Game.VERSION = 2
 
 local CALL_PLACE = "OldOak"
 local CALL_UNIT = "Fire"
@@ -33,6 +33,8 @@ function Game.new(): State
 		deskFitStartedAt = 0,
 		deskFitPlaying = 0,
 		flurfunkHeard = 0,
+		laptopOpen = false,
+		jausen = 0,
 		trip = nil,
 		settings = { music = 0.5, sfx = 0.8, reducedMotion = false },
 	}
@@ -84,6 +86,7 @@ local function editTrip(state: State, step: StepId): Trip?
 	end
 	local copy = table.clone(trip)
 	copy.parts = table.clone(trip.parts)
+	copy.cables = table.clone(trip.cables)
 	copy.devices = table.clone(trip.devices)
 	state.trip = copy
 	return copy
@@ -92,6 +95,17 @@ end
 local function mistake(trip: Trip, what: string, effects: { Effect })
 	trip.mistakes += 1
 	emit(effects, { type = "Mistake", what = what })
+end
+
+-- Leaving the room with an unlocked laptop costs a round of Jause. Never blocks anything.
+local function jause(state: State, effects: { Effect })
+	if state.laptopOpen then
+		local cost = Economy.jauseCost(state.money)
+		state.money -= cost
+		state.jausen += 1
+		state.laptopOpen = false
+		emit(effects, { type = "Jause", cost = cost })
+	end
 end
 
 local handlers: { [string]: Handler } = {}
@@ -115,6 +129,7 @@ function handlers.StartDeskFit(state, action, now)
 	end
 	state.deskFitPlaying = action.level
 	state.deskFitStartedAt = now
+	state.laptopOpen = state.laptop >= 1
 	return true
 end
 
@@ -123,7 +138,7 @@ function handlers.FinishDeskFit(state, action, now, effects)
 	if
 		level == 0
 		or action.level ~= level
-		or not isWhole(action.mistakes, 0, 10000)
+		or not isWhole(action.mistakes, 0, Economy.DESKFIT_MAX_MISTAKES)
 		or now - state.deskFitStartedAt < Economy.DESKFIT_MIN_SECONDS
 	then
 		return false
@@ -162,8 +177,20 @@ function handlers.BuyUpgrade(state, action, _now, effects)
 	end
 	state.money -= cost
 	state.laptop += 1
+	if state.laptop == 1 then
+		state.laptopOpen = true
+	end
 	emit(effects, { type = "UpgradeBought", id = "Laptop", level = state.laptop })
 	leave(state, "BuyLaptop", effects)
+	return true
+end
+
+function handlers.LockLaptop(state, _action, _now, effects)
+	if not state.laptopOpen or state.place ~= "EF1" then
+		return false
+	end
+	state.laptopOpen = false
+	emit(effects, { type = "LaptopLocked" })
 	return true
 end
 
@@ -171,6 +198,7 @@ function handlers.HearFlurfunk(state, _action, _now, effects)
 	if state.place ~= "EF1" then
 		return false
 	end
+	jause(state, effects)
 	state.flurfunkHeard += 1
 	emit(effects, { type = "Flurfunk", index = state.flurfunkHeard })
 	leave(state, "HearFlurfunk", effects)
@@ -182,8 +210,10 @@ function handlers.AcceptTrip(state, _action, now, effects)
 		return false
 	end
 	stopDeskFit(state)
+	jause(state, effects)
 	state.trip = {
 		parts = {},
+		cables = {},
 		devices = {},
 		answered = false,
 		located = false,
@@ -216,6 +246,26 @@ function handlers.PlacePart(state, action, _now, effects)
 	emit(effects, { type = "PartPlaced", part = action.part })
 	if Steps.ofTrip(trip) ~= "BuildDesk" then
 		leave(state, "BuildDesk", effects)
+	end
+	return true
+end
+
+function handlers.PatchCable(state, action, _now, effects)
+	local trip = editTrip(state, "WireRack")
+	if trip == nil or type(action.port) ~= "string" then
+		return false
+	end
+	if table.find(Steps.cables, action.cable) == nil or trip.cables[action.cable] then
+		return false
+	end
+	if action.port ~= action.cable then
+		mistake(trip, "Cable", effects)
+		return true
+	end
+	trip.cables[action.cable] = true
+	emit(effects, { type = "CablePatched", cable = action.cable })
+	if Steps.ofTrip(trip) ~= "WireRack" then
+		leave(state, "WireRack", effects)
 	end
 	return true
 end
@@ -330,6 +380,27 @@ end
 local migrations: { [number]: (raw: { [string]: any }) -> { [string]: any } } = {}
 Game.migrations = migrations
 
+-- 1 -> 2: the server rack is new. A trip whose desk was already built counts it as wired,
+-- so nobody is sent back or paid twice. The laptop fields start with their defaults.
+migrations[1] = function(raw)
+	local trip = raw.trip
+	if type(trip) ~= "table" or type(trip.parts) ~= "table" then
+		return raw
+	end
+	local cables = {}
+	for _, part in Steps.partOrder do
+		if trip.parts[part] ~= true then
+			return raw
+		end
+	end
+	for _, cable in Steps.cables do
+		cables[cable] = true
+	end
+	raw.trip = table.clone(trip) -- the saved table itself stays as it is
+	raw.trip.cables = cables
+	return raw
+end
+
 local function wholeOr(value: any, low: number, high: number, default: number): number
 	return if isWhole(value, low, high) then value else default
 end
@@ -339,9 +410,11 @@ local function restoreTrip(raw: any): Trip?
 		return nil
 	end
 	local rawParts = if type(raw.parts) == "table" then raw.parts else {}
+	local rawCables = if type(raw.cables) == "table" then raw.cables else {}
 	local rawDevices = if type(raw.devices) == "table" then raw.devices else {}
 	local trip: Trip = {
 		parts = {},
+		cables = {},
 		devices = {},
 		answered = false,
 		located = false,
@@ -355,6 +428,12 @@ local function restoreTrip(raw: any): Trip?
 			return trip
 		end
 		trip.parts[part] = true
+	end
+	for _, cable in Steps.cables do
+		trip.cables[cable] = if rawCables[cable] == true then true else nil
+	end
+	if Steps.ofTrip(trip) == "WireRack" then
+		return trip
 	end
 	for _, device in Steps.devices do
 		trip.devices[device] = if rawDevices[device] == true then true else nil
@@ -391,6 +470,8 @@ function Game.restore(saved: any): State
 	state.deskFitLevel = wholeOr(raw.deskFitLevel, 1, Economy.MAX_DESKFIT_LEVEL, 1)
 	state.deskFitStars = wholeOr(raw.deskFitStars, 0, 3, 0)
 	state.flurfunkHeard = wholeOr(raw.flurfunkHeard, 0, 2 ^ 53, 0)
+	state.laptopOpen = raw.laptopOpen == true and state.laptop >= 1
+	state.jausen = wholeOr(raw.jausen, 0, 2 ^ 53, 0)
 	if type(raw.settings) == "table" then
 		for _, key in { "music", "sfx", "reducedMotion" } do
 			state = Game.apply(state, { type = "SetSetting", key = key, value = raw.settings[key] }, 0)

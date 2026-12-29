@@ -1,29 +1,29 @@
 --!strict
 -- Starts the client modules in the order of docs/CONTRACT.md. One broken module never stops the others.
+-- For tests: the attributes `Started` and `Failed` on this script list module names, `Ready` is set at the end.
 local Players = game:GetService("Players")
 local StarterGui = game:GetService("StarterGui")
 local TextChatService = game:GetService("TextChatService")
 
-local Store = require(script:WaitForChild("Store"))
-local UIKit = require(script:WaitForChild("UIKit"))
-
 local MODULES = { "Sound", "Hud", "Phone", "Result", "Waypoints", "World", "Dialog", "DeskFit", "Trip" }
+local HELPERS = { "Npc", "Cutscene", "BuildDesk", "ServerRack", "Devices", "TestCall" } -- used by the modules above
 local SLOW = 10 -- seconds before a module that is still starting is reported and passed over
 local WAITING_TEXT = "Connecting to eurofunk ..."
 
-local function startModule(name: string)
-	local module = script:WaitForChild(name, 5)
-	if not module then
-		warn(string.format("[eurofunk] client module %s is missing", name))
-		return
-	end
-	local finished = false
+local function note(list: "Started" | "Failed", name: string)
+	local before = script:GetAttribute(list)
+	script:SetAttribute(
+		list,
+		if type(before) == "string" and before ~= "" then before .. "," .. name else name
+	)
+end
+
+-- Runs fn in its own thread. False when it failed or is still busy after SLOW seconds; both are warned.
+local function guarded(name: string, fn: () -> ()): boolean
+	local finished, ok = false, false
 	task.spawn(function()
 		local problem = ""
-		local ok = xpcall(function()
-			local loaded = (require :: any)(module)
-			loaded.start()
-		end, function(message)
+		ok = xpcall(fn, function(message)
 			problem = tostring(message) .. "\n" .. debug.traceback()
 		end)
 		finished = true
@@ -37,6 +37,42 @@ local function startModule(name: string)
 	end
 	if not finished then
 		warn(string.format("[eurofunk] client module %s is still starting after %d s", name, SLOW))
+	end
+	return finished and ok
+end
+
+local function load(name: string): any
+	local module = script:WaitForChild(name, 5)
+	if not module then
+		warn(string.format("[eurofunk] client module %s is missing", name))
+		return nil
+	end
+	local loaded: any = nil
+	guarded(name, function()
+		loaded = (require :: any)(module)
+	end)
+	return loaded
+end
+
+local function startModule(name: string)
+	local module = load(name)
+	local ok = module ~= nil and guarded(name, function()
+		module.start()
+	end)
+	note(if ok then "Started" else "Failed", name)
+end
+
+local Store = load("Store")
+local UIKit = load("UIKit")
+if not Store or not UIKit then
+	note("Failed", if Store then "UIKit" else "Store")
+	script:SetAttribute("Ready", true)
+	warn("[eurofunk] the client cannot start without Store and UIKit")
+	return
+end
+for _, name in HELPERS do
+	if not script:FindFirstChild(name) then
+		warn(string.format("[eurofunk] client module %s is missing", name))
 	end
 end
 
@@ -83,3 +119,4 @@ end
 for _, name in MODULES do
 	startModule(name)
 end
+script:SetAttribute("Ready", true)

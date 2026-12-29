@@ -3,6 +3,7 @@
 local fs = require("@lune/fs")
 local luau = require("@lune/luau")
 local process = require("@lune/process")
+local serde = require("@lune/serde")
 local task = require("@lune/task")
 
 local Economy = require("../src/shared/Economy")
@@ -77,6 +78,7 @@ local function with(state: State, changes: { [string]: any }): State
 end
 
 local PARTS = { "Frame", "RackBody", "Backbone", "Top", "Touchscreen", "Monitors", "LightBar" }
+local CABLES = { "Uplink", "Desk", "Radio", "Phone", "VideoWall" }
 
 -- Every row of the step table: the actions that leave the step, and its waypoint.
 local STORY: { { id: string, waypoint: string?, actions: { any } } } = {
@@ -94,6 +96,7 @@ local STORY: { { id: string, waypoint: string?, actions: { any } } } = {
 	{ id = "HearFlurfunk", waypoint = "CoffeeKitchen", actions = { { type = "HearFlurfunk" } } },
 	{ id = "LoadVan", waypoint = "LoadingBay", actions = { { type = "AcceptTrip" } } },
 	{ id = "BuildDesk", waypoint = "BuildDesk", actions = {} },
+	{ id = "WireRack", waypoint = "ServerRack", actions = {} },
 	{
 		id = "ConnectDevices",
 		waypoint = "DeviceShelf",
@@ -117,21 +120,25 @@ local STORY: { { id: string, waypoint: string?, actions: { any } } } = {
 for _, part in PARTS do
 	table.insert(STORY[7].actions, { type = "PlacePart", part = part })
 end
+for _, cable in CABLES do
+	table.insert(STORY[8].actions, { type = "PatchCable", cable = cable, port = cable })
+end
 
 local JUNK: { any } =
 	{ 0 / 0, math.huge, -math.huge, -1, 0, 0.5, 4, 1e308, "", "Nope", "__index", true, false, {} }
-local FIELDS = {
+local FIELDS: { [string]: { string } } = {
 	Talk = { "npc" },
 	StartDeskFit = { "level" },
 	FinishDeskFit = { "level", "mistakes" },
 	BuyUpgrade = { "id" },
 	PlacePart = { "part" },
+	PatchCable = { "cable", "port" },
 	ConnectDevice = { "device", "port" },
 	LocateCall = { "place" },
 	SendUnit = { "unit" },
 	SetSetting = { "key", "value" },
 }
-local NO_FIELDS = { "CancelDeskFit", "HearFlurfunk", "AcceptTrip", "AnswerCall", "ReturnHome" }
+local NO_FIELDS = { "CancelDeskFit", "LockLaptop", "HearFlurfunk", "AcceptTrip", "AnswerCall", "ReturnHome" }
 
 -- Story, step by step
 local at: { [string]: State } = {}
@@ -173,6 +180,7 @@ local allowedIn: { [string]: { [string]: boolean } } = {
 	HearFlurfunk = { StartDeskFit = true },
 	LoadVan = { StartDeskFit = true, AcceptTrip = true },
 	BuildDesk = { PlacePart = true },
+	WireRack = { PatchCable = true },
 	ConnectDevices = { ConnectDevice = true },
 	TestCall = { AnswerCall = true },
 	GoHome = { ReturnHome = true, BuyUpgrade = true }, -- the trip is already paid
@@ -216,6 +224,15 @@ equal("one star", finished.deskFitStars, 1)
 equal("next level unlocked", finished.deskFitLevel, 2)
 refuse("finish twice", finished, { type = "FinishDeskFit", level = 1, mistakes = 0 }, 9e5)
 
+for _, count in { -1, 0.5, 21, 10000, 0 / 0, math.huge, "3", false } :: { any } do
+	refuse(`{count} mistakes`, round, { type = "FinishDeskFit", level = 1, mistakes = count }, 110)
+end
+refuse("no mistakes field", round, { type = "FinishDeskFit", level = 1 }, 110)
+for count = 0, 20 do
+	local done = apply(round, { type = "FinishDeskFit", level = 1, mistakes = count }, 110)
+	equal(`{count} mistakes are fine`, done.deskFitStars, Economy.deskFitStars(count))
+end
+
 -- Economy
 local pay = { { 10, 20, 35 }, { 12, 25, 43 }, { 15, 30, 52 } }
 for laptop, row in pay do
@@ -256,6 +273,25 @@ check("wrong part is not placed", (trip.trip :: any).parts.Top == nil and (trip.
 refuse("unknown part", at.BuildDesk, { type = "PlacePart", part = "Nope" })
 trip = apply(at.BuildDesk, { type = "PlacePart", part = "Frame" })
 refuse("part twice", trip, { type = "PlacePart", part = "Frame" })
+-- Server rack: any order, a wrong port costs one mistake
+trip = at.WireRack
+for index = #CABLES, 1, -1 do
+	equal("still wiring", trip.step, "WireRack")
+	trip, effects = apply(trip, { type = "PatchCable", cable = CABLES[index], port = CABLES[index] })
+	equal("patched", effects[1], { type = "CablePatched", cable = CABLES[index] })
+	equal("effects per cable", #effects, if index == 1 then 2 else 1)
+end
+equal("all cables leave the step", trip.step, "ConnectDevices")
+refuse("patch after the step", trip, { type = "PatchCable", cable = "Desk", port = "Desk" })
+trip, effects = apply(at.WireRack, { type = "PatchCable", cable = "Desk", port = "Radio" })
+equal("wrong rack port", effects, { { type = "Mistake", what = "Cable" } })
+equal("wrong port patches nothing", trip.trip, with(at.WireRack.trip :: any, { mistakes = 1 }))
+trip = apply(trip, { type = "PatchCable", cable = "Desk", port = "Desk" })
+refuse("cable twice", trip, { type = "PatchCable", cable = "Desk", port = "Desk" })
+refuse("cable twice, wrong port", trip, { type = "PatchCable", cable = "Desk", port = "Radio" })
+refuse("unknown cable", trip, { type = "PatchCable", cable = "Nope", port = "Nope" })
+refuse("cable without port", trip, { type = "PatchCable", cable = "Radio" })
+equal("rejoin keeps the cables", Game.restore(trip), trip)
 trip, effects = apply(at.ConnectDevices, { type = "ConnectDevice", device = "Radio", port = "Phone" })
 equal("wrong port", effects, { { type = "Mistake", what = "Port" } })
 trip = apply(trip, { type = "ConnectDevice", device = "Radio", port = "Radio" })
@@ -281,7 +317,7 @@ refuse("send twice", trip, { type = "SendUnit", unit = "Fire" })
 local free = at.Done
 for number = 1, 3 do
 	local before = free.money
-	for index = 6, 10 do
+	for index = 6, 11 do
 		if index > 6 then
 			equal("repeat trip waypoint", Steps.waypointFor(free), STORY[index].waypoint)
 		end
@@ -301,6 +337,71 @@ equal("level 3 unlocked", again.deskFitLevel, 3)
 local away = apply(apply(free, { type = "StartDeskFit", level = 1 }), { type = "AcceptTrip" })
 equal("a trip ends the round", away.deskFitPlaying, 0)
 
+-- Unlocked laptop
+local FLURFUNK, ACCEPT, LOCK = { type = "HearFlurfunk" }, { type = "AcceptTrip" }, { type = "LockLaptop" }
+equal("first laptop is left open", at.HearFlurfunk.laptopOpen, true)
+refuse("lock without laptop", at.BuyLaptop, LOCK)
+equal(
+	"no laptop, no open laptop",
+	(apply(at.BuyLaptop, { type = "StartDeskFit", level = 1 })).laptopOpen,
+	false
+)
+equal("poor player hears it", at.HearFlurfunk.money, 0)
+local heard
+heard, effects = apply(at.HearFlurfunk, FLURFUNK)
+equal(
+	"poor player pays 0 and goes on",
+	effects,
+	{
+		{ type = "Jause", cost = 0 },
+		{ type = "Flurfunk", index = 1 },
+		{ type = "StepChanged", step = "LoadVan" },
+	} :: any
+)
+equal(
+	"poor Jause",
+	{ heard.money, heard.jausen, heard.laptopOpen, heard.step },
+	{ 0, 1, false, "LoadVan" } :: any
+)
+heard, effects = apply(heard, FLURFUNK)
+equal("only one Jause per open laptop", { heard.jausen, #effects }, { 1, 1 })
+for money, cost in { [0] = 0, [7] = 7, [15] = 15, [16] = 15, [300] = 15 } do
+	for _, action in { FLURFUNK, ACCEPT } do
+		local open = with(at.Done, { money = money, laptopOpen = true, jausen = 4 })
+		local after
+		after, effects = apply(open, action)
+		equal(`Jause with {money}`, find(effects, "Jause"), { type = "Jause", cost = cost })
+		equal(
+			`paid from {money}`,
+			{ after.money, after.jausen, after.laptopOpen },
+			{ money - cost, 5, false } :: any
+		)
+		check("the action still happens", if action == ACCEPT then after.trip ~= nil else #effects == 2)
+	end
+end
+local open = apply(at.Done, { type = "StartDeskFit", level = 1 }, 100)
+equal("a round opens the laptop", open.laptopOpen, true)
+equal("a refused round does not", (apply(at.Done, { type = "StartDeskFit", level = 3 })).laptopOpen, false)
+local locked
+locked, effects = apply(open, LOCK)
+equal("locked", { locked.laptopOpen, effects } :: any, { false, { { type = "LaptopLocked" } } } :: any)
+refuse("lock twice", locked, LOCK)
+for _, action in { FLURFUNK, ACCEPT } do
+	local after
+	after, effects = apply(locked, action)
+	check("a locked laptop is free", find(effects, "Jause") == nil and after.money == locked.money)
+end
+local twice = open
+for number = 1, 2 do
+	twice = apply(twice, FLURFUNK)
+	equal(`Jause {number}`, { twice.money, twice.jausen }, { 300 - 15 * number, number + at.Done.jausen })
+	twice = apply(twice, { type = "StartDeskFit", level = 1 }, 200)
+end
+refuse("trip refused, no Jause", with(at.LoadVan, { step = "BuyLaptop", laptopOpen = true }), ACCEPT)
+refuse("no lock on a trip", with(at.GoHome, { laptopOpen = true }), LOCK)
+local upgraded = apply(with(at.Done, { money = 50 }), { type = "BuyUpgrade", id = "Laptop" })
+equal("level 2 does not open it", { upgraded.laptop, upgraded.laptopOpen } :: any, { 2, false } :: any)
+
 -- Settings
 local function set(key: any, value: any): any
 	return apply(at.Done, { type = "SetSetting", key = key, value = value }).settings
@@ -319,6 +420,8 @@ local function healthy(value: State): boolean
 		and value.money % 1 == 0
 		and value.xp % 1 == 0
 		and value.laptop <= 10
+		and value.jausen % 1 == 0
+		and (value.laptop >= 1 or not value.laptopOpen)
 		and value.deskFitPlaying <= value.deskFitLevel
 		and value.settings.music == math.clamp(value.settings.music, 0, 1)
 		and Steps.index(value.step) ~= nil
@@ -377,15 +480,53 @@ equal("rejoin resets the round", { rejoined.deskFitPlaying, rejoined.deskFitStar
 equal("rejoin keeps the step", rejoined.step, "DeskFit")
 local lost = Game.restore(with(at.TestCall, { trip = false }))
 equal("lost trip starts again", { lost.step, lost.place }, { "LoadVan", "EF1" })
-Game.VERSION = 2
-Game.migrations[1] = function(raw)
+equal("open laptop is saved", (Game.restore(open)).laptopOpen, true)
+equal("open without a laptop", (Game.restore(with(at.DeskFit, { laptopOpen = true }))).laptopOpen, false)
+for _, junk in { -1, 0.5, "2", 0 / 0 } :: { any } do
+	equal("junk jausen", (Game.restore(with(at.Done, { jausen = junk }))).jausen, 0)
+end
+
+-- Saves of version 1: no laptopOpen, no jausen, no cables
+local function versionOne(value: State): any
+	local old: any = table.clone(value)
+	old.version, old.laptopOpen, old.jausen = 1, nil, nil
+	if old.trip then
+		old.trip = table.clone(old.trip)
+		old.trip.cables = nil
+	end
+	return freeze(old)
+end
+equal("version", Game.new().version, 2)
+for id, start in at do
+	if id ~= "WireRack" then
+		equal(
+			`old save at {id}`,
+			Game.restore(versionOne(start)),
+			with(start, { laptopOpen = false, jausen = 0 })
+		)
+	end
+end
+local midDesk = apply(at.BuildDesk, { type = "PlacePart", part = "Frame" })
+local oldDesk = Game.restore(versionOne(midDesk))
+equal("old save in the desk", { oldDesk.step, oldDesk.trip } :: any, { "BuildDesk", midDesk.trip } :: any)
+local oldRepeat = Game.restore(versionOne(with(at.GoHome, { step = "Done" })))
+equal("old repeat trip is at GoHome", Steps.waypointFor(oldRepeat), "VanMusterstadt")
+refuse("an old trip is not paid twice", oldRepeat, { type = "SendUnit", unit = "Fire" })
+equal("old repeat trip ends", (apply(oldRepeat, { type = "ReturnHome" })).place, "EF1")
+for _, junk in { 3, {}, { parts = 1 }, { parts = {}, cables = 5 } } :: { any } do
+	local old = Game.restore({ version = 1, step = "TestCall", trip = junk })
+	check("junk old trip", old.step == (if type(junk) == "table" then "BuildDesk" else "LoadVan"))
+end
+
+Game.VERSION = 3
+Game.migrations[2] = function(raw: { [string]: any })
 	raw.money = raw.coins
 	return raw
 end
 local migrated = Game.restore({ version = 1, coins = 42 })
-equal("migration", { migrated.money, migrated.version }, { 42, 2 })
-Game.migrations[1] = nil
-Game.VERSION = 1
+equal("migrations run in a row", { migrated.money, migrated.version }, { 42, 3 })
+Game.migrations[2] = nil
+Game.VERSION = 2
 
 -- The real server scripts with fake Roblox services
 local function signal(): any
@@ -544,7 +685,7 @@ local function playServer(name: string, server: any)
 	player = server.join(1)
 	equal(name .. " trip survives a rejoin", server.data.get(player).step, "BuildDesk")
 	equal(name .. " rejoin puts the player there", player.Character.at, 2003)
-	for index = 7, 10 do
+	for index = 7, 11 do
 		for _, action in STORY[index].actions do
 			server.send(player, action)
 		end
@@ -579,6 +720,8 @@ for _, raw in
 do
 	memoryServer.send(player, raw)
 end
+memoryServer.send(player, { type = "PatchCable", cable = "Desk" })
+memoryServer.send(player, { type = "PatchCable", cable = "Desk", port = 1 })
 memoryServer.send(player, { type = "FinishDeskFit", level = 0 / 0, mistakes = 0 })
 memoryServer.send(player, { type = "FinishDeskFit", level = 1, mistakes = math.huge })
 equal("bad payloads are dropped", #memoryServer.sent, before)
@@ -644,6 +787,95 @@ check("still loading", storeServer.data.get(waiting) == nil)
 storeServer.clock.value += 9
 task.wait(0.2)
 check("gives up after 8 s in Studio", storeServer.data.get(waiting) ~= nil)
+
+-- The real ProfileStore file on a fake DataStore that keeps JSON text, like Roblox does
+local disk: { [string]: string } = {}
+local realStore: any = nil
+local realServer = startServer(function()
+	realStore = luau.load(fs.readFile("src/vendor/ProfileStore.luau"), {
+		debugName = "ProfileStore",
+		environment = {
+			script = { Name = "ProfileStore" },
+			print = function() end,
+			task = task,
+			typeof = type,
+			Instance = {
+				new = function()
+					return { SetExperimentalFeatures = function() end }
+				end,
+			},
+			game = {
+				PlaceId = 1,
+				JobId = "job",
+				BindToClose = function() end,
+				GetService = function(_, name): any
+					if name == "RunService" then
+						return {
+							Heartbeat = signal(),
+							IsStudio = function()
+								return true
+							end,
+						}
+					elseif name == "HttpService" then
+						return {
+							GenerateGUID = function()
+								return tostring(math.random(1e9))
+							end,
+						}
+					elseif name == "MessagingService" then
+						return {
+							SubscribeAsync = function()
+								return { Disconnect = function() end }
+							end,
+						}
+					end
+					return {
+						GetDataStore = function()
+							return {
+								SetAsync = function() end,
+								UpdateAsync = function(_, key, transform)
+									task.wait()
+									local info: any = {
+										GetUserIds = function()
+											return {}
+										end,
+										GetMetadata = function()
+											return {}
+										end,
+									}
+									local text = disk[key]
+									local new =
+										transform(if text then serde.decode("json", text) else nil, info)
+									if new == nil then
+										return nil
+									end
+									disk[key] = serde.encode("json", new)
+									return serde.decode("json", disk[key]), info
+								end,
+							}
+						end,
+					}
+				end,
+			},
+		} :: any,
+	})()
+	return realStore
+end)
+player = playServer("real ProfileStore", realServer)
+equal("saves are really used", realStore and realStore.DataStoreState, "Access")
+realServer.leave(player)
+task.wait(0.1)
+local saved = serde.decode("json", disk["1"] or "{}")
+equal("session is closed on leave", saved.MetaData and saved.MetaData.ActiveSession, nil)
+saved.Data.state = versionOne(at.TestCall)
+disk["1"] = serde.encode("json", saved)
+player = realServer.join(1)
+local loaded = realServer.data.get(player)
+equal("old save through ProfileStore", loaded, with(at.TestCall, { laptopOpen = false, jausen = 0 }))
+equal("old save spawns on the trip", player.Character.at, 2003)
+realServer.leave(player)
+task.wait(0.1)
+equal("the new version is saved", serde.decode("json", disk["1"]).Data.state.version, 2)
 
 print(`{checks - failures} of {checks} checks passed`)
 process.exit(if failures == 0 then 0 else 1)

@@ -1,5 +1,5 @@
 --!strict
--- The in-game smartphone: tasks, upgrades, career, settings. Upright on PC, turned sideways on phones.
+-- The in-game smartphone: tasks, upgrades, career, benefits, settings. Upright on PC, sideways on phones.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
@@ -13,7 +13,24 @@ local Text = require(Shared:WaitForChild("Text"))
 local Types = require(Shared:WaitForChild("Types"))
 
 local STRINGS = {
-	tabs = { Tasks = "Tasks", Upgrades = "Upgrades", Career = "Career", Settings = "Settings" },
+	tabs = {
+		Tasks = "Tasks",
+		Upgrades = "Upgrades",
+		Career = "Career",
+		Benefits = "Benefits",
+		Settings = "Settings",
+	},
+	benefitsHeading = "Benefits & forms",
+	benefits = "Benefits",
+	gym = "Free gym",
+	gymMark = "Actually good",
+	forms = "Forms",
+	refund = "Refund form",
+	status = "Status: %s",
+	notSubmitted = "Not submitted yet.",
+	inReview = "In review since 1969.",
+	submit = "Submit",
+	submitAgain = "Submit again",
 	laptop = "Laptop",
 	laptopLevel = "Level %d of %d",
 	laptopNow = "Desk fitting pays +%d %% now.",
@@ -34,11 +51,13 @@ local TABS = {
 	{ id = "Tasks", icon = "list" },
 	{ id = "Upgrades", icon = "laptop" },
 	{ id = "Career", icon = "career" },
+	{ id = "Benefits", icon = "star" },
 	{ id = "Settings", icon = "sliders" },
 }
--- Only the first one can be played in this version.
-local DEPARTMENTS = { "Com-Sol", "IT-Sol", "M-Sol", "First Level Support", "IT Core", "Mechanik & Fertigung" }
-local CAREER = { "Technician", "Project lead", "Head of department", "CEO" }
+-- In the order of the apprenticeship. Only HERE can be played in this version.
+local DEPARTMENTS = { "First Level Support", "IT Core", "Production", "Com-Sol", "M-Sol", "IT-Sol" }
+local HERE = "Com-Sol"
+local CAREER = { "Final exam", "Technician", "Project lead", "Department head", "CEO" }
 
 local LAPTOP_PERCENT = 25 -- per level, same as Economy.deskFitPay
 local BEZEL = 10
@@ -162,7 +181,7 @@ function Phone.start()
 			Size = UDim2.new(1, -4, 0, ROW),
 			Parent = pages.Tasks.scroll,
 		})
-		local text = Text.steps[step.id]
+		local text = (Text.steps :: { [string]: any })[step.id] or { title = step.id, hint = "" }
 		taskRows[index] = {
 			frame = frame,
 			mark = UIKit.icon("check", {
@@ -299,7 +318,7 @@ function Phone.start()
 
 	-- Career ---------------------------------------------------------------------------------
 	local order = 0
-	local function section(text: string)
+	local function section(page: Page, text: string)
 		order += 1
 		UIKit.label({
 			LayoutOrder = order,
@@ -308,7 +327,7 @@ function Phone.start()
 			TextColor3 = colors.muted,
 			TextSize = 16,
 			bold = true,
-			Parent = pages.Career.scroll,
+			Parent = page.scroll,
 		})
 	end
 	local function careerRow(name: string, open: boolean)
@@ -349,15 +368,150 @@ function Phone.start()
 			Parent = row,
 		})
 	end
-	section(STRINGS.departments)
-	for index, name in DEPARTMENTS do
-		careerRow(name, index == 1)
+	section(pages.Career, STRINGS.departments)
+	for _, name in DEPARTMENTS do
+		careerRow(name, name == HERE)
 	end
-	section(STRINGS.path)
+	section(pages.Career, STRINGS.path)
 	for _, name in CAREER do
 		careerRow(name, false)
 	end
 	pages.Career.refresh()
+
+	-- Benefits and forms ---------------------------------------------------------------------
+	local benefits = (Text :: any).benefits or {}
+	section(pages.Benefits, STRINGS.benefits)
+	for _, praise in benefits.posters or {} do
+		order += 1
+		local row = UIKit.panel({
+			BackgroundColor3 = colors.cardSoft,
+			LayoutOrder = order,
+			Size = UDim2.new(1, -4, 0, 56),
+			Parent = pages.Benefits.scroll,
+		})
+		UIKit.icon("star", {
+			AnchorPoint = Vector2.new(0, 0.5),
+			Position = UDim2.new(0, 12, 0.5, 0),
+			Size = UDim2.fromOffset(20, 20),
+			color = colors.grey,
+			Parent = row,
+		})
+		UIKit.label({
+			Position = UDim2.fromOffset(42, 0),
+			Size = UDim2.new(1, -54, 1, 0),
+			LineHeight = 0.9,
+			Text = praise,
+			TextColor3 = colors.muted,
+			TextSize = 16,
+			Parent = row,
+		})
+	end
+	order += 1
+	local gym = UIKit.panel({
+		Name = "Gym",
+		BackgroundColor3 = colors.cardSoft,
+		LayoutOrder = order,
+		Size = UDim2.new(1, -4, 0, 96),
+		Parent = pages.Benefits.scroll,
+	})
+	-- a green edge on the inside: an outline would be cut off by the scrolling page
+	UIKit.panel({
+		BackgroundColor3 = colors.green,
+		Position = UDim2.fromOffset(0, 12),
+		Size = UDim2.new(0, 4, 1, -24),
+		radius = 2,
+		Parent = gym,
+	})
+	UIKit.label({
+		Position = UDim2.fromOffset(16, 8),
+		Size = UDim2.new(1, -154, 0, 30),
+		Text = STRINGS.gym,
+		TextSize = 20,
+		TextWrapped = false,
+		bold = true,
+		Parent = gym,
+	})
+	UIKit.label({
+		AnchorPoint = Vector2.new(1, 0),
+		BackgroundColor3 = colors.green,
+		BackgroundTransparency = 0,
+		Position = UDim2.new(1, -12, 0, 10),
+		Size = UDim2.fromOffset(120, 26),
+		Text = STRINGS.gymMark,
+		TextColor3 = colors.black,
+		TextSize = 16,
+		TextWrapped = false,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		bold = true,
+		radius = 13,
+		Parent = gym,
+	})
+	UIKit.label({
+		Position = UDim2.fromOffset(16, 40),
+		Size = UDim2.new(1, -28, 0, 48),
+		LineHeight = 0.9,
+		Text = benefits.truth or "",
+		TextSize = 16,
+		TextYAlignment = Enum.TextYAlignment.Top,
+		Parent = gym,
+	})
+
+	section(pages.Benefits, STRINGS.forms)
+	local refund = (Text :: any).refundForm or {}
+	local statuses: { string } = refund.statuses or {}
+	if #statuses == 0 then
+		statuses = { STRINGS.inReview }
+	end
+	order += 1
+	local form = UIKit.panel({
+		Name = "RefundForm",
+		BackgroundColor3 = colors.cardSoft,
+		LayoutOrder = order,
+		Size = UDim2.new(1, -4, 0, 196),
+		Parent = pages.Benefits.scroll,
+	})
+	UIKit.label({
+		Position = UDim2.fromOffset(14, 8),
+		Size = UDim2.new(1, -28, 0, 28),
+		Text = refund.title or STRINGS.refund,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+		TextWrapped = false,
+		bold = true,
+		Parent = form,
+	})
+	UIKit.label({
+		Position = UDim2.fromOffset(14, 36),
+		Size = UDim2.new(1, -28, 0, 24),
+		Text = refund.contact or "",
+		TextColor3 = colors.muted,
+		TextSize = 16,
+		TextWrapped = false,
+		Parent = form,
+	})
+	local formStatus = UIKit.label({
+		Position = UDim2.fromOffset(14, 64),
+		Size = UDim2.new(1, -28, 0, 56),
+		LineHeight = 0.9,
+		Text = string.format(STRINGS.status, STRINGS.notSubmitted),
+		TextColor3 = colors.yellow,
+		TextSize = 16,
+		Parent = form,
+	})
+	local submitted = 0
+	local submit: TextButton
+	submit = UIKit.button({
+		Name = "Submit",
+		Position = UDim2.fromOffset(14, 128),
+		Size = UDim2.new(1, -28, 0, UIKit.sizes.touch),
+		Text = STRINGS.submit,
+		Parent = form,
+	}, function()
+		-- goes round in circles on purpose: this form is never approved
+		formStatus.Text = string.format(STRINGS.status, statuses[submitted % #statuses + 1])
+		submitted += 1
+		submit.Text = STRINGS.submitAgain
+	end)
+	pages.Benefits.refresh()
 
 	-- Settings -------------------------------------------------------------------------------
 	local touchedAt: { [string]: number } = {} -- the server's echo must not undo a newer change
@@ -433,7 +587,9 @@ function Phone.start()
 	type TabButton = { button: TextButton, icon: Frame, label: TextLabel }
 	local tabButtons: { [string]: TabButton } = {}
 	local function showTab(id: string)
-		heading.Text = (STRINGS.tabs :: { [string]: string })[id]
+		heading.Text = if id == "Benefits"
+			then STRINGS.benefitsHeading
+			else (STRINGS.tabs :: { [string]: string })[id]
 		for name, tab in tabButtons do
 			local on = name == id
 			pages[name].scroll.Visible = on
@@ -444,8 +600,14 @@ function Phone.start()
 			showCurrentTask()
 		end
 	end
-	for _, tab in TABS do
-		local button = UIKit.button({ Name = tab.id, kind = "ghost", Parent = rail }, function()
+	for index, tab in TABS do
+		local button = UIKit.button({
+			Name = tab.id,
+			Position = UDim2.fromScale((index - 1) / #TABS, 0),
+			Size = UDim2.fromScale(1 / #TABS, 1),
+			kind = "ghost",
+			Parent = rail,
+		}, function()
 			showTab(tab.id)
 		end)
 		tabButtons[tab.id] = {
@@ -470,13 +632,16 @@ function Phone.start()
 		}
 	end
 
-	-- Portrait: header, page, tabs below. Landscape (little height): tabs on the left.
+	-- Portrait: header, page, tabs below. Landscape (little height): the tabs take the place of the heading.
+	-- 640x302: glass 560x266, five tabs of 77x56, page 540x200. 1280x681: glass 400x620, tabs 77x60, page 376x476.
 	UIKit.onLayout(gui, function(width, height)
 		local tall = height >= 560
-		local w = if tall then 380 else math.min(580, width - 16)
+		local w = if tall then 420 else math.min(580, width - 16)
 		local h = if tall then math.min(640, height - 32) else math.min(320, height - 16)
 		body.Size = UDim2.fromOffset(w, h)
 		local innerW, innerH = w - 2 * BEZEL, h - 2 * BEZEL
+		heading.Visible = tall
+		wallet.Size = UDim2.new(0, if tall then 120 else 92, 1, 0)
 		if tall then
 			local tabH = 60
 			header.Position = UDim2.fromOffset(12, 8)
@@ -485,25 +650,14 @@ function Phone.start()
 			content.Size = UDim2.fromOffset(innerW - 24, innerH - HEADER - tabH - 28)
 			rail.Position = UDim2.fromOffset(8, innerH - tabH - 8)
 			rail.Size = UDim2.fromOffset(innerW - 16, tabH)
-			for index, tab in TABS do
-				local button = tabButtons[tab.id].button
-				button.Position = UDim2.fromScale((index - 1) / #TABS, 0)
-				button.Size = UDim2.fromScale(1 / #TABS, 1)
-			end
 		else
-			local railW, tabH = 96, 58
-			rail.Position = UDim2.fromOffset(8, math.floor((innerH - 4 * tabH - 12) / 2))
-			rail.Size = UDim2.fromOffset(railW, 4 * tabH + 12)
-			for index, tab in TABS do
-				local button = tabButtons[tab.id].button
-				button.Position = UDim2.fromOffset(0, (index - 1) * (tabH + 4))
-				button.Size = UDim2.new(1, 0, 0, tabH)
-			end
-			local x = railW + 18
-			header.Position = UDim2.fromOffset(x, 4)
-			header.Size = UDim2.fromOffset(innerW - x - 6, HEADER)
-			content.Position = UDim2.fromOffset(x, HEADER + 6)
-			content.Size = UDim2.fromOffset(innerW - x - 10, innerH - HEADER - 12)
+			header.Position = UDim2.fromOffset(8, 4)
+			header.Size = UDim2.fromOffset(innerW - 16, HEADER)
+			content.Position = UDim2.fromOffset(10, HEADER + 6)
+			content.Size = UDim2.fromOffset(innerW - 20, innerH - HEADER - 10)
+			rail.Position = UDim2.fromOffset(8, 4)
+			-- 156 = wallet, close button and the gap between them
+			rail.Size = UDim2.fromOffset(innerW - 16 - 156, HEADER)
 		end
 	end)
 

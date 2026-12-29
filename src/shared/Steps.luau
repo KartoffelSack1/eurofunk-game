@@ -16,6 +16,7 @@ local list: { Step } = {
 	{ id = "HearFlurfunk", waypoint = "CoffeeKitchen" },
 	{ id = "LoadVan", waypoint = "LoadingBay" },
 	{ id = "BuildDesk", waypoint = "BuildDesk" },
+	{ id = "WireRack", waypoint = "ServerRack" },
 	{ id = "ConnectDevices", waypoint = "DeviceShelf" },
 	{ id = "TestCall", waypoint = "TestPhone" },
 	{ id = "GoHome", waypoint = "VanMusterstadt" },
@@ -54,6 +55,11 @@ function Steps.ofTrip(trip: Types.Trip): StepId
 			return "BuildDesk"
 		end
 	end
+	for _, cable in Steps.cables do
+		if not trip.cables[cable] then
+			return "WireRack"
+		end
+	end
 	for _, device in Steps.devices do
 		if not trip.devices[device] then
 			return "ConnectDevices"
@@ -74,6 +80,9 @@ end
 local partOrder: { Types.PartId } =
 	{ "Frame", "RackBody", "Backbone", "Top", "Touchscreen", "Monitors", "LightBar" }
 Steps.partOrder = partOrder
+
+local cables: { Types.CableId } = { "Uplink", "Desk", "Radio", "Phone", "VideoWall" }
+Steps.cables = cables
 
 local devices: { Types.DeviceId } = { "Radio", "Phone" }
 Steps.devices = devices
