@@ -1,0 +1,97 @@
+--!strict
+-- IT Solutions: servers and networks for the customers. Led by the goblin, a pure fantasy hero.
+return {
+	id = "ITSol",
+	name = "IT Solutions",
+	place = "EF2Top",
+	lead = "ITSolLead",
+	leadName = "Goblin of IT-Sol",
+	goal = "The legend waits on the server throne, EF2 top floor.",
+	tasks = {
+		{
+			id = "RackRoute",
+			name = "Rack & Route",
+			short = "Lay every cable from port to port. Nothing may cross.",
+			how = {
+				"Each colour has two ports at the back of the rack.",
+				"Drag the cable from one to the other through the cable ducts.",
+				"Cables never cross. The goblin hates spaghetti.",
+			},
+			keys = { { "Mouse", "Drag a cable" }, { "R", "Pull it out again" } },
+			levels = { "Small rack", "Two rows", "The old cabinet" },
+			pay = 110,
+			minutes = 45,
+			minSeconds = 8,
+			three = 1,
+			two = 4,
+		},
+		{
+			id = "ServerTetris",
+			name = "Server Tetris",
+			short = "Fit all virtual machines onto the hosts.",
+			how = {
+				"Every block is a virtual machine that needs space.",
+				"Drag the blocks onto the hosts until all of them run.",
+				"Leave room. One day a host will fail, probably today.",
+			},
+			keys = { { "Mouse", "Drag a block" }, { "R", "Turn it" } },
+			levels = { "Two hosts", "Three hosts", "Failover" },
+			pay = 110,
+			minutes = 45,
+			minSeconds = 8,
+			three = 1,
+			two = 4,
+		},
+		{
+			id = "PacketGate",
+			name = "Packet Gate",
+			short = "Stand at the firewall and decide who gets in.",
+			how = {
+				"Packets come to the gate, one after the other.",
+				"Look at the rules on the wall, then let them in or keep them out.",
+				"Some of them lie. Look twice.",
+			},
+			keys = { { "A", "Keep out" }, { "D", "Let in" } },
+			levels = { "Morning traffic", "New rules", "Everybody lies" },
+			pay = 110,
+			minutes = 45,
+			minSeconds = 10,
+			three = 1,
+			two = 4,
+		},
+	},
+	exam = {
+		id = "ExamITSol",
+		name = "Patch night",
+		story = {
+			"Tonight everything gets new software. Everything.",
+			"Lay the cables, move the machines, guard the gate.",
+			"The goblin brings the snacks and says nothing. That is a good sign.",
+		},
+		parts = { "RackRoute", "ServerTetris", "PacketGate" },
+		fail = 9,
+		pay = 800,
+	},
+	tool = {
+		name = "Auto-Failover",
+		info = "A round without 3 stars only halves your row of perfect tasks. All tasks pay +10%.",
+	},
+	dialog = {
+		ITSolLead = {
+			{
+				"You found the throne. Most people only find the coffee.",
+				"I am the goblin of IT Solutions. When a server falls, I am already there.",
+				"Lay cables, stack machines, guard the gate. Three jobs, no spaghetti.",
+				"Bring me 5 stars and I take you along for patch night.",
+			},
+			{ "The cloud? Second rack on the left." },
+			{ "I do not fix servers. I look at them until they are ashamed." },
+			{ "Never say 'quiet today'. Never. They can hear you." },
+		},
+	},
+	npcRoles = {
+		ITSolLead = "Goblin of IT-Sol",
+		ITSolMate1 = "Network colleague",
+		ITSolMate2 = "Server colleague",
+	},
+}

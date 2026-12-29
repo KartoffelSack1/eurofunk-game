@@ -592,7 +592,9 @@ function handlers.FinishTask(state, action, now, effects)
 	record.plays += 1
 	state.tasks = table.clone(state.tasks)
 	state.tasks[task.id] = record
-	state.streak = if stars == 3 then state.streak + 1 else 0
+	local tools = Departments.tools(state)
+	-- the Auto-Failover of IT-Sol saves half of the row
+	state.streak = if stars == 3 then state.streak + 1 elseif tools.ITSol then state.streak // 2 else 0
 	state.dayEarned += pay
 	spend(state, task.minutes)
 	reward(state, pay, Economy.TASK_XP * running.level, "Task", effects)
