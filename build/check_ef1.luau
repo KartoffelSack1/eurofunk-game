@@ -20,8 +20,8 @@ ok(#parts <= 7000, "too many parts: " .. #parts)
 ------------------------------------------------------------------ anchors
 local found = {}
 for tag, spec in {
-	Waypoint = { "Id", { "FrontDesk", "ComSol", "ComSolBench", "CoffeeKitchen", "LoadingBay", "TimeClock" } },
-	Interact = { "Action", { "Talk:FrontDesk", "Talk:ComSolLead", "DeskFit", "HearFlurfunk", "AcceptTrip", "LockLaptop", "TimeClock" } },
+	Waypoint = { "Id", { "FrontDesk", "ComSol", "ComSolBench", "CoffeeKitchen", "LoadingBay", "TimeClock", "Lift" } },
+	Interact = { "Action", { "Talk:FrontDesk", "Talk:ComSolLead", "DeskFit", "HearFlurfunk", "AcceptTrip", "LockLaptop", "TimeClock", "Lift" } },
 	Spawn = { "Id", { "EF1" } },
 	NPC = { "Id", { "FrontDesk", "ComSolLead", "Colleague1", "Colleague2", "GoblinHero" } },
 	Ambience = { "Id", { "Lobby", "Office", "Kitchen", "Garage", "Outside" } },

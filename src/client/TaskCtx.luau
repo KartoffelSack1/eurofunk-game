@@ -28,7 +28,7 @@ export type Ctx = {
 	after: (seconds: number, fn: () -> ()) -> (), -- not called after the end
 	connect: (signal: RBXScriptSignal, fn: (...any) -> ()) -> (), -- disconnected at the end
 	key: (code: Enum.KeyCode, fn: () -> ()) -> (), -- key pressed, until the end
-	cleanup: (fn: () -> ()) -> (),
+	cleanup: (fn: () -> ()) -> (), -- runs when the picture goes away: after the result card, or at once on leave
 }
 export type Task = { play: (ctx: Ctx) -> () }
 return {}

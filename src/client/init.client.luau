@@ -4,9 +4,21 @@
 local StarterGui = game:GetService("StarterGui")
 local TextChatService = game:GetService("TextChatService")
 
-local MODULES =
-	{ "Sound", "Hud", "Phone", "Result", "Waypoints", "Atmosphere", "World", "Dialog", "DeskFit", "Trip" }
-local HELPERS = { "Npc", "Cutscene", "BuildDesk", "ServerRack", "Devices", "TestCall" } -- used by the modules above
+local MODULES = {
+	"Sound",
+	"Hud",
+	"Phone",
+	"Result",
+	"Waypoints",
+	"Atmosphere",
+	"World",
+	"Dialog",
+	"DeskFit",
+	"Trip",
+	"TaskHost",
+	"Lift",
+}
+local HELPERS = { "Npc", "Cutscene", "BuildDesk", "ServerRack", "Devices", "TestCall", "TaskCards" } -- used by the modules above
 local SLOW = 10 -- seconds before a module that is still starting is reported and passed over
 local WAITING_TEXT = "Connecting to eurofunk ..."
 

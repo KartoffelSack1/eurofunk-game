@@ -1,6 +1,20 @@
 --[[
 Runs the real client in tests/sim, opens screens and writes each one as HTML. Started by shoot.sh.
     lune run build/ui/export.luau OUT_DIR FONT_DIR WIDTHxHEIGHT [screen ...]
+
+More screens: every file build/ui/extra/*.luau runs after the ones below, in the order of its name. It looks like this:
+    return function(api)
+        api.group({ "wall-1", "wall-2" }, function()    -- runs only when all screens or one of these is wanted
+            api.push({ step = "Done", place = "EF2Top" }, { effect, ... })  -- a state the server never sent
+            api.fire("OpenTask", "WallBuilder")         -- Bus event
+            api.run(1.5)                                -- seconds of game time
+            api.save("wall-1", "ef1-comsol")            -- picture name; optional backdrop out/<name>.png
+        end)
+    end
+api: me (tests/sim/player: click, drag, key, button ...), client, Sim, V2, read(instance, property), bus, store, state (the made-up
+state, change it with push only), push(changes, effects?), fire(event, ...), run(seconds), key(name), save(name, backdrop?),
+group(names, fn), wanted (set of names asked for), career(changes?) = push of a player after the story day, in M-Sol.
+In push the value "nil" clears a field. The server does not answer: `store.send` can be replaced by the file, put it back after.
 ]]
 local fs = require("@lune/fs")
 local process = require("@lune/process")
@@ -358,6 +372,31 @@ group({ "drive-1", "drive-2", "drive-3", "drive-4", "drive-5", "drive-home" }, f
 	Sim.run(3.4)
 	save("drive-home")
 end)
+-- A player after the story day: clocked in, on the M-Sol floor, met the lead.
+local function career(changes: { [string]: any }?)
+	local base: { [string]: any } = {
+		chip = true, clockedIn = true, minutes = 615, day = 5, step = "Done", place = "EF2Top", trip = "nil", money = 640, xp = 520,
+		laptop = 4, laptopOpen = true, deskFitStars = 3, met = { MSol = true }, passed = {}, tasks = {}, task = "nil", streak = 0,
+		dayEarned = 0, upgrades = {},
+	}
+	for name, value in changes or {} do base[name] = value end
+	push(base)
+end
+local api = {
+	me = me, client = client, Sim = Sim, V2 = V2, read = read, bus = bus, store = store, state = state, push = push, fire = fire,
+	run = Sim.run, key = key, save = save, group = group, wanted = wanted, career = career,
+}
+if fs.isDir("build/ui/extra") then
+	local files = fs.readDir("build/ui/extra")
+	table.sort(files)
+	for _, file in files do
+		local name = string.match(file, "^(.+)%.luau$")
+		if name then
+			local ok, problem = pcall(function() (require("./extra/" .. name) :: any)(api) end)
+			if not ok then print("FAILED extra", name, problem) end
+		end
+	end
+end
 for _, item in Sim.errors do print("ERROR", item.file, item.line, item.message) end
 for _, item in Sim.warnings do print("WARN", item.file, item.line, item.message) end
 for _, bug in Player.bugs do print("note", bug) end

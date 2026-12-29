@@ -7,9 +7,12 @@ local UserInputService = game:GetService("UserInputService")
 local Bus = require(script.Parent.Bus)
 local Store = require(script.Parent.Store)
 local UIKit = require(script.Parent.UIKit)
+local PhoneCareer = require(script.Parent.PhoneCareer)
+local PhoneShop = require(script.Parent.PhoneShop)
 local Shared = ReplicatedStorage:WaitForChild("Shared")
-local Economy = require(Shared:WaitForChild("Economy"))
+local Departments = require(Shared:WaitForChild("Departments"))
 local Goals = require(Shared:WaitForChild("Goals"))
+local Shop = require(Shared:WaitForChild("Shop"))
 local Steps = require(Shared:WaitForChild("Steps"))
 local Text = require(Shared:WaitForChild("Text"))
 local Types = require(Shared:WaitForChild("Types"))
@@ -38,19 +41,10 @@ local STRINGS = {
 	stamp = "IN REVIEW",
 	submit = "Submit",
 	submitAgain = "Submit again",
-	laptop = "Laptop",
-	laptopLevel = "Level %d of %d",
-	laptopNow = "Desk fitting pays +%d %% now.",
-	laptopNext = "Next level: +%d %%.",
-	laptopMax = "This is the best laptop in the building.",
-	pays = "What a desk pays",
-	desk = "Desk Fit level %d",
-	buy = "Buy for %s",
-	max = "Max level",
-	needMore = "Need %s more",
 	departments = "Departments",
 	path = "Your way up",
 	here = "You are here",
+	passed = "Passed",
 	soon = "Coming soon",
 	music = "Music",
 	sfx = "Sounds",
@@ -71,12 +65,17 @@ local APPS: { App } = {
 	{ id = "Benefits", icon = "dumbbell", top = HEX("#58DE9D"), low = HEX("#1C8F5C") },
 	{ id = "Settings", icon = "sliders", top = HEX("#9BA5B2"), low = HEX("#59626E") },
 }
--- In the order of the apprenticeship. Only HERE can be played in this version.
-local DEPARTMENTS = { "First Level Support", "IT Core", "Production", "Com-Sol", "M-Sol", "IT-Sol" }
-local HERE = "Com-Sol"
+-- Name -> department id. The ones without an id come later.
+local DEPARTMENTS: { { string } } = {
+	{ "Com-Sol", "ComSol" },
+	{ "M-Sol", "MSol" },
+	{ "IT-Sol", "ITSol" },
+	{ "First Level Support", "" },
+	{ "IT Core", "" },
+	{ "Production", "" },
+}
 local CAREER = { "Final exam", "Technician", "Project lead", "Department head", "CEO" }
 
-local LAPTOP_PERCENT = 25 -- per level, same as Economy.deskFitPay
 local WIDTH, HEIGHT = 400, 646
 local BEZEL = 10
 local PAD = 20
@@ -299,7 +298,40 @@ function Phone.start()
 	local ICON = 76
 	local grid = table.clone(APPS)
 	table.insert(grid, { id = "PutAway", icon = "phone", top = HEX("#3E4654"), low = HEX("#1D222B") })
-	local badges: { [string]: Frame } = {}
+	type Badge = (text: string?) -> ()
+	local badges: { [string]: Badge } = {}
+	local dockBadges: { [string]: Badge } = {}
+	-- A red spot with a number, "" = only the spot, nil = gone
+	local function newBadge(parent: Instance, x: number, y: number, size: number): Badge
+		local spot = box(parent, x, y, size, size, colors.red, {
+			c = true,
+			rr = 0.5,
+			z = 5,
+			stroke = colors.white,
+			sw = 2,
+			name = "Badge",
+		})
+		spot.Visible = false
+		local number = UIKit.label({
+			Size = UDim2.fromScale(1, 1),
+			TextSize = size * 0.72,
+			TextWrapped = false,
+			TextXAlignment = Enum.TextXAlignment.Center,
+			bold = true,
+			Parent = spot,
+		})
+		return function(text)
+			spot.Visible = text ~= nil
+			number.Text = text or ""
+		end
+	end
+	local function setBadge(id: string, text: string?)
+		for _, group in { badges, dockBadges } do
+			if group[id] then
+				group[id](text)
+			end
+		end
+	end
 	for index, app in grid do
 		local column, line = (index - 1) % 3, (index - 1) // 3
 		local gap = (innerW - 2 * PAD - 3 * ICON) / 3
@@ -329,16 +361,7 @@ function Phone.start()
 			bold = true,
 			Parent = button,
 		})
-		badges[app.id] = box(
-			button,
-			ICON - 6,
-			6,
-			22,
-			22,
-			colors.red,
-			{ c = true, rr = 0.5, z = 5, stroke = colors.white, sw = 2 }
-		)
-		badges[app.id].Visible = false
+		badges[app.id] = newBadge(button, ICON - 4, 4, 26)
 	end
 
 	-- App window -----------------------------------------------------------------------------
@@ -487,6 +510,17 @@ function Phone.start()
 	local shownStep = 0
 	local function renderTasks(state: Types.State)
 		local current = Steps.index(state.step) or 1
+		local story = state.step ~= "Done"
+		if taskRows[1].frame.Visible ~= story then
+			for _, row in taskRows do
+				row.frame.Visible = story
+			end
+			pages.Tasks.scroll.CanvasPosition = Vector2.zero
+			pages.Tasks.refresh()
+		end
+		if not story then
+			return
+		end
 		if current == shownStep then
 			return
 		end
@@ -508,178 +542,16 @@ function Phone.start()
 	end
 	local function showCurrentTask()
 		-- the finished row above stays in view, so the tick is seen
-		pages.Tasks.scroll.CanvasPosition =
-			Vector2.new(0, math.max(shownStep - 2, 0) * (ROW + GAP) * UIKit.scaleOf(gui) * fit.Scale)
+		if taskRows[1].frame.Visible then
+			pages.Tasks.scroll.CanvasPosition =
+				Vector2.new(0, math.max(shownStep - 2, 0) * (ROW + GAP) * UIKit.scaleOf(gui) * fit.Scale)
+		end
 	end
 
-	-- Upgrades -------------------------------------------------------------------------------
-	local shop = UIKit.panel({
-		BackgroundColor3 = colors.raised,
-		LayoutOrder = 1,
-		Size = rowSize(296),
-		radius = 20,
-		shade = 0.8,
-		Parent = pages.Upgrades.scroll,
-	})
-	local stageBox = UIKit.box(
-		shop,
-		0,
-		0,
-		innerW - 2 * PAD - 8,
-		124,
-		HEX("#2C5E93"),
-		{ r = 20, to = HEX("#173252"), clip = true }
-	)
-	UIKit.glow(stageBox, 166, 64, 190, HEX("#8CC8FF"), 0.5)
-	local machine = box(stageBox, 166, 62, 150, 92, HEX("#D5DAE0"), { c = true, t = 1, z = 2 })
-	box(machine, 20, 2, 110, 74, HEX("#262B32"), { r = 7, stroke = HEX("#C5CCD4"), sw = 2 })
-	box(machine, 26, 8, 98, 60, HEX("#16202E"), { r = 3, to = HEX("#26405E"), z = 2 })
-	box(machine, 26, 8, 98, 8, colors.red, { r = 3, z = 3 })
-	for i = 0, 3 do
-		box(machine, 32, 22 + i * 10, 26 + i * 13 % 22, 4, HEX("#8CB4DA"), { r = 2, z = 3 })
-	end
-	box(machine, 82, 24, 34, 32, colors.green, { r = 3, z = 3, to = HEX("#1C8F5C") })
-	box(machine, 4, 78, 142, 9, HEX("#E8ECF0"), { r = 4, to = HEX("#8E969F"), z = 2 })
-	box(machine, 58, 78, 34, 4, HEX("#8E969F"), { r = 2, z = 3 })
-	UIKit.label({
-		Position = UDim2.fromOffset(20, 134),
-		Size = UDim2.new(0.5, 0, 0, 32),
-		Text = STRINGS.laptop,
-		TextSize = 28,
-		bold = true,
-		Parent = shop,
-	})
-	local laptopLevel = UIKit.label({
-		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -20, 0, 136),
-		Size = UDim2.new(0.5, -20, 0, 28),
-		TextColor3 = colors.muted,
-		TextSize = 20,
-		TextXAlignment = Enum.TextXAlignment.Right,
-		Parent = shop,
-	})
-	local pips: { Frame } = {}
-	for i = 1, Economy.MAX_LAPTOP do
-		local pip = box(shop, 0, 172, 0, 6, colors.line, { r = 3 })
-		pip.Position = UDim2.new((i - 1) / Economy.MAX_LAPTOP, 20 - (i - 1) * 4, 0, 172)
-		pip.Size = UDim2.new(1 / Economy.MAX_LAPTOP, -8, 0, 6)
-		pips[i] = pip
-	end
-	local laptopEffect = UIKit.label({
-		Position = UDim2.fromOffset(20, 184),
-		Size = UDim2.new(1, -40, 0, 48),
-		TextColor3 = colors.muted,
-		TextSize = 20,
-		Parent = shop,
-	})
-	local waiting = 0 -- a buy message is on its way since this moment
-	local buy = UIKit.button({
-		Name = "Buy",
-		Position = UDim2.fromOffset(16, 236),
-		Size = UDim2.new(1, -32, 0, 48),
-		radius = 14,
-		shade = 0.85,
-		Parent = shop,
-	}, function()
-		if os.clock() - waiting > 1 then
-			waiting = os.clock()
-			Store.send({ type = "BuyUpgrade", id = "Laptop" })
-		end
-	end)
-	local need = UIKit.label({
-		LayoutOrder = 2,
-		Size = rowSize(24),
-		TextColor3 = colors.yellow,
-		TextSize = 20,
-		TextXAlignment = Enum.TextXAlignment.Center,
-		bold = true,
-		Parent = pages.Upgrades.scroll,
-	})
-	UIKit.label({
-		LayoutOrder = 3,
-		Size = rowSize(28),
-		Text = STRINGS.pays,
-		TextColor3 = colors.muted,
-		TextSize = 20,
-		bold = true,
-		Parent = pages.Upgrades.scroll,
-	})
-	type Pay = { now: TextLabel, later: TextLabel, arrow: Frame }
-	local pays: { Pay } = {}
-	for level = 1, Economy.MAX_DESKFIT_LEVEL do
-		local row = UIKit.panel({
-			BackgroundColor3 = colors.cardSoft,
-			LayoutOrder = 3 + level,
-			Size = rowSize(ROW),
-			radius = 14,
-			Parent = pages.Upgrades.scroll,
-		})
-		UIKit.label({
-			Position = UDim2.fromOffset(16, 0),
-			Size = UDim2.new(1, -180, 1, 0),
-			Text = string.format(STRINGS.desk, level),
-			TextSize = 20,
-			TextWrapped = false,
-			Parent = row,
-		})
-		local function amount(right: number, color: Color3): TextLabel
-			return UIKit.label({
-				AnchorPoint = Vector2.new(1, 0),
-				Position = UDim2.new(1, right, 0, 0),
-				Size = UDim2.new(0, 72, 1, 0),
-				TextColor3 = color,
-				TextSize = 22,
-				TextWrapped = false,
-				TextXAlignment = Enum.TextXAlignment.Right,
-				bold = true,
-				Parent = row,
-			})
-		end
-		pays[level] = {
-			now = amount(-88, colors.white),
-			later = amount(-16, colors.green),
-			arrow = UIKit.icon("arrow", {
-				AnchorPoint = Vector2.new(0.5, 0.5),
-				Position = UDim2.new(1, -72, 0.5, 0),
-				Size = UDim2.fromOffset(12, 12),
-				color = colors.grey,
-				Parent = row,
-			}),
-		}
-	end
-	pages.Upgrades.refresh()
-	local function renderShop(state: Types.State)
-		local cost = Economy.laptopCost(state.laptop)
-		laptopLevel.Text = string.format(STRINGS.laptopLevel, state.laptop, Economy.MAX_LAPTOP)
-		for i, pip in pips do
-			pip.BackgroundColor3 = if i <= state.laptop then colors.white else colors.line
-		end
-		laptopEffect.Text = string.format(STRINGS.laptopNow, state.laptop * LAPTOP_PERCENT)
-			.. "\n"
-			.. (
-				if cost
-					then string.format(STRINGS.laptopNext, (state.laptop + 1) * LAPTOP_PERCENT)
-					else STRINGS.laptopMax
-			)
-		for level, row in pays do
-			row.now.Text = UIKit.money(Economy.deskFitPay(level, state.laptop))
-			row.later.Text = if cost then UIKit.money(Economy.deskFitPay(level, state.laptop + 1)) else ""
-			row.arrow.Visible = cost ~= nil
-		end
-		buy.Text = if cost then string.format(STRINGS.buy, UIKit.money(cost)) else STRINGS.max
-		buy:SetAttribute("Kind", if cost and state.money < cost then "quiet" else "primary")
-		UIKit.setEnabled(buy, cost ~= nil)
-		if cost and state.money < cost then
-			-- still pressable: the answer is a shake and this text
-			need.Text = string.format(STRINGS.needMore, UIKit.money(cost - state.money))
-			need.Visible = true
-		else
-			need.Visible = false
-		end
-		pages.Upgrades.refresh()
-		badges.Upgrades.Visible = state.step == "BuyLaptop"
-			or (state.laptop > 0 and cost ~= nil and state.money >= cost)
-	end
+	-- Upgrades and the career -------------------------------------------------------------------
+	local rowPixels = innerW - 2 * PAD - 8
+	local shopView = PhoneShop.build(pages.Upgrades, rowPixels)
+	local renderCareer = PhoneCareer.build(pages.Tasks, rowPixels)
 
 	-- Career: the same line, from the first department to the big chair ------------------------
 	local order = 0
@@ -695,11 +567,11 @@ function Phone.start()
 			Parent = page.scroll,
 		})
 	end
-	local function careerRow(name: string, here: boolean, last: boolean)
+	type CareerRow = (kind: "here" | "passed" | "soon") -> ()
+	local function careerRow(name: string, last: boolean): CareerRow
 		order += 1
 		local row = UIKit.panel({
 			BackgroundColor3 = colors.raised,
-			BackgroundTransparency = if here then 0 else 1,
 			LayoutOrder = order,
 			Size = rowSize(ROW),
 			radius = 16,
@@ -708,49 +580,83 @@ function Phone.start()
 		if not last then
 			box(row, 27, 24, 2, ROW + GAP, colors.line, { z = 0 })
 		end
-		local node = box(row, 28, 24, 28, 28, if here then colors.red else colors.cardSoft, {
+		local node = box(row, 28, 24, 28, 28, colors.cardSoft, {
 			c = true,
 			rr = 0.5,
 			z = 2,
-			stroke = if here then colors.white else colors.line,
+			stroke = colors.line,
 			sw = 2,
 		})
-		UIKit.icon(if here then "arrow" else "lock", {
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromScale(0.5, 0.5),
-			Size = UDim2.fromOffset(14, 14),
-			color = if here then colors.white else colors.grey,
-			Parent = node,
-		})
-		UIKit.label({
+		local ring = node:FindFirstChildOfClass("UIStroke") :: UIStroke
+		local title = UIKit.label({
 			Position = UDim2.fromOffset(60, 0),
 			Size = UDim2.new(1, -170, 1, 0),
 			Text = name,
 			TextSize = 20,
-			TextColor3 = if here then colors.white else colors.muted,
 			TextWrapped = false,
 			bold = true,
 			Parent = row,
 		})
-		UIKit.label({
+		local note = UIKit.label({
 			AnchorPoint = Vector2.new(1, 0),
 			Position = UDim2.new(1, -16, 0, 0),
 			Size = UDim2.new(0, 104, 1, 0),
-			Text = if here then STRINGS.here else STRINGS.soon,
-			TextColor3 = if here then colors.white else colors.grey,
 			TextSize = 18,
 			TextWrapped = false,
 			TextXAlignment = Enum.TextXAlignment.Right,
 			Parent = row,
 		})
+		local shown = ""
+		return function(kind)
+			if kind == shown then
+				return
+			end
+			shown = kind
+			local here, passed = kind == "here", kind == "passed"
+			row.BackgroundTransparency = if here then 0 else 1
+			node.BackgroundColor3 = if here
+				then colors.red
+				elseif passed then colors.green
+				else colors.cardSoft
+			ring.Color = if here then colors.white else colors.line
+			local old = node:FindFirstChild("Mark")
+			if old then
+				old:Destroy()
+			end
+			UIKit.icon(if here then "arrow" elseif passed then "check" else "lock", {
+				Name = "Mark",
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.fromScale(0.5, 0.5),
+				Size = UDim2.fromOffset(14, 14),
+				color = if here then colors.white elseif passed then colors.ink else colors.grey,
+				Parent = node,
+			})
+			title.TextColor3 = if here or passed then colors.white else colors.muted
+			note.Text = if here then STRINGS.here elseif passed then STRINGS.passed else STRINGS.soon
+			note.TextColor3 = if here then colors.white elseif passed then colors.green else colors.grey
+		end
 	end
 	section(pages.Career, STRINGS.departments)
-	for i, name in DEPARTMENTS do
-		careerRow(name, name == HERE, i == #DEPARTMENTS)
+	local careerRows: { CareerRow } = {}
+	for i, dept in DEPARTMENTS do
+		careerRows[i] = careerRow(dept[1], i == #DEPARTMENTS)
+	end
+	local function renderPath(state: Types.State)
+		local now = Departments.current(state)
+		local here = if now then now.id elseif state.step == "Done" then "" else "ComSol"
+		for i, dept in DEPARTMENTS do
+			local id = dept[2]
+			careerRows[i](
+				if id ~= "" and id == here
+					then "here"
+					elseif Departments.get(id) and Departments.isPassed(state, id) then "passed"
+					else "soon"
+			)
+		end
 	end
 	section(pages.Career, STRINGS.path)
 	for i, name in CAREER do
-		careerRow(name, false, i == #CAREER)
+		careerRow(name, i == #CAREER)("soon")
 	end
 	pages.Career.refresh()
 
@@ -1019,12 +925,14 @@ function Phone.start()
 	type DockIcon = { button: TextButton, mark: Frame }
 	local dockIcons: { [string]: DockIcon } = {}
 	local current: string? = nil
+	local draw: () -> ()
 	local function showPage(id: string)
 		heading.Text = if id == "Benefits" then STRINGS.benefitsHeading else STRINGS.apps[id]
 		for name, page in pages do
 			page.scroll.Visible = name == id
 			dockIcons[name].mark.Visible = name == id
 		end
+		draw()
 		if id == "Tasks" then
 			showCurrentTask()
 		end
@@ -1079,6 +987,7 @@ function Phone.start()
 			openApp(app.id)
 		end)
 		appIcon(button, app, 48)
+		dockBadges[app.id] = newBadge(button, 44, 4, 20)
 		dockIcons[app.id] = {
 			button = button,
 			mark = box(button, 24, 57, 6, 6, colors.white, { c = true, rr = 0.5 }),
@@ -1098,6 +1007,7 @@ function Phone.start()
 			return
 		end
 		isOpen = false
+		shopView.stop()
 		run += 1
 		local mine = run
 		if offEscape then
@@ -1132,6 +1042,7 @@ function Phone.start()
 		end)
 		current = nil
 		window.Visible, dock.Visible, homeBar.Visible, home.Visible = false, false, false, true
+		draw()
 		body.Position = away
 		body.Rotation = if UIKit.reducedMotion() then 0 else 8
 		gui.Enabled = true
@@ -1177,35 +1088,42 @@ function Phone.start()
 		nextApp = if goal.id == "BuyLaptop" then "Upgrades" else "Tasks"
 	end
 
+	-- A state may come every second, so only the app that is open is drawn.
 	local shownMoney: number? = nil
-	Store.subscribe(function(state, effects)
+	function draw()
+		local state = Store.get()
+		if not state then
+			return
+		end
+		local buys = Shop.affordable(state)
+		setBadge(
+			"Upgrades",
+			if state.step == "BuyLaptop" then "" elseif buys > 0 then tostring(buys) else nil
+		)
+		setBadge("Tasks", if Shop.examWaiting(state) then "!" else nil)
+		if not isOpen then
+			return
+		end
 		renderHome(state)
-		renderTasks(state)
-		renderShop(state)
-		renderSettings(state.settings)
-		UIKit.count(wallet, shownMoney or state.money, state.money, 0.4, UIKit.money)
-		shownMoney = state.money
+		if current == "Tasks" then
+			renderTasks(state)
+			renderCareer(state, state.step == "Done")
+		elseif current == "Upgrades" then
+			shopView.render(state)
+		elseif current == "Career" then
+			renderPath(state)
+		elseif current == "Settings" then
+			renderSettings(state.settings)
+		end
+		if shownMoney ~= state.money then
+			UIKit.count(wallet, shownMoney or state.money, state.money, 0.4, UIKit.moneyShort)
+			shownMoney = state.money
+		end
+	end
+	Store.subscribe(function(_, effects)
+		draw()
 		for _, effect in effects do
-			if effect.type == "UpgradeBought" then
-				waiting = 0
-				Bus.fire("Sound", "upgrade")
-				stageBox.BackgroundColor3 = colors.green
-				UIKit.tween(stageBox, 0.6, { BackgroundColor3 = colors.white })
-				if isOpen then
-					UIKit.burst(
-						stageBox,
-						166,
-						64,
-						{ count = 24, colors = { colors.green, colors.white, colors.yellow }, speed = 320 }
-					)
-				end
-			elseif effect.type == "NotEnough" then
-				waiting = 0
-				if isOpen then
-					Bus.fire("Sound", "wrong")
-					UIKit.shake(buy)
-				end
-			end
+			shopView.effect(effect, isOpen and current == "Upgrades")
 		end
 	end)
 end

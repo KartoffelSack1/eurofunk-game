@@ -5,6 +5,7 @@ local kit = require("../lib/kit")
 local F = require("../lib/furniture")
 local Text = require("../../src/shared/Text")
 local logo = require("../lib/logo")
+local U = require("../lib/studio")
 local edesk = if fs.isFile("build/lib/edesk.luau") then require("../lib/edesk") else nil
 local roblox = kit.roblox
 local CFrame, Vector3, Color3 = roblox.CFrame, roblox.Vector3, roblox.Color3
@@ -19,7 +20,7 @@ local T = {
 	cup1 = "Salzburg Company\nof the Year 2017", cup2 = "Training Company\nof the Year 2017",
 	flurfunk = "Flurfunk", flurfunkSub = "100% coverage, 0% encryption", up = "EF1 upstairs: coming soon", goblin = "IT-Sol field office",
 	betr = "Betriebsärztin", s1 = "Schulung 1", s2 = "Schulung 2", s3 = "Schulung 3", wc = rooms.Toilet, stairs = rooms.Stairs,
-	kitchen = rooms.CoffeeKitchen, showroom = "Showroom", garderobe = "Garderobe", garage = "Garage / " .. rooms.LoadingBay, lift = "Lift",
+	kitchen = rooms.CoffeeKitchen, showroom = "Showroom", garderobe = "Garderobe", garage = "Garage / " .. rooms.LoadingBay,
 	price = "Machine: 9.499 €   Beans: 1,99 €", laptop = "Laptop offen?\nLeberkäsjause!", refund = "Refund forms (Berufsschule)", refundSub = "in review since 1969",
 }
 
@@ -314,7 +315,6 @@ wall(20.4, -9.1, 20.4, 1.1, { ops = { { at = -6.4, w = 1.2, kind = "door", id = 
 wall(5.5, -3.6, 10.1, -3.6) wall(10.1, -5.4, 10.1, 1.1) wall(13, -5.4, 13, 1.1) wall(15.9, -5.4, 15.9, 1.1)
 wall(7.8, -1.5, 10.1, -1.5) wall(7.8, -1.5, 7.8, 1.1)
 wall(7.8, 1.1, 34.6, 1.1, { ops = {
-	{ at = 9, w = 1.1, kind = "door", id = "Lift", locked = true, color = C.steel, sign = T.lift },
 	{ at = 11.8, w = 1.2, kind = "door", id = "KitchenSouth", sign = T.kitchen, open = 90 },
 	{ at = 14.4, w = 1.1, kind = "door", id = "WC", locked = true, sign = T.wc } } })
 wall(5.5, 2.9, 34.6, 2.9, { ops = {
@@ -649,6 +649,18 @@ do
 		{ 0.05, 0.56, 0.9, 0.13, text = "Coffee: 40 drinks, one kind of beans", color = hex("#9FD8F5"), align = "Left", bold = false }, { 0.05, 0.76, 0.9, 0.16, text = "Com-Sol: follow the red line >", color = C.yellow, align = "Left" } } })
 	B(g, O, { 0.28, 0.9, 1.1 }, { 7.56, 0.45, -0.2 }, hex("#2A211B")) for i = 0, 14 do B(g, O, { 0.03, 0.8, 0.044 }, { 7.41, 0.47, -0.72 + i * 0.0745 }, i % 3 == 0 and hex("#C79E70") or hex("#D2AC7D"), { material = "Wood", collide = false, shadow = false }) end B(g, O, { 0.34, 0.04, 1.16 }, { 7.54, 0.92, -0.2 }, C.oak, { material = "Wood" })
 	for i = 0, 3 do B(g, O, { 0.21, 0.02 + i * 0.012, 0.15 }, { 7.5, 0.955, -0.6 + i * 0.26 }, ({ K.red, K.white, K.grey, C.yellow })[i + 1], { collide = false }) end
+end
+
+------------------------------------------------------------------ lift, first thing in the corridor behind the lobby
+do
+	local g = kit.group("Lift", G.Lobby)
+	U.lift(cf(9, 0, 1.176), g, { floor = "0" })
+	-- directory beside the doors and a sign that hangs into the lobby
+	local d = B(g, cf(9, 2.83, 1.285), { 2.2, 0.3, 0.02 }, { 0, 0, 0 }, hex("#22262C"), { collide = false, shadow = false })
+	F.draw(d, "Back", { { 0, 0, 1, 1, bg = hex("#22262C") }, { 0.03, 0.1, 0.94, 0.42, text = "3  Multimedia Solutions, IT Solutions, Piazza", color = K.white, align = "Left" }, { 0.03, 0.54, 0.94, 0.36, text = "0  you are here, and the coffee is close", color = K.grey, align = "Left", bold = false } }, true)
+	local s = B(g, cf(6.75, 2.72, 1.55, -90), { 0.9, 0.24, 0.05 }, { 0, 0, 0 }, hex("#22262C"), { collide = false, shadow = false, name = "LiftSign" })
+	for _, face in { "Back", "Front" } do F.draw(s, face, { { 0, 0, 1, 1, bg = hex("#22262C") }, { 0, 0, 1, 0.08, bg = K.red }, { 0.08, 0.2, 0.84, 0.64, text = "^  Lift  EF2", color = K.white } }, true) end
+	for _, z in { 1.2, 1.9 } do Cyl(g, O, 0.012, 0.38, { 6.75, 3.02, z }, K.dark, { collide = false, shadow = false }) end
 end
 
 ------------------------------------------------------------------ stairs (a few steps, then a barrier)
@@ -1157,9 +1169,9 @@ end
 do
 	local a = G.Anchors
 	local function way(id, x, z) kit.anchor("Waypoint", { Id = id }, cf(x, 0.15, z), a) end
-	way("FrontDesk", -0.4, -4.5) way("TimeClock", 4.1, -0.9) way("ComSol", 24, 4.5) way("ComSolBench", 32.7, 5.7) way("CoffeeKitchen", 11.55, -2.3) way("LoadingBay", 36, 5.6)
+	way("FrontDesk", -0.4, -4.5) way("TimeClock", 4.1, -0.9) way("ComSol", 24, 4.5) way("ComSolBench", 32.7, 5.7) way("CoffeeKitchen", 11.55, -2.3) way("LoadingBay", 36, 5.6) way("Lift", 9, 2.1)
 	local function interact(action, x, y, z) kit.anchor("Interact", { Action = action, Prompt = action }, cf(x, y, z), a) end
-	interact("Talk:FrontDesk", -0.4, 1.45, -5.45) interact("Talk:ComSolLead", 23.7, 1.3, 5.75) interact("TimeClock", 4.88, 1.35, -1.28) interact("DeskFit", 33.7, 1.25, 5.75) interact("HearFlurfunk", 12.3, 1.35, -2.3) interact("AcceptTrip", 34.85, 1.5, 5.6) interact("LockLaptop", 28.28, 1.05, 6.9)
+	interact("Talk:FrontDesk", -0.4, 1.45, -5.45) interact("Talk:ComSolLead", 23.7, 1.3, 5.75) interact("TimeClock", 4.88, 1.35, -1.28) interact("DeskFit", 33.7, 1.25, 5.75) interact("HearFlurfunk", 12.3, 1.35, -2.3) interact("AcceptTrip", 34.85, 1.5, 5.6) interact("LockLaptop", 28.28, 1.05, 6.9) interact("Lift", 9.7, 1.25, 1.45)
 	local function npc(id, x, z, ry) kit.anchor("NPC", { Id = id }, cf(x, 0, z, ry), a) end -- looks to local -Z
 	npc("FrontDesk", -0.4, -6.5, 180) npc("ComSolLead", 23.5, 6.1, -10) npc("Colleague1", 12.35, -3.2, 170) npc("Colleague2", 12.35, -1.4, 10) npc("GoblinHero", 36.35, -5.2, -135)
 	kit.anchor("Spawn", { Id = "EF1" }, cf(-3.6, 0.1, 3.6, -45), a)

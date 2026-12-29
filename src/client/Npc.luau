@@ -1,12 +1,16 @@
 --!strict
 -- Builds the people (and one goblin) from rounded parts at the NPC markers, plus a few background
--- colleagues in EF1. Nobody here is a real person: the name tag shows only the role.
+-- colleagues on every floor. Nobody here is a real person: the name tag shows only the role.
 -- Every body hangs on one anchored root; ten joints move it. All angles are radians:
 -- arms and legs +X = forward, elbows +X = bend up, knees -X = bend back, head +X = look up, +Y = to its left.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Departments = require(Shared:WaitForChild("Departments"))
+local Places = require(Shared:WaitForChild("Places"))
 local Bus = require(script.Parent:WaitForChild("Bus"))
 local UIKit = require(script.Parent:WaitForChild("UIKit"))
 
@@ -21,6 +25,17 @@ Npc.roles = {
 	GoblinHero = "Legend of IT-Sol",
 	Dispatcher = "Dispatcher",
 } :: { [string]: string }
+
+-- The leads bring their role along with their department, the two mates get the short name of the team.
+for _, dept in Departments.list do
+	for id, role in dept.npcRoles or {} do
+		Npc.roles[id] = role
+	end
+	for number = 1, 2 do
+		local id = dept.id .. "Mate" .. number
+		Npc.roles[id] = Npc.roles[id] or `{(string.gsub(dept.leadName, " lead$", ""))} team`
+	end
+end
 
 local JACKET_TEXT = "eurofunk"
 local METRE = 3.571
@@ -46,7 +61,7 @@ local SIDES: { [string]: number } = { L = -1, R = 1 }
 type Look = {
 	skin: Color3,
 	hair: Color3?,
-	hairStyle: string?, -- short | bun | long | ponytail | curly | spiky | bald
+	hairStyle: string?, -- short | bun | long | ponytail | curly | curls (long) | spiky | bald
 	beard: boolean?,
 	glasses: boolean?,
 	shirt: Color3,
@@ -58,6 +73,9 @@ type Look = {
 	radio: boolean?,
 	goblin: boolean?,
 	scale: number?,
+	neckset: boolean?, -- the headset hangs around the neck
+	cap: Color3?,
+	gloves: Color3?,
 }
 local LOOKS: { [string]: Look } = {
 	FrontDesk = {
@@ -125,6 +143,41 @@ local LOOKS: { [string]: Look } = {
 		goblin = true,
 		scale = 0.8,
 	},
+	MSolLead = {
+		skin = hex("#EDBE9B"),
+		hair = hex("#9A9DA3"),
+		hairStyle = "short",
+		glasses = true,
+		shirt = SOFTSHELL,
+		under = hex("#2B2F36"),
+		trousers = hex("#2B3038"),
+		staff = true,
+		prop = "tablet",
+		scale = 1.04,
+	},
+	MSolMate1 = {
+		skin = hex("#D9A277"),
+		hair = hex("#2A1A14"),
+		hairStyle = "curls",
+		shirt = RED,
+		under = WHITE,
+		trousers = hex("#34425C"),
+		neckset = true,
+		scale = 0.96,
+	},
+	MSolMate2 = {
+		skin = hex("#F0C6A4"),
+		hair = hex("#7A4B28"),
+		hairStyle = "bald", -- the ring that is left under the cap
+		shirt = SOFTSHELL,
+		under = hex("#C9D3DD"),
+		trousers = hex("#3E4338"),
+		staff = true,
+		cap = hex("#23272E"),
+		gloves = hex("#F2C230"),
+		radio = true,
+		scale = 1.01,
+	},
 	-- background colleagues, without a name tag
 	Desk1 = {
 		skin = hex("#F0C8A8"),
@@ -187,10 +240,82 @@ local LOOKS: { [string]: Look } = {
 		staff = true,
 		radio = true,
 	},
+	Desk4 = {
+		skin = hex("#8F5F41"),
+		hair = hex("#1A1412"),
+		hairStyle = "bun",
+		shirt = hex("#2E5E7E"),
+		under = WHITE,
+		trousers = hex("#2B3038"),
+		headset = true,
+	},
+	Desk5 = {
+		skin = hex("#F1CBAB"),
+		hair = hex("#B4763A"),
+		hairStyle = "short",
+		beard = true,
+		shirt = SOFTSHELL,
+		under = RED,
+		trousers = hex("#34425C"),
+		staff = true,
+		headset = true,
+	},
+	Desk6 = {
+		skin = hex("#E3B48C"),
+		hair = hex("#3A2A20"),
+		hairStyle = "long",
+		glasses = true,
+		shirt = hex("#4F6B5C"),
+		under = WHITE,
+		trousers = hex("#3C424B"),
+	},
+	Walk4 = {
+		skin = hex("#6E4934"),
+		hair = hex("#17120F"),
+		hairStyle = "ponytail",
+		shirt = hex("#C9792F"),
+		under = WHITE,
+		trousers = hex("#2B3038"),
+		prop = "cup",
+		scale = 0.97,
+	},
+	Walk5 = {
+		skin = hex("#EFC6A6"),
+		hair = hex("#C9A25A"),
+		hairStyle = "spiky",
+		shirt = SOFTSHELL,
+		under = hex("#8FA6BF"),
+		trousers = hex("#4A515C"),
+		staff = true,
+		prop = "tablet",
+		scale = 1.03,
+	},
+	Walk6 = {
+		skin = hex("#D8A47C"),
+		hair = hex("#6A6D73"),
+		hairStyle = "bun",
+		glasses = true,
+		shirt = SOFTSHELL,
+		under = RED,
+		trousers = hex("#23272E"),
+		staff = true,
+		radio = true,
+		scale = 0.96,
+	},
 }
 
--- Ways of the walkers in metres from the EF1 door. They go to the end and back, and use no doors.
-local WALKS: { { id: string, points: { Vector2 } } } = {
+-- The first desk look of a floor; the next desks take the following numbers.
+local DESKS: { [string]: number } = { EF1 = 1, EF2Top = 4 }
+
+-- A lead or mate without an own look in the list gets one of these.
+local SPARE_LOOKS = { "Walk5", "Desk2", "Walk6", "Walk1" }
+
+-- Ways of the walkers in metres from the entrance or lift of the floor. They go to the end and back, no doors.
+type Way = { id: string, place: string?, points: { Vector2 } }
+local WALKS: { Way } = {
+	{ id = "Walk4", place = "EF2Top", points = { Vector2.new(-17.5, 5.1), Vector2.new(19.5, 5.1) } },
+	{ id = "Walk5", place = "EF2Top", points = { Vector2.new(4.15, 8), Vector2.new(4.05, 15.5) } },
+	{ id = "Walk6", place = "EF2Top", points = { Vector2.new(13.5, 12.1), Vector2.new(21.8, 12.1) } },
 	{ id = "Walk1", points = { Vector2.new(9, 2), Vector2.new(33, 2) } },
 	{ id = "Walk2", points = { Vector2.new(19.4, -6.4), Vector2.new(9.4, -6.4) } },
 	{ id = "Walk3", points = { Vector2.new(37.5, -4.2), Vector2.new(37.5, 1.5) } },
@@ -438,7 +563,7 @@ local function hair(head: Part, k: number, color: Color3, style: string)
 				)
 			end
 		end
-	elseif style == "curly" then
+	elseif style == "curly" or style == "curls" then
 		for ring = 0, 2 do
 			local count = ({ 9, 8, 4 })[ring + 1]
 			for index = 1, count do
@@ -456,6 +581,24 @@ local function hair(head: Part, k: number, color: Color3, style: string)
 					at3(math.sin(turn) * wide * k, y * k, z * k),
 					if index % 2 == 0 then color else shade
 				)
+			end
+		end
+		if style == "curls" then -- down to the shoulders, the face stays free
+			for row = 0, 2 do
+				for index = -4, 4 do
+					local turn = index * 0.42 + (row % 2) * 0.18
+					ball(
+						head,
+						"Hair",
+						(0.42 - row * 0.03) * k,
+						at3(
+							math.sin(turn) * 0.62 * k,
+							(0.08 - row * 0.27) * k,
+							(math.cos(turn) * 0.5 + 0.14) * k
+						),
+						if (index + row) % 2 == 0 then color else shade
+					)
+				end
 			end
 		end
 	else
@@ -534,6 +677,51 @@ local function headset(head: Part, k: number)
 	end
 	strap(head, "Boom", 0.045 * k, V(-0.66, -0.06, -0.05) * k, V(-0.3, -0.34, -0.62) * k, DARK)
 	egg(head, "Microphone", V(0.16, 0.11, 0.11) * k, at3(-0.27 * k, -0.345 * k, -0.64 * k), DARK)
+end
+
+-- The same headset taken off: a half ring around the neck, the cups on the collar.
+local function neckset(torso: Part, k: number)
+	for index = -5, 5 do
+		local turn = index * 0.3
+		box(
+			torso,
+			"Band",
+			V(0.17, 0.07, 0.09) * k,
+			at3(0, 1.62 * k, 0)
+				* CFrame.Angles(0.12, turn, 0)
+				* at3(0, math.abs(index) * -0.012 * k, 0.44 * k),
+			DARK
+		)
+	end
+	for _, side in { -1, 1 } do
+		local cup = at3(side * 0.33 * k, 1.47 * k, -0.4 * k)
+			* CFrame.Angles(math.pi / 2 - 0.25, 0, side * 0.3)
+		strap(
+			torso,
+			"BandSide",
+			0.07 * k,
+			V(side * 0.44, 1.56, 0.03) * k,
+			V(side * 0.35, 1.5, -0.38) * k,
+			DARK
+		)
+		rod(torso, "EarCup", 0.36 * k, 0.13 * k, cup, DARK)
+		rod(torso, "EarRing", 0.22 * k, 0.15 * k, cup, STEEL)
+	end
+end
+
+-- Baseball cap with a red front button line; it hides the top of the hair.
+local function cap(head: Part, k: number, color: Color3)
+	egg(head, "Cap", V(1.32, 0.86, 1.36) * k, at3(0, 0.42 * k, 0.08 * k), color)
+	rod(head, "CapBand", 1.3 * k, 0.12 * k, at3(0, 0.36 * k, 0.08 * k), color:Lerp(DARK, 0.4))
+	egg(
+		head,
+		"CapPeak",
+		V(1.06, 0.13, 1.1) * k,
+		at3(0, 0.33 * k, -0.74 * k) * CFrame.Angles(-0.14, 0, 0),
+		color:Lerp(DARK, 0.2)
+	)
+	ball(head, "CapButton", 0.12 * k, at3(0, 0.85 * k, 0.08 * k), RED)
+	box(head, "CapMark", V(0.24, 0.2, 0.03) * k, at3(0, 0.6 * k, -0.53 * k) * CFrame.Angles(0.5, 0, 0), RED)
 end
 
 -- Body ----------------------------------------------------------------------------------------
@@ -941,13 +1129,17 @@ local function build(id: string, look: Look, home: CFrame, mode: string): Person
 		if goblin then
 			rod(fore, "Gauntlet", 0.54 * k, 0.42 * k, at3(0, -0.5 * k, 0), LEATHER_DARK)
 		end
-		egg(fore, "Hand", V(0.36, 0.46, 0.42) * k, at3(0, -0.98 * k, 0), look.skin)
+		local hand = look.gloves or look.skin
+		if look.gloves then
+			rod(fore, "GloveCuff", 0.52 * k, 0.2 * k, at3(0, -0.78 * k, 0), look.gloves:Lerp(DARK, 0.25))
+		end
+		egg(fore, "Hand", V(0.36, 0.46, 0.42) * k, at3(0, -0.98 * k, 0), hand)
 		egg(
 			fore,
 			"Thumb",
 			V(0.15, 0.27, 0.16) * k,
 			at3(side * -0.17 * k, -0.93 * k, -0.13 * k) * CFrame.Angles(0.4, 0, side * -0.3),
-			look.skin
+			hand
 		)
 
 		local shoe = if goblin then LEATHER_DARK else DARK
@@ -1017,6 +1209,11 @@ local function build(id: string, look: Look, home: CFrame, mode: string): Person
 		end
 		if look.headset then
 			headset(head, k)
+		elseif look.neckset then
+			neckset(torso, k)
+		end
+		if look.cap then
+			cap(head, k, look.cap)
 		end
 		if look.radio then
 			radio(torso, k)
@@ -1311,25 +1508,35 @@ local function floorBelow(position: Vector3, ignore: { Instance }): Vector3
 	return if hit then hit.Position else position
 end
 
+local spare = 0
+
 local function addMarker(marker: Instance)
 	local id = marker:GetAttribute("Id")
-	local look = if type(id) == "string" and Npc.roles[id] then LOOKS[id] else nil
+	if type(id) == "string" and Npc.roles[id] == nil and string.find(id, "Lead$") then
+		return -- a department that is still being built: its place is on the map already
+	end
+	local look: Look? = if type(id) == "string" and Npc.roles[id] then LOOKS[id] else nil
+	if look == nil and type(id) == "string" and Npc.roles[id] then
+		look = LOOKS[SPARE_LOOKS[spare % #SPARE_LOOKS + 1]] :: Look
+		spare += 1
+	end
 	if type(id) ~= "string" or look == nil or not marker:IsA("BasePart") then
 		warn("[eurofunk] Npc: unknown marker", id, marker:GetFullName())
 		return
 	end
+	local chosen = look :: Look
 	local position = floorBelow(marker.Position, { folder, marker })
 	local direction = marker.CFrame.LookVector * Vector3.new(1, 0, 1)
 	if direction.Magnitude < 0.1 then
 		direction = Vector3.zAxis
 	end
-	local home = CFrame.lookAt(position, position + direction) * at3(0, HIPS * (look.scale or 1), 0)
-	people[marker] = build(id, look, home, if look.goblin then "hero" else "stand")
+	local home = CFrame.lookAt(position, position + direction) * at3(0, HIPS * (chosen.scale or 1), 0)
+	people[marker] = build(id, chosen, home, if chosen.goblin then "hero" else "stand")
 end
 
--- Colleagues sit at the desks of Com-Sol, but never at the one with your laptop.
-local function addDeskPeople(place: Instance)
-	local number = 0
+-- Colleagues sit at the office desks of a floor, but never at the one with your laptop.
+local function addDeskPeople(place: Instance, first: number)
+	local number = first - 1
 	for _, desk in place:GetDescendants() do
 		if desk.Name ~= "OfficeDesk" or not desk:IsA("Model") or desk:FindFirstChild("Laptop", true) then
 			continue
@@ -1359,10 +1566,12 @@ end
 local function addWalkers()
 	for _, row in WALKS do
 		local look = LOOKS[row.id]
+		local floor = Places.get(row.place or "EF1")
+		local west = if floor then floor.x else 0
 		local height = HIPS * (look.scale or 1)
 		local points: { Vector3 } = {}
 		for _, point in row.points do
-			table.insert(points, Vector3.new(point.X * METRE, height, point.Y * METRE))
+			table.insert(points, Vector3.new(west + point.X * METRE, height, point.Y * METRE))
 		end
 		local home = CFrame.lookAt(points[1], points[2])
 		local person = build(row.id, look, home, "walk")
@@ -1407,11 +1616,13 @@ function Npc.start()
 			add(marker)
 		end
 		local map = workspace:FindFirstChild("Map")
-		local place = map and map:FindFirstChild("EF1")
-		if place then
-			addDeskPeople(place)
-			addWalkers()
+		for id, first in DESKS do
+			local place = map and map:FindFirstChild(id)
+			if place then
+				addDeskPeople(place, first)
+			end
 		end
+		addWalkers()
 	end)
 
 	RunService.Heartbeat:Connect(function(delta)

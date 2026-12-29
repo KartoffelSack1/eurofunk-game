@@ -100,14 +100,24 @@ next goal in words and waypoint: `shared/Goals.luau` (HUD, phone and waypoints u
 - Effects: `TaskStarted{task, level, seed}`, `TaskRefused{task, why}` (Busy, Locked, Elsewhere, ClockIn, MeetLead, Stars, Level), `TaskDone{task, level, stars, mistakes, money, xp, best, opened?, streak, rush}`, `TaskFailed{task, mistakes, allowed}` (exam only), `DepartmentPassed{dept, next?}`, `Teleport{to, lift = true}`. `Reward` comes with every TaskDone.
 - State: `met`, `passed`, `tasks[id] = {level, stars, plays}`, `task` (running), `streak`, `dayEarned`, `upgrades`. `Game.bonus(state, taskId?)` = pay factor, `Game.taskRefusal(state, id, level)`, `Game.upgradeOpen(state, id)`, `Economy.perSecond(upgrades)`.
 
+- `src/shared/Shop.luau` (pure, `tests/shop.luau`): shop cards, pay factors, clock-out bonus, lift directory. Phone (`PhoneShop`, `PhoneCareer`), HUD and `Lift` show only this. A new upgrade needs only a line in `Economy.upgrades` (and `WHAT` in Shop, a tile colour in PhoneShop).
+- Lift: Bus `OpenLift`. Floor numbers = order in `Places.list`. The ride waits for `state.place`; an answer without it, or none in 5 s, opens the doors here again. Robot: `tests/sim/lift.luau`.
+
 ### Map of a department floor
 One script `build/maps/<place>.luau` -> `assets/maps/<Place>.rbxm`, model name = place id, entrance (lift) at x = `Places` x in studs, floor top y = 0. Anchors:
 `Spawn` Id = place (in front of the lift, looking into the floor); `Waypoint` Id = `Lift`, department ids, task ids, exam ids; `Interact` Action = `Lift`, `Talk:<lead id>`, `Task:<task or exam id>`;
 `NPC` Id = lead id and `<Dept>Mate1`, `<Dept>Mate2`; `Ambience`; doors as in EF1 (`Access` Department with `Id` = department id, Inside, `LockedDoor`).
 Each task has a **station**: a Model tagged `Station`, attribute `Id` = task id, with an invisible Part `View` (camera position and look direction, -Z forward, FOV 50) and, if the task is played in 3D, an invisible Part `Board` (the play surface, Front face to the camera; the task module builds its movable things there itself).
 
+Built so far: `EF2Top` (`build/maps/ef2top.luau`, check `build/check_ef2top.luau`). New floors take walls, doors, lamps, anchors and stations from `build/lib/shell.luau` and studio, server and fire station things from `build/lib/studio.luau`; `S.save(path, studs)` shifts the whole floor at the end.
+Extra anchor: tag `StationSpot`, Id `ITSol1` to `ITSol3`, 7 x 5 m of free floor for the stations of the next department. An `NPC` whose Id ends with `Lead` and has no role yet is ignored until its department is in `Departments.list`.
+People: `npcRoles` gives the name tag; a lead or mate without an own look in `Npc.luau` gets a spare one. Background people sit at every `OfficeDesk` of a floor (`DESKS`), walkers follow `WALKS`. No task module may need free space behind a board except WallBuilder (0.6 m).
+
 ### TaskHost and task modules
 `src/client/TaskHost.luau` listens to Bus `OpenTask(id)`. It alone talks to the server and owns: briefing card (story, how to, keys, level choice, best stars, what it pays now with streak and rush), 3-2-1 start, frame around the game (title, progress, mistakes left for each star, status line, combo, leave), camera, freezing the player, result card (stars one after the other, money counting up, "Again", "Next level", "Back"), exams (parts one after the other at level 2, mistakes added up, short title card between them), cleanup on leave, death or error.
 A task is `src/client/tasks/<TaskId>.luau` with pure rules in `src/shared/tasks/<TaskId>Logic.luau` (test `tests/tasks/<TaskId>.luau`), returns `{ play = function(ctx) end }`; `play` sets everything up and returns at once. `ctx` (type `TaskCtx.Ctx` in `src/client/TaskCtx.luau`):
 see that file, it is the whole API. Rules for tasks: always solvable, all randomness from `ctx.random`, no waiting loops without `ctx.alive()`, no timers that punish slow reading at level 1, level 3 really different from level 1 (a new twist, not just more), 40 to 90 seconds a round, one satisfying final moment (the wall lights up).
-Robot: `tests/sim/tasks/<TaskId>.luau` plays the task through real mouse and key input in the fake Roblox.
+`src/client/TaskCards.luau` only draws the cards (briefing, exam story, part title, result, reward, failed). `ctx.cleanup` runs when the picture goes away (after the result card), everything else stops at `finish`.
+The ScreenGui `Task` has the attribute `Phase`: closed, briefing, part, countdown, playing, saving, result. Keys: E or Enter = red button, R = again, Q or Esc = back (twice in an exam).
+Robot: `lune run tests/sim/tasks.luau <TaskId or ExamId or Host> [...]`; `tests/sim/tasks/<TaskId>.luau` plays the task through real mouse and key input in the fake Roblox.
+`src/client/tasks/BoardKit.luau`: helpers for tasks played in 3D on the Board (dragging on a plane, sparks, springs). `shared/tasks/WallPictures.luau`: the pictures of the video wall.

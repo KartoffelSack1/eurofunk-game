@@ -28,7 +28,7 @@ PROPS. `props` holds normal Roblox properties (Size, Position, Parent, ...) plus
   UIKit.keycap(text, props) -> Frame          a small keyboard key
   UIKit.icon(name, props) -> Frame            drawn icon, props.color; default 24x24. Names:
       coin check close lock phone laptop list career sliders star radio arrow back warning clock chip dumbbell
-      mic speaker home
+      mic speaker home certificate cup code tool flame up down pin bolt calendar
   UIKit.tint(icon, color)
   UIKit.slider(props, value, onChange(value, done)) -> Frame, set(value)      value 0..1
   UIKit.toggle(props, on, onChange(on)) -> TextButton, set(on)
@@ -58,6 +58,7 @@ INPUT
       AbsolutePosition. Use Active = true on the object. `ended` always comes, also when the mouse is
       released outside the window.
   UIKit.money(n) -> "1,250 €"
+  UIKit.moneyShort(n) -> the same up to 99,999 €, then "125.3k €", "4.20M €": for narrow places
   UIKit.setBusy(owner, on)     optional: like Bus.fire("UiBusy", on), but several screens can be open at once
 
   UIKit.colors: ink card cardSoft raised line white muted red redDark green yellow grey black
@@ -192,6 +193,23 @@ function UIKit.money(n: number): string
 	local text = string.format("%d", math.floor(n + 0.5))
 	local grouped = text:reverse():gsub("(%d%d%d)", "%1,"):reverse()
 	return (grouped:gsub("^(%-?),", "%1")) .. " €"
+end
+
+local SHORT = { { 1e12, "T" }, { 1e9, "B" }, { 1e6, "M" }, { 1e3, "k" } }
+function UIKit.moneyShort(n: number): string
+	if n >= 1e5 then
+		for _, unit in SHORT do
+			local size, letter = unit[1] :: number, unit[2] :: string
+			if n >= size then
+				-- rounded down, so nobody sees more than there is
+				local value = n / size
+				local digits = if value >= 100 then 1 else 2
+				local cut = math.floor(value * 10 ^ digits) / 10 ^ digits
+				return string.format("%." .. digits .. "f", cut) .. letter .. " €"
+			end
+		end
+	end
+	return UIKit.money(n)
 end
 
 -- "UiBusy" is one boolean for many screens. Owners registered here keep it true until all are closed.
@@ -470,7 +488,16 @@ function UIKit.button(props: Props, onClick: (() -> ())?): TextButton
 end
 
 -- Icons are drawn from frames, so they need no uploaded images. Numbers are 0..1 of the icon box.
-type Shape = { x: number, y: number, w: number, h: number, r: number?, rot: number?, line: boolean? }
+type Shape = {
+	x: number,
+	y: number,
+	w: number,
+	h: number,
+	r: number?,
+	rot: number?,
+	line: boolean?,
+	paint: Color3?,
+}
 local ICONS: { [string]: { Shape } } = {
 	check = {
 		{ x = 0.3, y = 0.6, w = 0.36, h = 0.14, rot = 45, r = 1 },
@@ -560,6 +587,62 @@ local ICONS: { [string]: { Shape } } = {
 		{ x = 0.5, y = 0.42, w = 0.54, h = 0.54, rot = 45, r = 0.12 },
 		{ x = 0.5, y = 0.7, w = 0.6, h = 0.46, r = 0.12 },
 	},
+	certificate = {
+		{ x = 0.5, y = 0.4, w = 0.92, h = 0.68, r = 0.14, line = true },
+		{ x = 0.44, y = 0.28, w = 0.5, h = 0.09, r = 1 },
+		{ x = 0.34, y = 0.48, w = 0.3, h = 0.09, r = 1 },
+		{ x = 0.72, y = 0.62, w = 0.34, h = 0.34, r = 1 },
+		{ x = 0.64, y = 0.84, w = 0.12, h = 0.3, r = 0.2, rot = 14 },
+		{ x = 0.8, y = 0.84, w = 0.12, h = 0.3, r = 0.2, rot = -14 },
+	},
+	cup = {
+		{ x = 0.42, y = 0.66, w = 0.6, h = 0.56, r = 0.22 },
+		{ x = 0.76, y = 0.62, w = 0.26, h = 0.3, r = 0.5, line = true },
+		{ x = 0.3, y = 0.18, w = 0.08, h = 0.26, r = 1, rot = 12 },
+		{ x = 0.52, y = 0.18, w = 0.08, h = 0.26, r = 1, rot = 12 },
+	},
+	code = {
+		{ x = 0.18, y = 0.38, w = 0.36, h = 0.11, rot = -45, r = 1 },
+		{ x = 0.18, y = 0.6, w = 0.36, h = 0.11, rot = 45, r = 1 },
+		{ x = 0.82, y = 0.38, w = 0.36, h = 0.11, rot = 45, r = 1 },
+		{ x = 0.82, y = 0.6, w = 0.36, h = 0.11, rot = -45, r = 1 },
+		{ x = 0.5, y = 0.49, w = 0.72, h = 0.11, rot = -70, r = 1 },
+	},
+	tool = {
+		{ x = 0.42, y = 0.6, w = 0.82, h = 0.2, rot = -45, r = 0.5 },
+		{ x = 0.72, y = 0.28, w = 0.42, h = 0.42, r = 1, line = true },
+		{ x = 0.2, y = 0.82, w = 0.26, h = 0.26, r = 1 },
+	},
+	flame = {
+		{ x = 0.5, y = 0.65, w = 0.7, h = 0.7, r = 1 },
+		{ x = 0.5, y = 0.39, w = 0.36, h = 0.36, r = 0.03, rot = 45 },
+		{ x = 0.5, y = 0.78, w = 0.36, h = 0.36, r = 1, paint = Color3.fromHex("#FFE08A") },
+		{ x = 0.5, y = 0.64, w = 0.18, h = 0.18, r = 0.03, rot = 45, paint = Color3.fromHex("#FFE08A") },
+	},
+	up = {
+		{ x = 0.32, y = 0.5, w = 0.6, h = 0.17, rot = -45, r = 1 },
+		{ x = 0.68, y = 0.5, w = 0.6, h = 0.17, rot = 45, r = 1 },
+	},
+	down = {
+		{ x = 0.32, y = 0.5, w = 0.6, h = 0.17, rot = 45, r = 1 },
+		{ x = 0.68, y = 0.5, w = 0.6, h = 0.17, rot = -45, r = 1 },
+	},
+	pin = {
+		{ x = 0.5, y = 0.36, w = 0.62, h = 0.62, r = 1 },
+		{ x = 0.5, y = 0.6, w = 0.4, h = 0.4, r = 0.12, rot = 45 },
+	},
+	bolt = {
+		{ x = 0.58, y = 0.28, w = 0.18, h = 0.6, r = 0.3, rot = 28 },
+		{ x = 0.5, y = 0.5, w = 0.56, h = 0.15, r = 0.3 },
+		{ x = 0.42, y = 0.72, w = 0.18, h = 0.6, r = 0.3, rot = 28 },
+	},
+	calendar = {
+		{ x = 0.5, y = 0.56, w = 0.86, h = 0.76, r = 0.16, line = true },
+		{ x = 0.5, y = 0.32, w = 0.86, h = 0.2, r = 0.2 },
+		{ x = 0.28, y = 0.12, w = 0.1, h = 0.22, r = 1 },
+		{ x = 0.72, y = 0.12, w = 0.1, h = 0.22, r = 1 },
+		{ x = 0.64, y = 0.68, w = 0.2, h = 0.2, r = 0.2 },
+	},
 	coin = { { x = 0.5, y = 0.5, w = 1, h = 1, r = 1 } },
 	star = {},
 }
@@ -601,6 +684,8 @@ function UIKit.icon(name: string, props: Props?): Frame
 			stroke.Thickness = 2
 			stroke:SetAttribute("Tint", "line")
 			stroke.Parent = bit
+		elseif shape.paint then
+			bit.BackgroundColor3 = shape.paint
 		else
 			bit:SetAttribute("Tint", "fill")
 		end
@@ -741,7 +826,10 @@ function UIKit.count(
 		local start = os.clock()
 		while countRun[label] == run and label.Parent do
 			local t = math.min((os.clock() - start) / seconds, 1)
-			label.Text = show(math.floor(from + (to - from) * (1 - (1 - t) ^ 3) + 0.5))
+			local text = show(math.floor(from + (to - from) * (1 - (1 - t) ^ 3) + 0.5))
+			if label.Text ~= text then
+				label.Text = text
+			end
 			if t >= 1 then
 				break
 			end
@@ -1142,13 +1230,17 @@ end
 type Face = {
 	skin: string,
 	hair: string?,
-	style: string?, -- short | bun | long
+	style: string?, -- short | bun | long | curly | cap
 	shirt: string,
 	back: string,
 	headset: boolean?,
 	jacket: boolean?,
 	goblin: boolean?,
 	glasses: boolean?,
+	rims: string?, -- colour of the glasses
+	neckset: boolean?, -- headset hanging around the neck
+	gloves: boolean?, -- yellow work gloves, thumbs up
+	beard: boolean?,
 }
 local FACES: { [string]: Face } = {
 	FrontDesk = {
@@ -1191,6 +1283,32 @@ local FACES: { [string]: Face } = {
 		shirt = "#24507A",
 		back = "#7FA6C4",
 		headset = true,
+	},
+	MSolLead = {
+		skin = "#EBC2A0",
+		hair = "#A3A8AF",
+		style = "short",
+		shirt = "#363D47",
+		back = "#B7A6CF",
+		jacket = true,
+		glasses = true,
+		rims = "#14171B",
+	},
+	MSolMate1 = {
+		skin = "#C98F63",
+		hair = "#2A1B15",
+		style = "curly",
+		shirt = "#C8102E",
+		back = "#A9C6D6",
+		neckset = true,
+	},
+	MSolMate2 = {
+		skin = "#F0C9A6",
+		hair = "#7A4B2A",
+		style = "cap",
+		shirt = "#3B5F7D",
+		back = "#D8C79A",
+		gloves = true,
 	},
 	GoblinHero = { skin = "#5FA83C", shirt = "#6B4A2B", back = "#3F4B66", goblin = true },
 	Trudi = {
@@ -1242,6 +1360,7 @@ function UIKit.portrait(id: string, props: Props): (Frame, (talking: boolean) ->
 	local back, skin, shirt = hex(face.back), hex(face.skin), hex(face.shirt)
 	local hair = if face.hair then hex(face.hair) else skin
 	local shadow = skin:Lerp(colors.black, 0.18)
+	local rims = hex(face.rims or "#6B4A2F")
 	box(at, 0, 0, 160, 160, back, { to = back:Lerp(colors.ink, 0.55), r = 14, clip = true })
 	UIKit.glow(at, 80, 66, 150, colors.white, 0.35, 2)
 	-- shoulders end at the lower edge of the picture
@@ -1253,6 +1372,16 @@ function UIKit.portrait(id: string, props: Props): (Frame, (talking: boolean) ->
 		box(head, 80, 20, 34, 32, hair, { c = true, rr = 0.5, to = hair:Lerp(colors.black, 0.3) })
 	elseif face.style == "long" then
 		box(head, 40, 36, 80, 92, hair, { r = 30, to = hair:Lerp(colors.black, 0.35) })
+	elseif face.style == "curly" then
+		-- a cloud of curls behind the head
+		for i = 0, 10 do
+			local angle = math.rad(150 + i * 24)
+			local x, y = 80 + math.cos(angle) * 40, 62 + math.sin(angle) * 38
+			box(head, x, y, 32, 32, hair:Lerp(colors.white, if i % 2 == 0 then 0.03 else 0.09), {
+				c = true,
+				rr = 0.5,
+			})
+		end
 	end
 	if face.goblin then
 		for _, side in { -1, 1 } do
@@ -1268,6 +1397,24 @@ function UIKit.portrait(id: string, props: Props): (Frame, (talking: boolean) ->
 	if face.goblin then
 		box(head, 80, 36, 72, 18, colors.red, { c = true, r = 9, z = 4 }) -- a hero wears a headband
 		box(head, 122, 44, 24, 8, colors.redDark, { c = true, r = 4, rot = 28, z = 3 })
+	elseif face.style == "cap" then
+		for _, x in { 45, 105 } do
+			box(head, x, 40, 10, 26, hair, { r = 5, z = 3 })
+		end
+		box(head, 44, 16, 72, 34, hex("#2B3038"), { r = 17, z = 4, to = hex("#1A1D21") })
+		box(head, 44, 38, 72, 10, hex("#1A1D21"), { r = 3, z = 5 })
+		box(head, 54, 42, 74, 10, colors.red, { r = 5, z = 6, to = colors.redDark })
+		box(head, 80, 29, 14, 14, colors.red, { c = true, r = 5, z = 5 })
+		box(head, 80, 29, 7, 7, colors.white, { c = true, r = 2, z = 6 })
+	elseif face.style == "curly" then
+		for i, x in { 50, 64, 80, 96, 110 } do
+			local lift = if i == 3 then 0 elseif i % 2 == 0 then 2 else 9
+			box(head, x, 31 + lift, 25, 23, hair:Lerp(colors.white, if i % 2 == 0 then 0.1 else 0.04), {
+				c = true,
+				rr = 0.5,
+				z = 4,
+			})
+		end
 	else
 		box(head, 46, 24, 68, 28, hair, { r = 14, z = 4, to = hair:Lerp(colors.white, 0.08) })
 		box(head, 44, 34, 12, if face.style == "short" then 24 else 40, hair, { r = 6, z = 4 })
@@ -1295,12 +1442,12 @@ function UIKit.portrait(id: string, props: Props): (Frame, (talking: boolean) ->
 				22,
 				18,
 				colors.white,
-				{ c = true, t = 0.8, r = 8, z = 8, stroke = hex("#6B4A2F"), sw = 2 }
+				{ c = true, t = 0.8, r = 8, z = 8, stroke = rims, sw = 2 }
 			)
 		end
 	end
 	if face.glasses then
-		box(head, 80, 68, 7, 2, hex("#6B4A2F"), { c = true, z = 8 })
+		box(head, 80, 68, 7, 2, rims, { c = true, z = 8 })
 	end
 	box(
 		head,
@@ -1341,6 +1488,30 @@ function UIKit.portrait(id: string, props: Props): (Frame, (talking: boolean) ->
 		end
 		box(head, 54, 96, 30, 4, hex("#14171B"), { c = true, rot = 22, r = 2, z = 9 })
 		box(head, 68, 101, 10, 7, hex("#14171B"), { c = true, r = 3, z = 9 })
+	end
+	if face.neckset then
+		local dark = hex("#14171B")
+		box(at, 80, 116, 62, 26, dark, { c = true, t = 1, r = 13, z = 7, stroke = dark, sw = 5 })
+		box(at, 80, 102, 58, 14, skin, { c = true, t = 1, z = 7 })
+		for _, side in { -1, 1 } do
+			box(at, 80 + side * 32, 122, 17, 26, dark, {
+				c = true,
+				r = 7,
+				z = 8,
+				rot = side * -14,
+				stroke = hex("#4A515A"),
+			})
+		end
+	end
+	if face.gloves then
+		-- one thumb up in the corner
+		local glove, seam = hex("#F2B705"), hex("#B98600")
+		box(at, 116, 134, 32, 26, seam, { r = 6, z = 8 })
+		box(at, 112, 112, 38, 32, glove, { r = 10, z = 9, to = hex("#D99E00") })
+		box(at, 118, 92, 13, 30, glove, { r = 6, z = 9, rot = -8 })
+		for i = 0, 2 do
+			box(at, 128, 119 + i * 8, 20, 2, seam, { r = 1, z = 10 })
+		end
 	end
 	if face.jacket then
 		box(at, 79, 124, 3, 36, hex("#5B636D"), { z = 7 })

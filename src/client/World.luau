@@ -286,8 +286,8 @@ end
 -- Small talk with every NPC, on another key so it never hides the prompt of the current step.
 local function addChat(marker: Instance)
 	local id = marker:GetAttribute("Id")
-	if type(id) ~= "string" then
-		return
+	if type(id) ~= "string" or Npc.roles[id] == nil then
+		return -- nobody stands there yet
 	end
 	local storyTalk = USEFUL["Talk:" .. id]
 	local prompt = addPrompt(marker, STRINGS.chat, CHAT_DISTANCE, function(state)

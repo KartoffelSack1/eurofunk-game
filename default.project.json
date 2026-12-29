@@ -15,6 +15,7 @@
       "Map": {
         "$className": "Folder",
         "EF1": { "$path": "assets/maps/EF1.rbxm" },
+        "EF2Top": { "$path": "assets/maps/EF2Top.rbxm" },
         "Musterstadt": { "$path": "assets/maps/Musterstadt.rbxm" },
         "Vans": { "$path": "assets/maps/Vans.rbxm" }
       }

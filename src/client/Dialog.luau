@@ -43,6 +43,17 @@ local function deptLines(id: string): { { string } }?
 	return nil
 end
 
+-- Department people have their role in the department file; the lead always has a name.
+local function roleOf(id: string): string
+	for _, dept in Departments.list do
+		local role = dept.npcRoles[id] or (if dept.lead == id then dept.leadName else nil)
+		if role then
+			return role
+		end
+	end
+	return Npc.roles[id] or ""
+end
+
 local ACTION = "DialogNext"
 local INTRO: { [string]: string } = { FrontDesk = "MeetFrontDesk", ComSolLead = "GoComSol" }
 
@@ -293,7 +304,7 @@ function Dialog.start()
 			return
 		end
 		current, lines, index, place = id, picked, 1, state.place
-		name.Text = if id == "Flurfunk" then STRINGS.flurfunk else Npc.roles[id] or ""
+		name.Text = if id == "Flurfunk" then STRINGS.flurfunk else roleOf(id)
 		local _, setTalking =
 			UIKit.portrait(id, { Size = UDim2.fromOffset(PICTURE, PICTURE), Parent = frame })
 		mouth = setTalking

@@ -10,7 +10,9 @@ local Store = require(script.Parent.Store)
 local UIKit = require(script.Parent.UIKit)
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Economy = require(Shared:WaitForChild("Economy"))
+local Departments = require(Shared:WaitForChild("Departments"))
 local Goals = require(Shared:WaitForChild("Goals"))
+local Shop = require(Shared:WaitForChild("Shop"))
 local Steps = require(Shared:WaitForChild("Steps"))
 local Text = require(Shared:WaitForChild("Text"))
 local Types = require(Shared:WaitForChild("Types"))
@@ -33,15 +35,23 @@ local STRINGS = {
 	laptopLocked = "Locked",
 	jause = "Leberkäsjause!",
 	jausePay = "You pay %s",
+	money = "+%s",
+	perSecond = "+%s €/s",
+	streak = "%d in a row, %s",
+	met = "Welcome to %s",
+	passed = "%s passed. New tool: %s",
+	dayDone = "Day %d is done. Bonus: %s",
 }
 local STUDS_PER_METRE = 3.571
 local XP_PER_LEVEL = 100
 local CHIP_WIDTH = 248
 local SIDE_WIDTH = 264
 local SIDE_HEIGHT = 72
+local EXTRA_HEIGHT = 34 -- of the money card, for income and streak
 local PHONE_SIZE = 72
 local COINS = 9
 local LAPTOP_HEIGHT = 40
+local FIRE = Color3.fromHex("#FF9A3D")
 local EVENING = 1020 -- minutes, 17:00
 local LOCKED_SECONDS = 1.5
 local BANNER_HEIGHT = 48
@@ -207,6 +217,44 @@ function Hud.start()
 		Parent = money,
 	}, 0)
 
+	-- Second line of the card: money that comes by itself, and perfect tasks in a row
+	local extra = UIKit.box(money, 0, SIDE_HEIGHT - 4, SIDE_WIDTH, EXTRA_HEIGHT, colors.white, {
+		t = 1,
+		name = "Extra",
+	})
+	UIKit.box(extra, 16, 0, SIDE_WIDTH - 32, 1, colors.line)
+	local incomeText = UIKit.label({
+		Name = "Income",
+		Position = UDim2.fromOffset(16, 4),
+		Size = UDim2.fromOffset(100, 28),
+		TextColor3 = colors.green,
+		TextSize = 20,
+		TextWrapped = false,
+		bold = true,
+		Parent = extra,
+	})
+	local flame = UIKit.icon("flame", {
+		Name = "Flame",
+		Size = UDim2.fromOffset(18, 18),
+		color = FIRE,
+		Parent = extra,
+	})
+	local flameScale = Instance.new("UIScale")
+	flameScale.Parent = flame
+	local streakText = UIKit.label({
+		Name = "Streak",
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.fromOffset(SIDE_WIDTH - 16, 4),
+		Size = UDim2.fromOffset(124, 28),
+		TextColor3 = FIRE,
+		TextSize = 20,
+		TextWrapped = false,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		bold = true,
+		Parent = extra,
+	})
+	extra.Visible = false
+
 	-- Laptop left unlocked: a chip below the level card. A short green tick when it gets locked.
 	local chip = UIKit.panel({
 		Name = "LaptopChip",
@@ -241,8 +289,10 @@ function Hud.start()
 	})
 	local laptopOpen = false
 	local lockedRun, lockedShown = 0, false
+	local place: () -> () = function() end -- puts the things under the money card in their place
 	local function drawChip()
 		chip.Visible = laptopOpen or lockedShown
+		place()
 		openIcon.Visible = laptopOpen
 		lockedIcon.Visible = not laptopOpen
 		chipText.Text = if laptopOpen then STRINGS.laptopOpen else STRINGS.laptopLocked
@@ -352,12 +402,20 @@ function Hud.start()
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		BackgroundColor3 = colors.red,
 		Position = UDim2.new(1, -5, 0, 5),
-		Size = UDim2.fromOffset(20, 20),
+		Size = UDim2.fromOffset(24, 24),
 		Visible = false,
-		radius = 10,
+		radius = 12,
 		stroke = colors.white,
 		ZIndex = 3,
 		Parent = phone,
+	})
+	local badgeText = UIKit.label({
+		Size = UDim2.fromScale(1, 1),
+		TextSize = 18,
+		TextWrapped = false,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		bold = true,
+		Parent = badge,
 	})
 
 	-- Banner: one at a time, below the task card, waits while another screen is open.
@@ -420,7 +478,14 @@ function Hud.start()
 		TextYAlignment = Enum.TextYAlignment.Top,
 		Parent = jause,
 	})
-	type Notice = { text: string, icon: string, color: Color3, sound: string?, jauseCost: number? }
+	type Notice = {
+		text: string,
+		icon: string,
+		color: Color3,
+		sound: string?,
+		jauseCost: number?,
+		wide: number?,
+	}
 	local notices: { Notice } = {}
 	local showing = false
 	local function showNotices()
@@ -457,7 +522,7 @@ function Hud.start()
 				end
 				local y = margin + task_.Size.Y.Offset + 16
 				card.Size = UDim2.fromOffset(
-					math.min(if cost then JAUSE_WIDTH else 400, width - 2 * margin),
+					math.min(if cost then JAUSE_WIDTH else notice.wide or 400, width - 2 * margin),
 					if cost then JAUSE_HEIGHT else BANNER_HEIGHT
 				)
 				card.Position = UDim2.new(0.5, 0, 0, y - 24)
@@ -466,7 +531,7 @@ function Hud.start()
 					Bus.fire("Sound", notice.sound)
 				end
 				UIKit.tween(card, 0.3, { Position = UDim2.new(0.5, 0, 0, y) }, Enum.EasingStyle.Back)
-				local left = if cost then 5 else 2
+				local left = if cost then 5 elseif notice.wide then 3.5 else 2
 				while left > 0 do
 					local passed = task.wait()
 					if not busy then -- time behind another screen does not count
@@ -486,6 +551,7 @@ function Hud.start()
 	-- Money and coins. Rewards that arrive behind another screen are played when it closes.
 	local shownMoney: number? = nil
 	local gotMoney, gotXp = 0, 0
+	local landing = 0 -- coins are in the air until this moment
 	local function flyCoins()
 		local from = Vector2.new(width / 2, height * 0.6)
 		local to = Vector2.new(width - margin - SIDE_WIDTH + 30, margin + 26)
@@ -527,8 +593,9 @@ function Hud.start()
 		if earned > 0 or xp > 0 then
 			gainRun += 1
 			local run = gainRun
-			gain.Text = if earned > 0
-				then string.format(STRINGS.reward, UIKit.money(earned), xp)
+			gain.Text = if earned > 0 and xp == 0
+				then string.format(STRINGS.money, UIKit.money(earned))
+				elseif earned > 0 then string.format(STRINGS.reward, UIKit.money(earned), xp)
 				else string.format(STRINGS.rewardXp, xp)
 			gain.TextTransparency = 0
 			gain.TextStrokeTransparency = 0.4
@@ -541,6 +608,7 @@ function Hud.start()
 		end
 		if earned > 0 then
 			local moving = not UIKit.reducedMotion()
+			landing = os.clock() + (if moving then 1.35 else 0)
 			if moving then
 				flyCoins()
 			end
@@ -550,20 +618,30 @@ function Hud.start()
 					coinIcon.Size = UDim2.fromOffset(34, 34)
 					UIKit.tween(coinIcon, 0.3, { Size = UDim2.fromOffset(28, 28) })
 				end
-				UIKit.count(moneyText, from, shownMoney or from, 0.6, UIKit.money)
+				UIKit.count(moneyText, from, shownMoney or from, 0.6, UIKit.moneyShort)
 			end)
-		elseif from ~= state.money or moneyText.Text == "" then
-			UIKit.count(moneyText, from, state.money, 0.4, UIKit.money)
+		elseif moneyText.Text == "" then
+			moneyText.Text = UIKit.moneyShort(state.money)
+		elseif from ~= state.money and os.clock() >= landing then
+			-- income runs through the whole second, so it never looks like steps
+			local calm = state.money > from and Economy.perSecond(state.upgrades) > 0
+			UIKit.count(moneyText, from, state.money, if calm then 0.9 else 0.4, UIKit.moneyShort)
 		end
 	end
 
 	-- The clock only moves through finished work, so the minutes run quickly to the new time.
 	local shownMinutes: number? = nil
+	local shownClock = ""
 	local clockRun = 0
 	local function drawClock(state: Types.State)
 		local data = state :: any -- older saves know nothing about the chip
 		local minutes = math.floor(tonumber(data.minutes) or 480)
 		local chipped, working = data.chip == true, data.clockedIn == true
+		local key = `{minutes} {chipped} {working} {data.day}`
+		if key == shownClock then
+			return
+		end
+		shownClock = key
 		dayText.Text = string.format(STRINGS.day, tonumber(data.day) or 1)
 		chipState.Text = if not chipped
 			then STRINGS.noChip
@@ -602,6 +680,35 @@ function Hud.start()
 	local shown: string? = nil
 	local shownTitle = ""
 	local shownLevel: number? = nil
+	local shownXp: number? = nil
+	local shownExtra, shownStreak = "", 0
+	local function drawExtra(state: Types.State)
+		local perSecond, streak = Economy.perSecond(state.upgrades), state.streak
+		local hot = streak >= 2
+		local key = `{perSecond} {if hot then streak else 0}`
+		if key ~= shownExtra then
+			shownExtra = key
+			extra.Visible = perSecond > 0 or hot
+			money.Size =
+				UDim2.fromOffset(SIDE_WIDTH, SIDE_HEIGHT + (if extra.Visible then EXTRA_HEIGHT else 0))
+			incomeText.Visible = perSecond > 0
+			incomeText.Text = string.format(STRINGS.perSecond, tostring(perSecond))
+			flame.Visible, streakText.Visible = hot, hot
+			if hot then
+				local factor = 1 + Economy.STREAK_STEP * math.min(streak, Economy.STREAK_MAX)
+				streakText.Text = string.format(STRINGS.streak, streak, Shop.times(factor))
+				-- stands at the right edge, or at the left when there is no income
+				local x = if perSecond > 0 then SIDE_WIDTH - 140 else 16
+				flame.Position = UDim2.fromOffset(x, 9)
+				streakText.Position = UDim2.fromOffset(x + 148, 4)
+				if streak > shownStreak and not UIKit.reducedMotion() then
+					flameScale.Scale = 1.8
+					UIKit.tween(flameScale, 0.5, { Scale = 1 }, Enum.EasingStyle.Back)
+				end
+			end
+		end
+		shownStreak = streak
+	end
 	local function render(state: Types.State)
 		local goal = Goals.current(state)
 		local step = goal.id
@@ -632,9 +739,12 @@ function Hud.start()
 			shown, shownTitle = step, goal.title
 		end
 		local now, into = Hud.level(state.xp)
-		levelText.Text = string.format(STRINGS.level, now)
-		xpText.Text = string.format("%d/%d", into, XP_PER_LEVEL)
-		setXp(into / XP_PER_LEVEL)
+		if shownXp ~= state.xp then
+			shownXp = state.xp
+			levelText.Text = string.format(STRINGS.level, now)
+			xpText.Text = string.format("%d/%d", into, XP_PER_LEVEL)
+			setXp(into / XP_PER_LEVEL)
+		end
 		if shownLevel and now > shownLevel then
 			notify({
 				text = string.format(STRINGS.levelUp, now),
@@ -645,10 +755,12 @@ function Hud.start()
 		end
 		shownLevel = now
 		drawClock(state)
-		local cost = Economy.laptopCost(state.laptop)
+		drawExtra(state)
 		laptopOpen = state.laptopOpen == true
 		drawChip()
-		badge.Visible = step == "BuyLaptop" or (state.laptop > 0 and cost ~= nil and state.money >= cost)
+		local buys = Shop.affordable(state)
+		badge.Visible = step == "BuyLaptop" or buys > 0
+		badgeText.Text = if buys > 0 then tostring(buys) else ""
 	end
 
 	Store.subscribe(function(state, effects)
@@ -658,6 +770,35 @@ function Hud.start()
 				gotXp += effect.xp
 			elseif effect.type == "ChipReceived" then
 				notify({ text = STRINGS.chipNew, icon = "chip", color = colors.white, sound = "correct" })
+			elseif effect.type == "DepartmentMet" then
+				local dept = Departments.get(effect.dept)
+				if dept then
+					notify({
+						text = string.format(STRINGS.met, dept.name),
+						icon = "chip",
+						color = colors.white,
+						sound = "done",
+						wide = 440,
+					})
+				end
+			elseif effect.type == "DepartmentPassed" then
+				local dept = Departments.get(effect.dept)
+				if dept then
+					notify({
+						text = string.format(STRINGS.passed, dept.name, dept.tool.name),
+						icon = "tool",
+						color = colors.green,
+						wide = 600,
+					})
+				end
+			elseif effect.type == "DayDone" then
+				gotMoney += effect.money
+				notify({
+					text = string.format(STRINGS.dayDone, effect.day, UIKit.money(effect.money)),
+					icon = "calendar",
+					color = colors.yellow,
+					wide = 440,
+				})
 			elseif effect.type == "LaptopLocked" then
 				showLocked()
 			elseif effect.type == "Jause" then
@@ -687,6 +828,12 @@ function Hud.start()
 		task.defer(playMoney) -- after a result screen had the chance to open
 	end)
 
+	function place()
+		local y = margin + money.Size.Y.Offset + 8
+		chip.Position = UDim2.new(1, -margin, 0, y)
+		gain.Position = UDim2.new(1, -margin - 8, 0, if chip.Visible then y + LAPTOP_HEIGHT + 4 else y)
+	end
+
 	Bus.on("UiBusy", function(on)
 		busy = on == true
 		gui.Enabled = not busy
@@ -701,9 +848,8 @@ function Hud.start()
 		margin = 24
 		badgeCard.Position = UDim2.fromOffset(margin, margin)
 		money.Position = UDim2.new(1, -margin, 0, margin)
-		gain.Position = UDim2.new(1, -margin - 8, 0, margin + SIDE_HEIGHT + 8)
 		task_.Position = UDim2.new(0.5, 0, 0, margin)
-		chip.Position = UDim2.new(1, -margin, 0, margin + SIDE_HEIGHT + 8)
+		place()
 		fitTask()
 	end)
 
@@ -725,8 +871,8 @@ function Hud.start()
 			title.Size = UDim2.new(1, if visible then -120 else -48, 0, 30)
 			-- a calm pulse while the phone is the next thing to use
 			if shown == "BuyLaptop" and gui.Enabled and not UIKit.reducedMotion() then
-				badge.Size = UDim2.fromOffset(26, 26)
-				UIKit.tween(badge, 0.24, { Size = UDim2.fromOffset(20, 20) })
+				badge.Size = UDim2.fromOffset(30, 30)
+				UIKit.tween(badge, 0.24, { Size = UDim2.fromOffset(24, 24) })
 			end
 			task.wait(0.25)
 		end
