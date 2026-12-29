@@ -8,7 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
-local Steps = require(Shared:WaitForChild("Steps"))
+local Goals = require(Shared:WaitForChild("Goals"))
 local Bus = require(script.Parent:WaitForChild("Bus"))
 local Store = require(script.Parent:WaitForChild("Store"))
 local UIKit = require(script.Parent:WaitForChild("UIKit"))
@@ -118,12 +118,19 @@ local function findTarget(id: string?): BasePart?
 	if id == nil then
 		return nil
 	end
+	-- several floors have a lift: take the nearest
+	local character = Players.LocalPlayer.Character
+	local here = if character then character:GetPivot().Position else Vector3.zero
+	local best: BasePart?, bestStuds = nil, math.huge
 	for _, anchor in CollectionService:GetTagged("Waypoint") do
 		if anchor:IsA("BasePart") and anchor:GetAttribute("Id") == id then
-			return anchor
+			local studs = (anchor.Position - here).Magnitude
+			if studs < bestStuds then
+				best, bestStuds = anchor, studs
+			end
 		end
 	end
-	return nil
+	return best
 end
 
 local function hideArrow(arrow: Arrow)
@@ -317,7 +324,7 @@ function Waypoints.start()
 	task.spawn(function()
 		while true do
 			local state = Store.get()
-			local wanted = findTarget(if state then Steps.waypointFor(state) else nil)
+			local wanted = findTarget(if state then Goals.current(state).waypoint else nil)
 			if wanted ~= target then
 				target = wanted
 				routeFor = nil

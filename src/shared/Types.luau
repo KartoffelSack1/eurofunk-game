@@ -19,7 +19,14 @@ export type PartId = "Frame" | "RackBody" | "Backbone" | "Top" | "Touchscreen" |
 export type CableId = "Uplink" | "Desk" | "Radio" | "Phone" | "VideoWall"
 export type DeviceId = "Radio" | "Phone"
 export type UnitId = "Fire" | "Ambulance" | "Police"
-export type Place = "EF1" | "Musterstadt"
+-- The floors of shared/Places.luau, and the customer
+export type Place = "EF1" | "Musterstadt" | "EF2Top" | "EF1First" | "EF8First" | "EF2Ground" | "EF1Top"
+export type TaskRecord = {
+	level: number, -- highest unlocked level 1..3
+	stars: number, -- best result 1..3
+	plays: number,
+}
+export type Running = { id: string, level: number, seed: number, startedAt: number }
 
 export type Trip = {
 	parts: { [string]: boolean }, -- PartId -> placed
@@ -52,6 +59,14 @@ export type State = {
 	laptopOpen: boolean, -- true = left unlocked, costs a round of Leberkäsjause
 	jausen: number, -- rounds paid so far
 	trip: Trip?,
+	met: { [string]: boolean }, -- department id -> has talked to the lead
+	passed: { [string]: boolean }, -- department id -> exam passed
+	tasks: { [string]: TaskRecord }, -- task id -> record, only after the first finished round
+	task: Running?, -- the task or exam being played
+	streak: number, -- finished tasks with 3 stars in a row
+	dayEarned: number, -- from tasks since the last ClockIn
+	upgrades: { [string]: number }, -- upgrade id -> level, without the laptop
+	incomeRest: number, -- part of a euro that passive income has not paid yet
 	settings: Settings,
 }
 -- type is one of the action names listed in docs/CONTRACT.md

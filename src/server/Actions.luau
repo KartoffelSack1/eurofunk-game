@@ -32,6 +32,10 @@ local FIELDS: { [string]: { [string]: string } } = {
 	LocateCall = { place = "string" },
 	SendUnit = { unit = "string" },
 	ReturnHome = {},
+	StartTask = { task = "string", level = "number" },
+	FinishTask = { task = "string", mistakes = "number" },
+	CancelTask = {},
+	TravelTo = { place = "string" },
 	SetSetting = { key = "string", value = "number|boolean" },
 }
 

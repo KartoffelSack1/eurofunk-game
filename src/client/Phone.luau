@@ -9,6 +9,7 @@ local Store = require(script.Parent.Store)
 local UIKit = require(script.Parent.UIKit)
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Economy = require(Shared:WaitForChild("Economy"))
+local Goals = require(Shared:WaitForChild("Goals"))
 local Steps = require(Shared:WaitForChild("Steps"))
 local Text = require(Shared:WaitForChild("Text"))
 local Types = require(Shared:WaitForChild("Types"))
@@ -1171,11 +1172,9 @@ function Phone.start()
 				else STRINGS.clockedOut,
 			tonumber(data.day) or 1
 		)
-		local trip = state.trip
-		local step: string = if state.step == "Done" and trip then Steps.ofTrip(trip) else state.step
-		local text = (Text.steps :: { [string]: any })[step] or { title = step, hint = "" }
-		widgetTitle.Text, widgetHint.Text = text.title, text.hint
-		nextApp = if step == "BuyLaptop" then "Upgrades" else "Tasks"
+		local goal = Goals.current(state)
+		widgetTitle.Text, widgetHint.Text = goal.title, goal.hint
+		nextApp = if goal.id == "BuyLaptop" then "Upgrades" else "Tasks"
 	end
 
 	local shownMoney: number? = nil

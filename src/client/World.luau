@@ -10,6 +10,7 @@ local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Economy = require(Shared:WaitForChild("Economy"))
+local Departments = require(Shared:WaitForChild("Departments"))
 local Game = require(Shared:WaitForChild("Game"))
 local Steps = require(Shared:WaitForChild("Steps"))
 local Text = require(Shared:WaitForChild("Text"))
@@ -196,15 +197,76 @@ local function addPrompt(
 	return prompt
 end
 
+-- The anchors of the departments and lifts are all alike: "Lift", "Talk:<lead>" and "Task:<task or exam id>".
+local function learnAction(action: string)
+	if USEFUL[action] then
+		return
+	end
+	local npc = string.match(action, "^Talk:(.+)$")
+	local task_ = string.match(action, "^Task:(.+)$")
+	if action == "Lift" then
+		USEFUL.Lift = function(state)
+			return state.step == "Done" and state.trip == nil
+		end
+		RUN.Lift = function()
+			Bus.fire("OpenLift")
+		end
+	elseif npc then
+		for _, dept in Departments.list do
+			if dept.lead == npc then
+				USEFUL[action] = function(state)
+					local now = Departments.current(state)
+					return now ~= nil
+						and now.id == dept.id
+						and state.place == dept.place
+						and not state.met[dept.id]
+				end
+			end
+		end
+	elseif task_ and Departments.of(task_) then
+		local dept = Departments.of(task_) :: Departments.Department
+		USEFUL[action] = function(state)
+			return state.place == dept.place
+				and Departments.isOpen(state, dept.id)
+				and state.met[dept.id] == true
+		end
+		RUN[action] = function()
+			Bus.fire("OpenTask", task_)
+		end
+	end
+end
+
+local function actionText(action: string): string?
+	local job = Departments.task(string.match(action, "^Task:(.+)$"))
+	local exam = Departments.exam(string.match(action, "^Task:(.+)$"))
+	if job then
+		return job.name
+	elseif exam then
+		return "Exam: " .. exam.name
+	end
+	for _, dept in Departments.list do
+		if action == "Talk:" .. dept.lead then
+			return Text.prompts[action] or `Talk to the {dept.leadName}`
+		end
+	end
+	return nil
+end
+
 local function addInteract(anchor: Instance)
 	local action = anchor:GetAttribute("Action")
+	if type(action) == "string" then
+		learnAction(action)
+	end
 	local useful = if type(action) == "string" then USEFUL[action] else nil
 	if type(action) ~= "string" or useful == nil then
 		warn("[eurofunk] World: unknown Interact action", action, anchor:GetFullName())
 		return
 	end
 	local key = anchor:GetAttribute("Prompt")
-	local text = (if type(key) == "string" then Text.prompts[key] else nil) or Text.prompts[action] or action
+	local text = (if type(key) == "string" then Text.prompts[key] else nil)
+		or Text.prompts[action]
+		or actionText(action)
+		or action
 	local npc = string.match(action, "^Talk:(.+)$")
 	local prompt = addPrompt(anchor, text, PROMPT_DISTANCE, useful, function()
 		if npc then

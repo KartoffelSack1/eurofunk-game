@@ -1,0 +1,92 @@
+--!strict
+-- Multimedia Solutions: video walls, picture sources and displays.
+return {
+	id = "MSol",
+	name = "Multimedia Solutions",
+	place = "EF2Top",
+	lead = "MSolLead",
+	leadName = "M-Sol lead",
+	goal = "The M-Sol lead waits in the studio on the top floor of EF2.",
+	tasks = {
+		{
+			id = "WallBuilder",
+			name = "Wall Builder",
+			short = "Build a video wall, panel by panel.",
+			how = {
+				"Every panel shows one piece of the picture.",
+				"Put each one where it belongs and turn it the right way up.",
+				"When the wall is full, it wakes up.",
+			},
+			keys = { { "Mouse", "Drag a panel" }, { "R", "Turn it" } },
+			levels = { "Small wall", "Control room wall", "Giant wall" },
+			pay = 60,
+			minutes = 45,
+			minSeconds = 6,
+			three = 0,
+			two = 3,
+		},
+		{
+			id = "SignalSwitcher",
+			name = "Signal Switcher",
+			short = "Bring the right picture to the right screen.",
+			how = {
+				"The control room calls out what it needs.",
+				"Pick a source, then the screen that should show it.",
+				"Be quick: every wish has its own clock.",
+			},
+			keys = { { "Mouse", "Source, then screen" }, { "1-6", "Pick a source" } },
+			levels = { "Quiet shift", "Busy evening", "Storm night" },
+			pay = 60,
+			minutes = 45,
+			minSeconds = 10,
+			three = 1,
+			two = 4,
+		},
+		{
+			id = "StationDisplay",
+			name = "Station Display",
+			short = "Set up the big display in the fire station.",
+			how = {
+				"The crew has only seconds to look at the display.",
+				"Read the alarm and build the picture they need.",
+				"Then run beside them and see if they find their way.",
+			},
+			keys = { { "Mouse", "Pick and place" }, { "Space", "Send it" } },
+			levels = { "One engine", "Three engines", "Whole station" },
+			pay = 60,
+			minutes = 45,
+			minSeconds = 10,
+			three = 1,
+			two = 4,
+		},
+	},
+	exam = {
+		id = "ExamMSol",
+		name = "The big opening",
+		story = {
+			"In ten minutes the guests arrive and the wall is still dark.",
+			"Build the wall, switch the pictures, set up the display.",
+			"Nobody has to know how close it was.",
+		},
+		parts = { "WallBuilder", "SignalSwitcher", "StationDisplay" },
+		fail = 9,
+		pay = 400,
+	},
+	tool = {
+		name = "Magnetic Gloves",
+		info = "Things snap into place from further away. All tasks pay +10%.",
+	},
+	dialog = {
+		MSolLead = {
+			{
+				"Hoi! Welcome to Multimedia Solutions.",
+				"If it is big, flat and shines, it is ours.",
+				"Three jobs: build the wall, switch the pictures, set up the station display.",
+				"Collect 5 stars and you may do the opening with me.",
+			},
+			{ "A video wall has two states. Perfect, or everybody sees it." },
+			{ "Please no fingerprints on the panels. I count them." },
+		},
+	},
+	npcRoles = { MSolLead = "M-Sol lead" },
+}

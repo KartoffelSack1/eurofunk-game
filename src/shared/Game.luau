@@ -1,6 +1,8 @@
 --!strict
 -- Pure game rules: state + action -> new state + effects. Never mutates, never errors on junk.
+local Departments = require("./Departments")
 local Economy = require("./Economy")
+local Places = require("./Places")
 local Steps = require("./Steps")
 local Types = require("./Types")
 
@@ -13,7 +15,7 @@ type Effect = Types.Effect
 type Handler = (state: State, action: Action, now: number, effects: { Effect }) -> boolean
 
 local Game = {}
-Game.VERSION = 3
+Game.VERSION = 4
 
 local CALL_PLACE = "OldOak"
 local CALL_UNIT = "Fire"
@@ -40,6 +42,14 @@ function Game.new(): State
 		laptopOpen = false,
 		jausen = 0,
 		trip = nil,
+		met = {},
+		passed = {},
+		tasks = {},
+		task = nil,
+		streak = 0,
+		dayEarned = 0,
+		upgrades = {},
+		incomeRest = 0,
 		settings = { music = 0.5, sfx = 0.8, reducedMotion = false },
 	}
 end
@@ -129,6 +139,13 @@ function handlers.Talk(state, action, _now, effects)
 		leave(state, "GoComSol", effects)
 		return true
 	end
+	local dept = Departments.current(state)
+	if dept and dept.lead == action.npc and dept.place == state.place and not state.met[dept.id] then
+		state.met = table.clone(state.met)
+		state.met[dept.id] = true
+		emit(effects, { type = "DepartmentMet", dept = dept.id })
+		return true
+	end
 	return false
 end
 
@@ -144,6 +161,7 @@ function handlers.ClockIn(state, _action, _now, effects)
 	end
 	state.clockedIn = true
 	state.minutes = Economy.DAY_START
+	state.dayEarned = 0
 	leave(state, "ClockIn", effects)
 	return true
 end
@@ -163,8 +181,9 @@ function handlers.ClockOut(state, _action, _now, effects)
 	end
 	stopDeskFit(state)
 	state.clockedIn = false
-	state.money += Economy.DAY_BONUS
-	emit(effects, { type = "DayDone", day = state.day, money = Economy.DAY_BONUS })
+	local bonus = Economy.DAY_BONUS + math.floor(state.dayEarned * Economy.DAY_SHARE)
+	state.money += bonus
+	emit(effects, { type = "DayDone", day = state.day, money = bonus })
 	leave(state, "ClockOut", effects)
 	return true
 end
@@ -216,9 +235,42 @@ function handlers.CancelDeskFit(state)
 	return true
 end
 
+-- Everything that can be bought except the laptop.
+function Game.upgradeOpen(state: State, id: string): boolean
+	local upgrade = Economy.upgrade(id)
+	if upgrade == nil then
+		return false
+	end
+	local passed = 0
+	for _, dept in Departments.list do
+		passed += if Departments.isPassed(state, dept.id) then 1 else 0
+	end
+	return passed >= upgrade.opensAt
+end
+
+local function buyOther(state: State, action: Action, effects: { Effect }): boolean
+	if Economy.upgrade(action.id) == nil or not Game.upgradeOpen(state, action.id) then
+		return false
+	end
+	local level = state.upgrades[action.id] or 0
+	local cost = Economy.upgradeCost(action.id, level)
+	if cost == nil then
+		return false
+	end
+	if state.money < cost then
+		emit(effects, { type = "NotEnough", need = cost })
+		return false
+	end
+	state.money -= cost
+	state.upgrades = table.clone(state.upgrades)
+	state.upgrades[action.id] = level + 1
+	emit(effects, { type = "UpgradeBought", id = action.id, level = level + 1 })
+	return true
+end
+
 function handlers.BuyUpgrade(state, action, _now, effects)
 	if action.id ~= "Laptop" then
-		return false
+		return buyOther(state, action, effects)
 	end
 	local cost = Economy.laptopCost(state.laptop)
 	if cost == nil then
@@ -398,6 +450,197 @@ function handlers.ReturnHome(state, _action, _now, effects)
 	return true
 end
 
+-- Department tasks ---------------------------------------------------------------------------
+
+-- What every task pays at the moment, as a factor. Also used by the screens.
+function Game.bonus(state: State, taskId: string?): number
+	local tools = 0
+	for _ in Departments.tools(state) do
+		tools += 1
+	end
+	return Economy.bonus({
+		laptop = state.laptop,
+		certificates = state.upgrades.Certificates or 0,
+		tools = tools,
+		streak = state.streak,
+		rush = taskId ~= nil and Departments.rush(state) == taskId,
+	})
+end
+
+-- Why a task or exam cannot start right now, or nil when it can.
+export type Refusal = "Busy" | "Locked" | "Elsewhere" | "ClockIn" | "MeetLead" | "Stars" | "Level"
+function Game.taskRefusal(state: State, id: any, level: any): Refusal?
+	local dept = Departments.of(id)
+	if dept == nil or not Departments.isOpen(state, dept.id) then
+		return "Locked"
+	elseif state.trip or state.task then
+		return "Busy"
+	elseif state.place ~= dept.place then
+		return "Elsewhere"
+	elseif not state.clockedIn then
+		return "ClockIn"
+	elseif not state.met[dept.id] and dept.id ~= "ComSol" then
+		return "MeetLead"
+	elseif Departments.exam(id) then
+		return if Departments.examOpen(state, dept.id) then nil else "Stars"
+	elseif not isWhole(level, 1, Departments.level(state, id)) then
+		return "Level"
+	end
+	return nil
+end
+
+function handlers.StartTask(state, action, now, effects)
+	local refusal = Game.taskRefusal(state, action.task, action.level)
+	if refusal then
+		emit(effects, { type = "TaskRefused", task = action.task, why = refusal })
+		return false
+	end
+	stopDeskFit(state)
+	local level = if Departments.exam(action.task) then 2 else action.level
+	local seed = math.floor(now * 1000) % 2147483647
+	state.task = { id = action.task, level = level, seed = seed, startedAt = now }
+	emit(effects, { type = "TaskStarted", task = action.task, level = level, seed = seed })
+	return true
+end
+
+function handlers.CancelTask(state)
+	if state.task == nil then
+		return false
+	end
+	state.task = nil
+	return true
+end
+
+function handlers.FinishTask(state, action, now, effects)
+	local running = state.task
+	if
+		running == nil
+		or action.task ~= running.id
+		or not isWhole(action.mistakes, 0, Economy.MAX_TASK_MISTAKES)
+	then
+		return false
+	end
+	local dept = Departments.of(running.id) :: Departments.Department
+	local exam = Departments.exam(running.id)
+	local job = Departments.task(running.id)
+	local least = 0
+	if exam then
+		for _, id in exam.parts do
+			least += (Departments.task(id) :: Departments.Task).minSeconds
+		end
+	elseif job then
+		least = job.minSeconds
+	end
+	if now - running.startedAt < least then
+		return false
+	end
+	state.task = nil
+	-- the Backup Line of Com-Sol forgives the first mistake
+	local mistakes = if Departments.tools(state).ComSol
+		then math.max(action.mistakes - 1, 0)
+		else action.mistakes
+
+	if exam then
+		spend(state, Economy.EXAM_MINUTES)
+		if mistakes > exam.fail then
+			state.streak = 0
+			emit(effects, { type = "TaskFailed", task = exam.id, mistakes = mistakes, allowed = exam.fail })
+			return true
+		end
+		local first = not Departments.isPassed(state, dept.id)
+		local stars = Economy.taskStars(mistakes, exam.fail // 3, exam.fail * 2 // 3)
+		local pay = Economy.taskPay(exam.pay, 1, stars, Game.bonus(state, nil))
+		state.dayEarned += pay
+		reward(state, pay, if first then Economy.EXAM_XP else Economy.TASK_XP, "Exam", effects)
+		emit(effects, {
+			type = "TaskDone",
+			task = exam.id,
+			level = 2,
+			stars = stars,
+			mistakes = mistakes,
+			money = pay,
+			xp = if first then Economy.EXAM_XP else Economy.TASK_XP,
+			best = first,
+			streak = state.streak,
+			rush = false,
+		})
+		if first then
+			state.passed = table.clone(state.passed)
+			state.passed[dept.id] = true
+			local after = Departments.current(state)
+			emit(
+				effects,
+				{ type = "DepartmentPassed", dept = dept.id, next = if after then after.id else nil }
+			)
+		end
+		return true
+	end
+
+	local task = job :: Departments.Task
+	local stars = Economy.taskStars(mistakes, task.three, task.two)
+	local rush = Departments.rush(state) == task.id
+	local pay = Economy.taskPay(task.pay, running.level, stars, Game.bonus(state, task.id))
+	local before = state.tasks[task.id]
+	local record = if before then table.clone(before) else { level = 1, stars = 0, plays = 0 }
+	local opened: number? = nil
+	if running.level == record.level and record.level < Economy.MAX_TASK_LEVEL then
+		record.level += 1
+		opened = record.level
+	end
+	local best = stars > record.stars
+	record.stars = math.max(record.stars, stars)
+	record.plays += 1
+	state.tasks = table.clone(state.tasks)
+	state.tasks[task.id] = record
+	state.streak = if stars == 3 then state.streak + 1 else 0
+	state.dayEarned += pay
+	spend(state, task.minutes)
+	reward(state, pay, Economy.TASK_XP * running.level, "Task", effects)
+	emit(effects, {
+		type = "TaskDone",
+		task = task.id,
+		level = running.level,
+		stars = stars,
+		mistakes = mistakes,
+		money = pay,
+		xp = Economy.TASK_XP * running.level,
+		best = best,
+		opened = opened,
+		streak = state.streak,
+		rush = rush,
+	})
+	return true
+end
+
+-- The lift between the floors. Whoever leaves the laptop open pays the Jause here too.
+function handlers.TravelTo(state, action, _now, effects)
+	if state.trip or state.place == action.place or not Places.isOpen(state, action.place) then
+		return false
+	end
+	stopDeskFit(state)
+	state.task = nil
+	if state.place == "EF1" then
+		jause(state, effects)
+	end
+	state.place = action.place
+	emit(effects, { type = "Teleport", to = action.place, lift = true })
+	return true
+end
+
+-- Passive income. Called by the server only, never by a client. Returns the same state when nothing was paid.
+function Game.earn(state: State, seconds: number): State
+	local rate = Economy.perSecond(state.upgrades)
+	if rate <= 0 or not isFinite(seconds) or seconds <= 0 then
+		return state
+	end
+	local copy = table.clone(state)
+	local total = state.incomeRest + rate * seconds
+	local paid = math.floor(total)
+	copy.money += paid
+	copy.incomeRest = total - paid
+	return copy
+end
+
 function handlers.SetSetting(state, action)
 	local settings = table.clone(state.settings)
 	local value = action.value
@@ -436,8 +679,10 @@ function Game.door(state: State, access: any, room: any, leaving: boolean): Door
 	elseif access == "Department" then
 		if not state.chip then
 			return "NoChip"
-		elseif state.place ~= "EF1" then
+		elseif state.place == "Musterstadt" then
 			return "Chip" -- on a trip the customer has prepared everything
+		elseif Departments.get(room) and room ~= "ComSol" then
+			return if Departments.isOpen(state, room) then "Chip" else "Unknown"
 		end
 		local known = type(room) == "string"
 			and TEAM_DOORS[room]
@@ -575,6 +820,35 @@ function Game.restore(saved: any): State
 			raw = migrate(raw)
 		end
 	end
+
+	-- version 4: departments. Everything new starts empty, so no migration is needed.
+	for _, dept in Departments.list do
+		if type(raw.met) == "table" and raw.met[dept.id] == true then
+			state.met[dept.id] = true
+		end
+		if type(raw.passed) == "table" and raw.passed[dept.id] == true then
+			state.passed[dept.id] = true
+			state.met[dept.id] = true
+		end
+		for _, job in dept.tasks do
+			local record = if type(raw.tasks) == "table" then raw.tasks[job.id] else nil
+			if type(record) == "table" then
+				state.tasks[job.id] = {
+					level = wholeOr(record.level, 1, Economy.MAX_TASK_LEVEL, 1),
+					stars = wholeOr(record.stars, 1, 3, 1),
+					plays = wholeOr(record.plays, 1, 2 ^ 53, 1),
+				}
+			end
+		end
+	end
+	for _, upgrade in Economy.upgrades do
+		local level = if type(raw.upgrades) == "table" then raw.upgrades[upgrade.id] else nil
+		if isWhole(level, 1, upgrade.max) then
+			state.upgrades[upgrade.id] = level
+		end
+	end
+	state.streak = wholeOr(raw.streak, 0, 2 ^ 53, 0)
+	state.dayEarned = wholeOr(raw.dayEarned, 0, 2 ^ 53, 0)
 
 	state.money = wholeOr(raw.money, 0, 2 ^ 53, 0)
 	state.xp = wholeOr(raw.xp, 0, 2 ^ 53, 0)

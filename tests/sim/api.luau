@@ -5,7 +5,14 @@ local process = require("@lune/process")
 local PATH = process.env.ROBLOX_TYPES or "/home/user/tools/types/globalTypes.d.luau"
 
 export type Member = { kind: "p" | "e" | "f", type: string, deprecated: boolean }
-export type Class = { name: string, parent: string?, own: { [string]: Member }, all: { [string]: Member }?, chain: { [string]: boolean }?, methods: { [string]: any } }
+export type Class = {
+	name: string,
+	parent: string?,
+	own: { [string]: Member },
+	all: { [string]: Member }?,
+	chain: { [string]: boolean }?,
+	methods: { [string]: any },
+}
 
 local classes: { [string]: Class } = {}
 do
@@ -15,7 +22,8 @@ do
 		if current == nil then
 			local name, rest = string.match(line, "^declare extern type ([%w_]+)(.*) with")
 			if name then
-				current = { name = name, parent = string.match(rest, "extends ([%w_]+)"), own = {}, methods = {} }
+				current =
+					{ name = name, parent = string.match(rest, "extends ([%w_]+)"), own = {}, methods = {} }
 				classes[name] = current :: Class
 				deprecated = false
 			end

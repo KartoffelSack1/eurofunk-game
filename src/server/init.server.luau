@@ -5,6 +5,9 @@ local RunService = game:GetService("RunService")
 local Remotes = require(script.Remotes) -- first, so clients find the remotes at once
 local PlayerData = require(script.PlayerData)
 local Actions = require(script.Actions)
+local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local Economy = require(Shared:WaitForChild("Economy"))
+local Game = require(Shared:WaitForChild("Game"))
 
 -- EF1 is the normal SpawnLocation; only a player who is on a trip has to be moved.
 local function placeCharacter(player: Player, character: Model)
@@ -38,6 +41,31 @@ Players.PlayerAdded:Connect(onJoin)
 Players.PlayerRemoving:Connect(function(player)
 	PlayerData.release(player)
 	Actions.forget(player)
+end)
+-- Once a second: passive income, and the walking speed that the coffee machine gives.
+task.spawn(function()
+	local last = os.clock()
+	while true do
+		task.wait(1)
+		local seconds = os.clock() - last
+		last += seconds
+		for _, player in Players:GetPlayers() do
+			local state = PlayerData.get(player)
+			if state == nil then
+				continue
+			end
+			local richer = Game.earn(state, seconds)
+			if richer ~= state then
+				PlayerData.set(player, richer)
+				Remotes.State:FireClient(player, richer, {})
+			end
+			local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+			local speed = Economy.walkSpeed(state.upgrades)
+			if humanoid and humanoid.WalkSpeed ~= speed and humanoid.WalkSpeed > 0 then
+				humanoid.WalkSpeed = speed
+			end
+		end
+	end
 end)
 for _, player in Players:GetPlayers() do
 	task.spawn(onJoin, player)

@@ -6,6 +6,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Departments = require(Shared:WaitForChild("Departments"))
 local Steps = require(Shared:WaitForChild("Steps"))
 local Text = require(Shared:WaitForChild("Text"))
 local Types = require(Shared:WaitForChild("Types"))
@@ -23,6 +24,25 @@ local LETTERS_PER_SECOND = 45
 local WIDTH, HEIGHT = 840, 192
 local PICTURE = 160
 local MARGIN = 32
+-- The first talk with a department lead is over when the lead is met; then the others take turns.
+local function leadOf(id: string): Departments.Department?
+	for _, dept in Departments.list do
+		if dept.lead == id then
+			return dept
+		end
+	end
+	return nil
+end
+
+local function deptLines(id: string): { { string } }?
+	for _, dept in Departments.list do
+		if dept.dialog[id] then
+			return dept.dialog[id]
+		end
+	end
+	return nil
+end
+
 local ACTION = "DialogNext"
 local INTRO: { [string]: string } = { FrontDesk = "MeetFrontDesk", ComSolLead = "GoComSol" }
 
@@ -47,13 +67,20 @@ local function pickLines(id: string, state: Types.State): Lines?
 	if id == "Flurfunk" then
 		return { Text.flurfunk[state.flurfunkHeard % #Text.flurfunk + 1] }
 	end
-	local all = (Text.dialog :: { [string]: { Lines } })[id]
+	local all = (Text.dialog :: { [string]: { Lines } })[id] or deptLines(id)
 	if all == nil or #all == 0 then
 		return nil
 	end
 	local intro = INTRO[id]
 	if intro and (Steps.index(state.step) or 0) <= (Steps.index(intro) or 0) then
 		return all[1]
+	end
+	local lead = leadOf(id)
+	if lead and lead.id ~= "ComSol" then
+		if not state.met[lead.id] or #all == 1 then
+			return all[1]
+		end
+		intro = id
 	end
 	local done = (Text.dialogDone :: { [string]: { Lines } })[id]
 	local choices: { Lines } = {}

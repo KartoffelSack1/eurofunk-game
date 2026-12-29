@@ -10,6 +10,7 @@ local Store = require(script.Parent.Store)
 local UIKit = require(script.Parent.UIKit)
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Economy = require(Shared:WaitForChild("Economy"))
+local Goals = require(Shared:WaitForChild("Goals"))
 local Steps = require(Shared:WaitForChild("Steps"))
 local Text = require(Shared:WaitForChild("Text"))
 local Types = require(Shared:WaitForChild("Types"))
@@ -54,23 +55,17 @@ function Hud.level(xp: number): (number, number)
 	return math.floor(xp / XP_PER_LEVEL) + 1, xp % XP_PER_LEVEL
 end
 
--- On a repeat trip the story step stays "Done", so show what the trip needs instead.
-local function shownStep(state: Types.State): Types.StepId
-	local trip = state.trip
-	return if state.step == "Done" and trip then Steps.ofTrip(trip) else state.step
-end
-
-local function waypointPosition(id: string): Vector3?
+local function waypointPosition(id: string, from: Vector3): Vector3?
+	local best: Vector3?, bestStuds = nil, math.huge
 	for _, anchor in CollectionService:GetTagged("Waypoint") do
 		if anchor:IsA("BasePart") and anchor:GetAttribute("Id") == id then
-			return anchor.Position
+			local studs = (anchor.Position - from).Magnitude
+			if studs < bestStuds then
+				best, bestStuds = anchor.Position, studs
+			end
 		end
 	end
-	return nil
-end
-
-local function stepText(step: string): { title: string, hint: string }
-	return (Text.steps :: { [string]: any })[step] or { title = step, hint = "" }
+	return best
 end
 
 -- A Leberkässemmel, 104 x 88, drawn from frames.
@@ -604,16 +599,21 @@ function Hud.start()
 	end
 
 	-- State
-	local shown: Types.StepId? = nil
+	local shown: string? = nil
+	local shownTitle = ""
 	local shownLevel: number? = nil
 	local function render(state: Types.State)
-		local step = shownStep(state)
-		if step ~= shown then
-			local text = stepText(step)
-			title.Text = text.title
-			hint.Text = text.hint
+		local goal = Goals.current(state)
+		local step = goal.id
+		if step == shown and hint.Text ~= goal.hint then
+			hint.Text = goal.hint -- the lift moved the player
 			fitTask()
-			if shown and shown ~= "Done" then
+		end
+		if step ~= shown then
+			title.Text = goal.title
+			hint.Text = goal.hint
+			fitTask()
+			if shown and shown ~= "Done" and shown ~= "NewDay" and Steps.index(shown) then
 				-- only the newest finished task matters
 				for index = #notices, 1, -1 do
 					if notices[index].icon == "check" then
@@ -621,7 +621,7 @@ function Hud.start()
 					end
 				end
 				notify({
-					text = string.format(STRINGS.done, stepText(shown).title),
+					text = string.format(STRINGS.done, shownTitle),
 					icon = "check",
 					color = colors.green,
 					sound = "done",
@@ -629,7 +629,7 @@ function Hud.start()
 				task_.BackgroundColor3 = colors.red
 				UIKit.tween(task_, 0.8, { BackgroundColor3 = colors.card })
 			end
-			shown = step
+			shown, shownTitle = step, goal.title
 		end
 		local now, into = Hud.level(state.xp)
 		levelText.Text = string.format(STRINGS.level, now)
@@ -711,8 +711,10 @@ function Hud.start()
 		while true do
 			local state = Store.get()
 			local character = Players.LocalPlayer.Character
-			local id = if state then Steps.waypointFor(state) else nil
-			local target = if id then waypointPosition(id) else nil
+			local id = if state then Goals.current(state).waypoint else nil
+			local target = if id and character
+				then waypointPosition(id, character:GetPivot().Position)
+				else nil
 			local visible = false
 			if target and character then
 				local studs = (character:GetPivot().Position - target).Magnitude

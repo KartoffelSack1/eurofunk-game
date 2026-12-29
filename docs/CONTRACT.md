@@ -91,3 +91,23 @@ Shared desk model: `build/lib/edesk.luau`, API `edesk.build(cf, parent, opts?) -
 - Sound keys added: beep, buzz, clock.
 - Extra anchors: `VanSpot` (Id Musterstadt, where the van stands), `CatSpot` (Id OldOak). `LedBlink` parts carry `Rate`. Bus event `DoorsReady`. The garage counts as a Department door. ClockOut needs some work done first.
 - The van comes from the surroundings thread (Model ef_van: Root, Body, Branding, wheels). Maps are binary `.rbxm`; use `FontFace`, never `Font`, in map scripts.
+
+## Departments (after the story day)
+Data: `shared/Departments.luau` (order, stars, exam rules, tools, rush task) with one file per department in `shared/depts/`; floors in `shared/Places.luau`;
+next goal in words and waypoint: `shared/Goals.luau` (HUD, phone and waypoints use only this).
+- Flow in a department: clock in -> lift -> talk to the lead (`Talk{npc}`, effect `DepartmentMet{dept}`) -> three tasks, each 3 levels and 1 to 3 stars -> exam from 5 of 9 stars -> tool, next department. Everything open stays playable.
+- Actions: `StartTask{task, level}` (task or exam id), `FinishTask{task, mistakes}`, `CancelTask`, `TravelTo{place}`, `BuyUpgrade{id}` (ids in `Economy.upgrades`).
+- Effects: `TaskStarted{task, level, seed}`, `TaskRefused{task, why}` (Busy, Locked, Elsewhere, ClockIn, MeetLead, Stars, Level), `TaskDone{task, level, stars, mistakes, money, xp, best, opened?, streak, rush}`, `TaskFailed{task, mistakes, allowed}` (exam only), `DepartmentPassed{dept, next?}`, `Teleport{to, lift = true}`. `Reward` comes with every TaskDone.
+- State: `met`, `passed`, `tasks[id] = {level, stars, plays}`, `task` (running), `streak`, `dayEarned`, `upgrades`. `Game.bonus(state, taskId?)` = pay factor, `Game.taskRefusal(state, id, level)`, `Game.upgradeOpen(state, id)`, `Economy.perSecond(upgrades)`.
+
+### Map of a department floor
+One script `build/maps/<place>.luau` -> `assets/maps/<Place>.rbxm`, model name = place id, entrance (lift) at x = `Places` x in studs, floor top y = 0. Anchors:
+`Spawn` Id = place (in front of the lift, looking into the floor); `Waypoint` Id = `Lift`, department ids, task ids, exam ids; `Interact` Action = `Lift`, `Talk:<lead id>`, `Task:<task or exam id>`;
+`NPC` Id = lead id and `<Dept>Mate1`, `<Dept>Mate2`; `Ambience`; doors as in EF1 (`Access` Department with `Id` = department id, Inside, `LockedDoor`).
+Each task has a **station**: a Model tagged `Station`, attribute `Id` = task id, with an invisible Part `View` (camera position and look direction, -Z forward, FOV 50) and, if the task is played in 3D, an invisible Part `Board` (the play surface, Front face to the camera; the task module builds its movable things there itself).
+
+### TaskHost and task modules
+`src/client/TaskHost.luau` listens to Bus `OpenTask(id)`. It alone talks to the server and owns: briefing card (story, how to, keys, level choice, best stars, what it pays now with streak and rush), 3-2-1 start, frame around the game (title, progress, mistakes left for each star, status line, combo, leave), camera, freezing the player, result card (stars one after the other, money counting up, "Again", "Next level", "Back"), exams (parts one after the other at level 2, mistakes added up, short title card between them), cleanup on leave, death or error.
+A task is `src/client/tasks/<TaskId>.luau` with pure rules in `src/shared/tasks/<TaskId>Logic.luau` (test `tests/tasks/<TaskId>.luau`), returns `{ play = function(ctx) end }`; `play` sets everything up and returns at once. `ctx` (type `TaskCtx.Ctx` in `src/client/TaskCtx.luau`):
+see that file, it is the whole API. Rules for tasks: always solvable, all randomness from `ctx.random`, no waiting loops without `ctx.alive()`, no timers that punish slow reading at level 1, level 3 really different from level 1 (a new twist, not just more), 40 to 90 seconds a round, one satisfying final moment (the wall lights up).
+Robot: `tests/sim/tasks/<TaskId>.luau` plays the task through real mouse and key input in the fake Roblox.

@@ -1,0 +1,55 @@
+--!strict
+-- The floors a player can stand on, for the lift. Each one is its own map at its own x position (studs).
+local Departments = require("./Departments")
+local Types = require("./Types")
+
+export type Place = { id: string, building: string, floor: string, name: string, info: string, x: number }
+
+local Places = {}
+
+local list: { Place } = {
+	{
+		id = "EF1",
+		building = "EF1",
+		floor = "Ground floor",
+		name = "Lobby and Com-Sol",
+		info = "Front desk, Com-Sol, garage",
+		x = 0,
+	},
+	{
+		id = "EF2Top",
+		building = "EF2",
+		floor = "Top floor",
+		name = "Multimedia and IT Solutions",
+		info = "M-Sol studio, IT-Sol, Piazza",
+		x = 4000,
+	},
+}
+Places.list = list
+
+local byId: { [string]: Place } = {}
+for _, place in list do
+	byId[place.id] = place
+end
+
+function Places.get(id: any): Place?
+	return if type(id) == "string" then byId[id] else nil
+end
+
+-- A floor opens together with the first department on it. The ground floor is always open.
+function Places.isOpen(state: Types.State, id: any): boolean
+	if id == "EF1" then
+		return true
+	end
+	if Places.get(id) == nil then
+		return false
+	end
+	for _, dept in Departments.list do
+		if dept.place == id and Departments.isOpen(state, dept.id) then
+			return true
+		end
+	end
+	return false
+end
+
+return Places

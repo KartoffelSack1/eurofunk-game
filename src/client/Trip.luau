@@ -385,7 +385,7 @@ function Trip.start()
 	Store.subscribe(function(state, effects)
 		for _, effect in effects do
 			-- somebody else sent the action: show the drive all the same
-			if effect.type == "Teleport" and not riding then
+			if effect.type == "Teleport" and not effect.lift and not riding then
 				ride(if effect.to == "Musterstadt" then "out" else "home", nil)
 			end
 		end
