@@ -83,6 +83,7 @@ local CABLES = { "Uplink", "Desk", "Radio", "Phone", "VideoWall" }
 -- Every row of the step table: the actions that leave the step, and its waypoint.
 local STORY: { { id: string, waypoint: string?, actions: { any } } } = {
 	{ id = "MeetFrontDesk", waypoint = "FrontDesk", actions = { { type = "Talk", npc = "FrontDesk" } } },
+	{ id = "ClockIn", waypoint = "TimeClock", actions = { { type = "ClockIn" } } },
 	{ id = "GoComSol", waypoint = "ComSol", actions = { { type = "Talk", npc = "ComSolLead" } } },
 	{
 		id = "DeskFit",
@@ -115,13 +116,14 @@ local STORY: { { id: string, waypoint: string?, actions: { any } } } = {
 		},
 	},
 	{ id = "GoHome", waypoint = "VanMusterstadt", actions = { { type = "ReturnHome" } } },
+	{ id = "ClockOut", waypoint = "TimeClock", actions = { { type = "ClockOut" } } },
 	{ id = "Done", actions = {} },
 }
 for _, part in PARTS do
-	table.insert(STORY[7].actions, { type = "PlacePart", part = part })
+	table.insert(STORY[8].actions, { type = "PlacePart", part = part })
 end
 for _, cable in CABLES do
-	table.insert(STORY[8].actions, { type = "PatchCable", cable = cable, port = cable })
+	table.insert(STORY[9].actions, { type = "PatchCable", cable = cable, port = cable })
 end
 
 local JUNK: { any } =
@@ -138,7 +140,16 @@ local FIELDS: { [string]: { string } } = {
 	SendUnit = { "unit" },
 	SetSetting = { "key", "value" },
 }
-local NO_FIELDS = { "CancelDeskFit", "LockLaptop", "HearFlurfunk", "AcceptTrip", "AnswerCall", "ReturnHome" }
+local NO_FIELDS = {
+	"ClockIn",
+	"ClockOut",
+	"CancelDeskFit",
+	"LockLaptop",
+	"HearFlurfunk",
+	"AcceptTrip",
+	"AnswerCall",
+	"ReturnHome",
+}
 
 -- Story, step by step
 local at: { [string]: State } = {}
@@ -166,7 +177,13 @@ for index, row in STORY do
 	end
 end
 equal("Done stays", Steps.next("Done"), "Done")
-equal("money after the story", state.money, 300)
+equal("money after the story", state.money, 310) -- 15 - 10 laptop - 5 Jause + 300 trip + 10 for clocking out
+equal("16:00 after the story", state.minutes, 16 * 60)
+equal(
+	"chip and clock after the story",
+	{ state.chip, state.clockedIn, state.day } :: any,
+	{ true, false, 1 } :: any
+)
 equal("xp after the story", state.xp, 100)
 equal("back home", state.place, "EF1")
 check("trip is over", state.trip == nil)
@@ -174,6 +191,7 @@ check("trip is over", state.trip == nil)
 -- Every story action in every step: only those allowed there may do anything
 local allowedIn: { [string]: { [string]: boolean } } = {
 	MeetFrontDesk = { ["Talk:FrontDesk"] = true },
+	ClockIn = { ClockIn = true },
 	GoComSol = { ["Talk:ComSolLead"] = true },
 	DeskFit = { StartDeskFit = true },
 	BuyLaptop = { StartDeskFit = true, BuyUpgrade = true },
@@ -184,7 +202,8 @@ local allowedIn: { [string]: { [string]: boolean } } = {
 	ConnectDevices = { ConnectDevice = true },
 	TestCall = { AnswerCall = true },
 	GoHome = { ReturnHome = true, BuyUpgrade = true }, -- the trip is already paid
-	Done = { StartDeskFit = true, AcceptTrip = true, BuyUpgrade = true },
+	ClockOut = { StartDeskFit = true, ClockOut = true, BuyUpgrade = true },
+	Done = { ClockIn = true, StartDeskFit = true, AcceptTrip = true, BuyUpgrade = true },
 }
 for id, allowed in allowedIn do
 	for _, row in STORY do
@@ -219,7 +238,7 @@ equal("cancel stops the round", cancelled.deskFitPlaying, 0)
 equal("cancel keeps the step", cancelled.step, "DeskFit")
 refuse("finish after cancel", cancelled, { type = "FinishDeskFit", level = 1, mistakes = 0 }, 9e5)
 local finished = apply(round, { type = "FinishDeskFit", level = 1, mistakes = 3 }, 104)
-equal("finish at 4 s pays", finished.money, 10)
+equal("finish at 4 s pays", finished.money, 15)
 equal("one star", finished.deskFitStars, 1)
 equal("next level unlocked", finished.deskFitLevel, 2)
 refuse("finish twice", finished, { type = "FinishDeskFit", level = 1, mistakes = 0 }, 9e5)
@@ -317,8 +336,8 @@ refuse("send twice", trip, { type = "SendUnit", unit = "Fire" })
 local free = at.Done
 for number = 1, 3 do
 	local before = free.money
-	for index = 6, 11 do
-		if index > 6 then
+	for index = 7, 12 do
+		if index > 7 then
 			equal("repeat trip waypoint", Steps.waypointFor(free), STORY[index].waypoint)
 		end
 		for _, action in STORY[index].actions do
@@ -346,9 +365,12 @@ equal(
 	(apply(at.BuyLaptop, { type = "StartDeskFit", level = 1 })).laptopOpen,
 	false
 )
-equal("poor player hears it", at.HearFlurfunk.money, 0)
+equal("5 are left after the laptop", at.HearFlurfunk.money, 5)
+local broke = with(at.HearFlurfunk, { money = 0 })
 local heard
 heard, effects = apply(at.HearFlurfunk, FLURFUNK)
+equal("the first Jause costs something", { heard.money, effects[1].cost }, { 0, 5 })
+heard, effects = apply(broke, FLURFUNK)
 equal(
 	"poor player pays 0 and goes on",
 	effects,
@@ -394,13 +416,125 @@ end
 local twice = open
 for number = 1, 2 do
 	twice = apply(twice, FLURFUNK)
-	equal(`Jause {number}`, { twice.money, twice.jausen }, { 300 - 15 * number, number + at.Done.jausen })
+	equal(
+		`Jause {number}`,
+		{ twice.money, twice.jausen },
+		{ at.Done.money - 15 * number, number + at.Done.jausen }
+	)
 	twice = apply(twice, { type = "StartDeskFit", level = 1 }, 200)
 end
 refuse("trip refused, no Jause", with(at.LoadVan, { step = "BuyLaptop", laptopOpen = true }), ACCEPT)
 refuse("no lock on a trip", with(at.GoHome, { laptopOpen = true }), LOCK)
 local upgraded = apply(with(at.Done, { money = 50 }), { type = "BuyUpgrade", id = "Laptop" })
 equal("level 2 does not open it", { upgraded.laptop, upgraded.laptopOpen } :: any, { 2, false } :: any)
+
+-- Chip and time clock
+local IN, OUT = { type = "ClockIn" }, { type = "ClockOut" }
+equal("a new Lehrling has no chip", { at.MeetFrontDesk.chip, at.MeetFrontDesk.clockedIn }, { false, false })
+local chipped
+chipped, effects = apply(at.MeetFrontDesk, { type = "Talk", npc = "FrontDesk" })
+equal(
+	"the front desk gives the chip",
+	{ chipped.chip, chipped.clockedIn, effects } :: any,
+	{ true, false, { { type = "ChipReceived" }, { type = "StepChanged", step = "ClockIn" } } } :: any
+)
+refuse("no clocking in without a chip", at.MeetFrontDesk, IN)
+refuse("no talk before the time clock", at.ClockIn, { type = "Talk", npc = "ComSolLead" })
+local clocked = apply(with(at.ClockIn, { minutes = 700 }), IN)
+equal(
+	"clock in",
+	{ clocked.step, clocked.clockedIn, clocked.day, clocked.minutes } :: any,
+	{ "GoComSol", true, 1, 480 } :: any
+)
+refuse("clock in twice", clocked, IN)
+refuse("no clocking out in the middle of the story", clocked, OUT)
+refuse("no clocking out on a trip", with(at.GoHome, { step = "Done" }), OUT)
+refuse("no clocking in on a trip", with(at.GoHome, { step = "Done", clockedIn = false }), IN)
+local day
+day, effects = apply(at.ClockOut, OUT)
+equal(
+	"clock out",
+	effects,
+	{ { type = "DayDone", day = 1, money = 10 }, { type = "StepChanged", step = "Done" } } :: any
+)
+equal("the bonus is paid", day.money - at.ClockOut.money, 10)
+refuse("clock out twice", day, OUT)
+for number = 2, 4 do
+	local money = day.money
+	day, effects = apply(day, IN)
+	equal(
+		`day {number} begins`,
+		{ day.day, day.minutes, day.clockedIn, #effects } :: any,
+		{ number, 480, true, 0 } :: any
+	)
+	refuse("no bonus for a day without work", day, OUT)
+	check("not even with an old save", not Game.canClockOut(Game.restore(day)))
+	day = apply(day, FLURFUNK)
+	day, effects = apply(day, OUT)
+	equal(`day {number} is over`, effects, { { type = "DayDone", day = number, money = 10 } })
+	equal(`day {number} pays`, day.money - money, 10)
+	equal("free play stays free play", day.step, "Done")
+end
+local late = apply(apply(at.Done, IN), { type = "StartDeskFit", level = 1 }, 100)
+equal("clocking out ends a round", (apply(with(late, { minutes = 500 }), OUT)).deskFitPlaying, 0)
+
+-- Game clock
+equal("DeskFit takes 30 minutes", at.BuyLaptop.minutes - at.DeskFit.minutes, 30)
+equal("Flurfunk and Jause take 15 each", at.LoadVan.minutes - at.HearFlurfunk.minutes, 30)
+equal("Flurfunk alone takes 15", (apply(at.LoadVan, FLURFUNK)).minutes - at.LoadVan.minutes, 15)
+equal("the trip counts when it is over", { at.GoHome.minutes, at.ClockOut.minutes }, { 540, 960 })
+equal("nobody works past midnight", (apply(with(at.Done, { minutes = 1430 }), FLURFUNK)).minutes, 1439)
+equal("cancelled work takes no time", cancelled.minutes, 480)
+equal("clock is saved", (Game.restore(late)).clockedIn, true)
+for _, junk in { -1, 0, 479, 1440, 0.5, "x", 0 / 0 } :: { any } do
+	equal("junk minutes", (Game.restore(with(at.Done, { minutes = junk }))).minutes, 480)
+	if junk ~= 479 and junk ~= 1440 then
+		equal("junk day", (Game.restore(with(at.Done, { day = junk }))).day, 1)
+	end
+end
+equal(
+	"a save cannot lose the chip",
+	(Game.restore(with(at.DeskFit, { chip = false, clockedIn = false }))).chip,
+	true
+)
+equal("a save cannot invent a chip", (Game.restore(with(at.MeetFrontDesk, { chip = true }))).chip, false)
+
+-- First DeskFit
+equal("first DeskFit pays 15", at.BuyLaptop.money, 15)
+local second = apply(
+	apply(at.BuyLaptop, { type = "StartDeskFit", level = 1 }, 100),
+	{ type = "FinishDeskFit", level = 1, mistakes = 0 },
+	110
+)
+equal("the next one pays 10 again", second.money - at.BuyLaptop.money, 10)
+
+-- Doors
+for _, row in
+	{
+		-- step, minutes, access, room, leaving, answer
+		{ "MeetFrontDesk", 480, "Entrance", nil, false, "Open" },
+		{ "MeetFrontDesk", 480, "Entrance", nil, true, "NoChip" },
+		{ "MeetFrontDesk", 480, "Department", "ComSol", false, "NoChip" },
+		{ "MeetFrontDesk", 480, "Inside", nil, false, "Open" },
+		{ "MeetFrontDesk", 1020, "Inside", nil, false, "NoChip" },
+		{ "ClockIn", 480, "Entrance", nil, true, "Chip" },
+		{ "ClockIn", 480, "Department", "ComSol", false, "Unknown" },
+		{ "GoComSol", 480, "Department", "ComSol", false, "Chip" },
+		{ "Done", 480, "Department", "ComSol", true, "Chip" },
+		{ "Done", 480, "Department", "Garage", false, "Chip" },
+		{ "Done", 480, "Department", "ITSol", false, "Unknown" },
+		{ "Done", 1300, "Department", nil, false, "Unknown" },
+		{ "Done", 1019, "Inside", nil, false, "Open" },
+		{ "Done", 1020, "Inside", nil, false, "Chip" },
+		{ "Done", 1020, "Entrance", nil, false, "Chip" },
+		{ "Done", 1300, nil, nil, false, "Open" },
+		{ "Done", 1300, 7, {}, false, "Open" },
+		{ "WireRack", 480, "Department", "ServerRoom", false, "Chip" },
+	} :: { any }
+do
+	local here = with(at[row[1]], { minutes = row[2] })
+	equal(`door {row[1]} {row[2]} {row[3]} {row[4]}`, Game.door(here, row[3], row[4], row[5]), row[6])
+end
 
 -- Settings
 local function set(key: any, value: any): any
@@ -425,6 +559,11 @@ local function healthy(value: State): boolean
 		and value.deskFitPlaying <= value.deskFitLevel
 		and value.settings.music == math.clamp(value.settings.music, 0, 1)
 		and Steps.index(value.step) ~= nil
+		and value.day >= 1
+		and value.minutes >= 480
+		and value.minutes < 24 * 60
+		and value.chip == (value.step ~= "MeetFrontDesk")
+		and (value.chip or not value.clockedIn)
 end
 for id, start in at do
 	for _, payload in
@@ -486,23 +625,39 @@ for _, junk in { -1, 0.5, "2", 0 / 0 } :: { any } do
 	equal("junk jausen", (Game.restore(with(at.Done, { jausen = junk }))).jausen, 0)
 end
 
--- Saves of version 1: no laptopOpen, no jausen, no cables
+-- Saves of version 2: no chip, no time clock. Version 1: also no laptopOpen, no jausen, no cables
+local OLD_MINUTES: { [string]: number } = { BuyLaptop = 510, HearFlurfunk = 510, Done = 945 }
+for _, id in { "LoadVan", "BuildDesk", "WireRack", "ConnectDevices", "TestCall", "GoHome" } do
+	OLD_MINUTES[id] = 525
+end
+local function versionTwo(value: State): any
+	local old: any = table.clone(value)
+	old.version, old.chip, old.clockedIn, old.day, old.minutes = 2, nil, nil, nil, nil
+	return freeze(old)
+end
 local function versionOne(value: State): any
 	local old: any = table.clone(value)
 	old.version, old.laptopOpen, old.jausen = 1, nil, nil
+	old.chip, old.clockedIn, old.day, old.minutes = nil, nil, nil, nil
 	if old.trip then
 		old.trip = table.clone(old.trip)
 		old.trip.cables = nil
 	end
 	return freeze(old)
 end
-equal("version", Game.new().version, 2)
+equal("version", Game.new().version, 3)
 for id, start in at do
+	if id == "ClockIn" or id == "ClockOut" then
+		continue -- these steps are new
+	end
+	local loaded = Game.restore(versionTwo(start))
+	equal(`version 2 save at {id}`, loaded, with(start, { minutes = OLD_MINUTES[id] or 480 }))
+	equal(`{id}: the chip follows from the step`, loaded.chip, id ~= "MeetFrontDesk")
 	if id ~= "WireRack" then
 		equal(
 			`old save at {id}`,
 			Game.restore(versionOne(start)),
-			with(start, { laptopOpen = false, jausen = 0 })
+			with(start, { laptopOpen = false, jausen = 0, minutes = OLD_MINUTES[id] or 480 })
 		)
 	end
 end
@@ -518,15 +673,15 @@ for _, junk in { 3, {}, { parts = 1 }, { parts = {}, cables = 5 } } :: { any } d
 	check("junk old trip", old.step == (if type(junk) == "table" then "BuildDesk" else "LoadVan"))
 end
 
-Game.VERSION = 3
-Game.migrations[2] = function(raw: { [string]: any })
+Game.VERSION = 4
+Game.migrations[3] = function(raw: { [string]: any })
 	raw.money = raw.coins
 	return raw
 end
 local migrated = Game.restore({ version = 1, coins = 42 })
-equal("migrations run in a row", { migrated.money, migrated.version }, { 42, 3 })
-Game.migrations[2] = nil
-Game.VERSION = 2
+equal("migrations run in a row", { migrated.money, migrated.version }, { 42, 4 })
+Game.migrations[3] = nil
+Game.VERSION = 3
 
 -- The real server scripts with fake Roblox services
 local function signal(): any
@@ -674,7 +829,7 @@ end
 local function playServer(name: string, server: any)
 	local player = server.join(1)
 	equal(name .. " sends the state on join", server.sent[1] and server.sent[1].state.step, "MeetFrontDesk")
-	for index = 1, 6 do
+	for index = 1, 7 do
 		for _, action in STORY[index].actions do
 			server.send(player, action)
 		end
@@ -685,7 +840,7 @@ local function playServer(name: string, server: any)
 	player = server.join(1)
 	equal(name .. " trip survives a rejoin", server.data.get(player).step, "BuildDesk")
 	equal(name .. " rejoin puts the player there", player.Character.at, 2003)
-	for index = 7, 11 do
+	for index = 8, 13 do
 		for _, action in STORY[index].actions do
 			server.send(player, action)
 		end
@@ -697,7 +852,7 @@ local function playServer(name: string, server: any)
 	server.leave(player)
 	player = server.join(1)
 	equal(name .. " rejoin resets the round", server.data.get(player).deskFitPlaying, 0)
-	equal(name .. " money is kept", server.data.get(player).money, 300)
+	equal(name .. " money is kept", server.data.get(player).money, at.Done.money)
 	return player
 end
 
@@ -871,11 +1026,15 @@ saved.Data.state = versionOne(at.TestCall)
 disk["1"] = serde.encode("json", saved)
 player = realServer.join(1)
 local loaded = realServer.data.get(player)
-equal("old save through ProfileStore", loaded, with(at.TestCall, { laptopOpen = false, jausen = 0 }))
+equal(
+	"old save through ProfileStore",
+	loaded,
+	with(at.TestCall, { laptopOpen = false, jausen = 0, minutes = 525 })
+)
 equal("old save spawns on the trip", player.Character.at, 2003)
 realServer.leave(player)
 task.wait(0.1)
-equal("the new version is saved", serde.decode("json", disk["1"]).Data.state.version, 2)
+equal("the new version is saved", serde.decode("json", disk["1"]).Data.state.version, 3)
 
 print(`{checks - failures} of {checks} checks passed`)
 process.exit(if failures == 0 then 0 else 1)

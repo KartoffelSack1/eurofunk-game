@@ -1,5 +1,5 @@
 --!strict
--- The talk box at the bottom centre. Bus "Dialog" (id) opens it: an NPC id or "Flurfunk".
+-- The talk box at the bottom centre, with a drawn portrait. Bus "Dialog" (id) opens it: an NPC id or "Flurfunk".
 -- After the last line it sends Talk or HearFlurfunk.
 local ContextActionService = game:GetService("ContextActionService")
 local Players = game:GetService("Players")
@@ -16,13 +16,13 @@ local UIKit = require(script.Parent:WaitForChild("UIKit"))
 
 local STRINGS = {
 	flurfunk = "Flurfunk",
-	tap = "Tap to continue",
-	key = "Click or press E",
+	next = "Next",
+	bye = "Servus!",
 }
 local LETTERS_PER_SECOND = 45
-local HEIGHT = 156
-local CORNER_SPACE = 300 -- thumbstick and jump button stay free
-local MARGIN = 12
+local WIDTH, HEIGHT = 840, 192
+local PICTURE = 160
+local MARGIN = 32
 local ACTION = "DialogNext"
 local INTRO: { [string]: string } = { FrontDesk = "MeetFrontDesk", ComSolLead = "GoComSol" }
 
@@ -92,52 +92,90 @@ function Dialog.start()
 	local box = UIKit.button({
 		Name = "Box",
 		AnchorPoint = Vector2.new(0.5, 1),
+		BackgroundTransparency = 0.03,
 		kind = "ghost",
-		stroke = UIKit.colors.line,
+		radius = 24,
+		shade = 0.78,
+		shadow = 24,
 		Parent = gui,
 	}, function()
 		advance()
 	end)
+	local frame = UIKit.panel({
+		Position = UDim2.fromOffset(16, 16),
+		Size = UDim2.fromOffset(PICTURE, PICTURE),
+		radius = 14,
+		stroke = UIKit.colors.white,
+		strokeAlpha = 0.7,
+		Parent = box,
+	})
 	local name = UIKit.label({
 		Name = "Role",
-		Position = UDim2.fromOffset(16, 10),
-		Size = UDim2.new(1, -32, 0, 26),
-		TextSize = UIKit.sizes.title,
-		TextColor3 = UIKit.colors.yellow,
+		Position = UDim2.fromOffset(PICTURE + 40, 16),
+		Size = UDim2.new(1, -PICTURE - 200, 0, 32),
+		TextSize = 26,
+		TextWrapped = false,
 		bold = true,
 		Parent = box,
 	})
 	local text = UIKit.label({
 		Name = "Line",
-		Position = UDim2.fromOffset(16, 40),
-		Size = UDim2.new(1, -32, 1, -70),
+		Position = UDim2.fromOffset(PICTURE + 40, 56),
+		Size = UDim2.new(1, -PICTURE - 72, 0, 84),
+		TextSize = 26,
 		TextYAlignment = Enum.TextYAlignment.Top,
 		Parent = box,
 	})
-	UIKit.label({
+	-- one dot for each line of the talk
+	local dots =
+		UIKit.box(box, PICTURE + 40, HEIGHT - 36, 200, 8, UIKit.colors.white, { t = 1, name = "Dots" })
+	local nextText = UIKit.label({
 		Name = "Hint",
-		AnchorPoint = Vector2.new(0, 1),
-		Position = UDim2.new(0, 16, 1, -8),
-		Size = UDim2.new(1, -32, 0, 20),
-		TextSize = UIKit.sizes.small,
+		AnchorPoint = Vector2.new(1, 1),
+		Position = UDim2.new(1, -60, 1, -16),
+		Size = UDim2.fromOffset(120, 28),
+		TextSize = UIKit.type.body,
 		TextColor3 = UIKit.colors.muted,
 		TextXAlignment = Enum.TextXAlignment.Right,
-		Text = if UIKit.isTouch() then STRINGS.tap else STRINGS.key,
+		Text = STRINGS.next,
 		Parent = box,
 	})
+	UIKit.keycap("E", {
+		AnchorPoint = Vector2.new(1, 1),
+		Position = UDim2.new(1, -20, 1, -16),
+		Parent = box,
+	})
+	local mouth: ((boolean) -> ())? = nil
+	local function talk(on: boolean)
+		if mouth then
+			mouth(on)
+		end
+	end
+	local function drawDots()
+		dots:ClearAllChildren()
+		for i = 1, if #lines > 1 then #lines else 0 do
+			UIKit.box(
+				dots,
+				(i - 1) * 16,
+				0,
+				8,
+				8,
+				if i == index then UIKit.colors.white else UIKit.colors.line,
+				{ rr = 0.5 }
+			)
+		end
+		nextText.Text = if index < #lines then STRINGS.next else STRINGS.bye
+	end
 
 	local home = UDim2.new(0.5, 0, 1, -MARGIN)
 	UIKit.onLayout(gui, function(width)
-		-- a narrow (upright) phone has no room between the controls: sit above them
-		local narrow = width < CORNER_SPACE + 300
-		local boxWidth = if narrow then width - 2 * MARGIN else math.min(width - CORNER_SPACE, 640)
-		box.Size = UDim2.fromOffset(boxWidth, HEIGHT)
-		home = UDim2.new(0.5, 0, 1, if narrow then -170 else -MARGIN)
+		box.Size = UDim2.fromOffset(math.min(width - 2 * MARGIN, WIDTH), HEIGHT)
 		box.Position = home
 	end)
 
 	local function typeLine(line: string)
 		text.Text = line
+		drawDots()
 		if UIKit.reducedMotion() then
 			text.MaxVisibleGraphemes = -1
 			typing = 0
@@ -147,6 +185,7 @@ function Dialog.start()
 		local mine = token
 		typing = mine
 		text.MaxVisibleGraphemes = 0
+		talk(true)
 		task.spawn(function()
 			local total = utf8.len(line) or #line
 			local shown = 0
@@ -159,17 +198,28 @@ function Dialog.start()
 			if typing == mine then
 				text.MaxVisibleGraphemes = -1
 				typing = 0
+				talk(false)
 			end
 		end)
 	end
 
+	local offEscape: (() -> ())? = nil
 	-- told = false: the talk was cut off, so it does not count
 	local function close(told: boolean)
 		local id = current
 		current = ""
 		typing = 0
 		gui.Enabled = false
+		talk(false)
+		mouth = nil
+		frame:ClearAllChildren()
+		dots:ClearAllChildren()
 		ContextActionService:UnbindAction(ACTION)
+		UIKit.holdStill("Dialog", false)
+		if offEscape then
+			offEscape()
+			offEscape = nil
+		end
 		UIKit.setBusy("Dialog", false)
 		if not told then
 			return
@@ -186,6 +236,7 @@ function Dialog.start()
 		elseif typing ~= 0 then
 			typing = 0
 			text.MaxVisibleGraphemes = -1
+			talk(false)
 		elseif index < #lines then
 			index += 1
 			typeLine(lines[index])
@@ -216,10 +267,17 @@ function Dialog.start()
 		end
 		current, lines, index, place = id, picked, 1, state.place
 		name.Text = if id == "Flurfunk" then STRINGS.flurfunk else Npc.roles[id] or ""
+		local _, setTalking =
+			UIKit.portrait(id, { Size = UDim2.fromOffset(PICTURE, PICTURE), Parent = frame })
+		mouth = setTalking
 		UIKit.setBusy("Dialog", true)
+		UIKit.holdStill("Dialog", true)
+		offEscape = UIKit.onEscape(function()
+			close(false)
+		end)
 		gui.Enabled = true
-		box.Position = home + UDim2.fromOffset(0, 24)
-		UIKit.tween(box, 0.2, { Position = home })
+		box.Position = home + UDim2.fromOffset(0, 40)
+		UIKit.tween(box, 0.28, { Position = home }, Enum.EasingStyle.Back)
 		typeLine(lines[1])
 		ContextActionService:BindAction(ACTION, function(_, inputState)
 			if inputState == Enum.UserInputState.Begin then

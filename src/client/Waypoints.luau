@@ -23,6 +23,8 @@ local RETRY_FAILED = 4
 local ARRIVED = 7
 local TOO_FAR = 1000 -- the target is in the other town: a teleport is still on its way
 local MARKER_HEIGHT = 7
+local AGENT_RADIUS = 1 -- the narrowest working door is 3.86 studs wide
+local DOORS_WAIT = 6 -- seconds to wait for World to open the doors for paths
 -- a target close to furniture may have no free floor: then the floor around it is tried
 local GOAL_OFFSETS = {
 	Vector3.zero,
@@ -50,6 +52,8 @@ local failed = false
 local computing = false
 local nextTry = 0
 local busy = false
+local doorsReady = false -- before that every closed door is a wall
+local stale = false -- the doors changed: the shown route may be wrong
 local lastMetres: number? = nil
 
 local function bar(): Part
@@ -189,7 +193,7 @@ end
 local function compute(from: Vector3, goal: BasePart)
 	computing = true
 	local path = PathfindingService:CreatePath({
-		AgentRadius = 1.5,
+		AgentRadius = AGENT_RADIUS,
 		AgentHeight = 5,
 		AgentCanJump = false,
 	})
@@ -267,7 +271,8 @@ local function update()
 	if routeFor == goal then
 		index, away = nearestPoint(root.Position)
 	end
-	if away > OFF_ROUTE and not computing and os.clock() >= nextTry then
+	if doorsReady and (away > OFF_ROUTE or stale) and not computing and os.clock() >= nextTry then
+		stale = false
 		task.spawn(compute, root.Position, goal)
 	end
 	if index > 0 then
@@ -293,6 +298,15 @@ function Waypoints.start()
 	build()
 	Bus.on("UiBusy", function(on)
 		busy = on == true
+	end)
+	-- World says when the doors are set up, and again when the chip opens other ones
+	Bus.on("DoorsReady", function()
+		doorsReady = true
+		stale = true
+		nextTry = 0
+	end)
+	task.delay(DOORS_WAIT, function()
+		doorsReady = true
 	end)
 	RunService.Heartbeat:Connect(function()
 		if marker.Enabled then

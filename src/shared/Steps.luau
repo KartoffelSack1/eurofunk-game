@@ -10,6 +10,7 @@ local Steps = {}
 
 local list: { Step } = {
 	{ id = "MeetFrontDesk", waypoint = "FrontDesk" },
+	{ id = "ClockIn", waypoint = "TimeClock" },
 	{ id = "GoComSol", waypoint = "ComSol" },
 	{ id = "DeskFit", waypoint = "ComSolBench" },
 	{ id = "BuyLaptop" }, -- done on the phone
@@ -20,6 +21,7 @@ local list: { Step } = {
 	{ id = "ConnectDevices", waypoint = "DeviceShelf" },
 	{ id = "TestCall", waypoint = "TestPhone" },
 	{ id = "GoHome", waypoint = "VanMusterstadt" },
+	{ id = "ClockOut", waypoint = "TimeClock" },
 	{ id = "Done" },
 }
 Steps.list = list

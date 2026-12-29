@@ -13,7 +13,7 @@ type Effect = Types.Effect
 type Handler = (state: State, action: Action, now: number, effects: { Effect }) -> boolean
 
 local Game = {}
-Game.VERSION = 2
+Game.VERSION = 3
 
 local CALL_PLACE = "OldOak"
 local CALL_UNIT = "Fire"
@@ -32,6 +32,10 @@ function Game.new(): State
 		deskFitStars = 0,
 		deskFitStartedAt = 0,
 		deskFitPlaying = 0,
+		chip = false,
+		clockedIn = false,
+		day = 1,
+		minutes = Economy.DAY_START,
 		flurfunkHeard = 0,
 		laptopOpen = false,
 		jausen = 0,
@@ -73,6 +77,10 @@ local function reward(state: State, money: number, xp: number, reason: string, e
 	emit(effects, { type = "Reward", money = money, xp = xp, reason = reason })
 end
 
+local function spend(state: State, minutes: number)
+	state.minutes = math.min(state.minutes + minutes, Economy.DAY_END)
+end
+
 local function stopDeskFit(state: State)
 	state.deskFitPlaying = 0
 	state.deskFitStartedAt = 0
@@ -104,6 +112,7 @@ local function jause(state: State, effects: { Effect })
 		state.money -= cost
 		state.jausen += 1
 		state.laptopOpen = false
+		spend(state, Economy.JAUSE_MINUTES)
 		emit(effects, { type = "Jause", cost = cost })
 	end
 end
@@ -112,6 +121,8 @@ local handlers: { [string]: Handler } = {}
 
 function handlers.Talk(state, action, _now, effects)
 	if state.step == "MeetFrontDesk" and action.npc == "FrontDesk" then
+		state.chip = true
+		emit(effects, { type = "ChipReceived" })
 		leave(state, "MeetFrontDesk", effects)
 		return true
 	elseif state.step == "GoComSol" and action.npc == "ComSolLead" then
@@ -119,6 +130,43 @@ function handlers.Talk(state, action, _now, effects)
 		return true
 	end
 	return false
+end
+
+-- The first time it is a story step, later it starts another day in free play.
+function handlers.ClockIn(state, _action, _now, effects)
+	if state.clockedIn or not state.chip or state.place ~= "EF1" then
+		return false
+	end
+	if state.step == "Done" then
+		state.day += 1
+	elseif state.step ~= "ClockIn" then
+		return false
+	end
+	state.clockedIn = true
+	state.minutes = Economy.DAY_START
+	leave(state, "ClockIn", effects)
+	return true
+end
+
+-- True when the terminal takes the chip for going home. In free play a day needs some work in it,
+-- or clocking in and out all day would be the best paid job in the house.
+function Game.canClockOut(state: State): boolean
+	if not state.clockedIn or state.place ~= "EF1" then
+		return false
+	end
+	return state.step == "ClockOut" or (state.step == "Done" and state.minutes > Economy.DAY_START)
+end
+
+function handlers.ClockOut(state, _action, _now, effects)
+	if not Game.canClockOut(state) then
+		return false
+	end
+	stopDeskFit(state)
+	state.clockedIn = false
+	state.money += Economy.DAY_BONUS
+	emit(effects, { type = "DayDone", day = state.day, money = Economy.DAY_BONUS })
+	leave(state, "ClockOut", effects)
+	return true
 end
 
 function handlers.StartDeskFit(state, action, now)
@@ -149,7 +197,12 @@ function handlers.FinishDeskFit(state, action, now, effects)
 	if level == state.deskFitLevel then
 		state.deskFitLevel = math.min(level + 1, Economy.MAX_DESKFIT_LEVEL)
 	end
-	reward(state, Economy.deskFitPay(level, state.laptop), Economy.DESKFIT_XP, "DeskFit", effects)
+	local pay = Economy.deskFitPay(level, state.laptop)
+	if state.step == "DeskFit" and level == 1 then
+		pay = Economy.FIRST_DESKFIT_PAY
+	end
+	reward(state, pay, Economy.DESKFIT_XP, "DeskFit", effects)
+	spend(state, Economy.DESKFIT_MINUTES)
 	emit(effects, { type = "Stars", stars = stars, what = "DeskFit" })
 	leave(state, "DeskFit", effects)
 	return true
@@ -200,6 +253,7 @@ function handlers.HearFlurfunk(state, _action, _now, effects)
 	end
 	jause(state, effects)
 	state.flurfunkHeard += 1
+	spend(state, Economy.FLURFUNK_MINUTES)
 	emit(effects, { type = "Flurfunk", index = state.flurfunkHeard })
 	leave(state, "HearFlurfunk", effects)
 	return true
@@ -338,6 +392,7 @@ function handlers.ReturnHome(state, _action, _now, effects)
 	end
 	state.trip = nil
 	state.place = "EF1"
+	spend(state, Economy.TRIP_MINUTES)
 	emit(effects, { type = "Teleport", to = "EF1" })
 	leave(state, "GoHome", effects)
 	return true
@@ -357,6 +412,41 @@ function handlers.SetSetting(state, action)
 	end
 	state.settings = settings
 	return true
+end
+
+function Game.isEvening(state: State): boolean
+	return state.minutes >= Economy.EVENING
+end
+
+-- What the reader at a door says. access = attribute `Access` of the door, room = its attribute `Id`,
+-- leaving = the player stands inside and wants out.
+--   Open     no chip needed
+--   Chip     the reader beeps and the door opens
+--   NoChip   the player has no chip yet
+--   Unknown  the chip is fine, but not for this door
+export type DoorAnswer = "Open" | "Chip" | "NoChip" | "Unknown"
+local TEAM_DOORS: { [string]: boolean } = { ComSol = true, Garage = true } -- the garage is part of the job
+
+function Game.door(state: State, access: any, room: any, leaving: boolean): DoorAnswer
+	if access == "Entrance" then
+		if state.chip then
+			return "Chip"
+		end
+		return if leaving then "NoChip" else "Open" -- somebody has to let the new Lehrling in
+	elseif access == "Department" then
+		if not state.chip then
+			return "NoChip"
+		elseif state.place ~= "EF1" then
+			return "Chip" -- on a trip the customer has prepared everything
+		end
+		local known = type(room) == "string"
+			and TEAM_DOORS[room]
+			and (Steps.index(state.step) or 0) >= (Steps.index("GoComSol") or 0)
+		return if known then "Chip" else "Unknown"
+	elseif access == "Inside" and Game.isEvening(state) then
+		return if state.chip then "Chip" else "NoChip"
+	end
+	return "Open"
 end
 
 function Game.apply(state: State, action: Action, now: number): (State, { Effect })
@@ -398,6 +488,28 @@ migrations[1] = function(raw)
 	end
 	raw.trip = table.clone(trip) -- the saved table itself stays as it is
 	raw.trip.cables = cables
+	return raw
+end
+
+-- 2 -> 3: the chip, the time clock and the game clock are new. Whoever is past the front desk has a chip
+-- and is clocked in; Game.restore works that out from the step. Here only the time is guessed.
+migrations[2] = function(raw)
+	local step = if type(raw.step) == "string" then Steps.index(raw.step) else nil
+	local minutes = Economy.DAY_START
+	for _, done in
+		{
+			{ "DeskFit", Economy.DESKFIT_MINUTES },
+			{ "HearFlurfunk", Economy.FLURFUNK_MINUTES },
+			{ "GoHome", Economy.TRIP_MINUTES },
+		} :: { { any } }
+	do
+		if step and step > (Steps.index(done[1]) or 0) then
+			minutes += done[2]
+		end
+	end
+	raw.minutes = minutes
+	raw.day = 1
+	raw.clockedIn = false -- only matters in Done: the old first day is over
 	return raw
 end
 
@@ -480,7 +592,7 @@ function Game.restore(saved: any): State
 
 	local index = if type(raw.step) == "string" then Steps.index(raw.step) else nil
 	local step: StepId = if index then Steps.list[index].id else "MeetFrontDesk"
-	local onTrip = (index or 0) > (Steps.index("LoadVan") or 0)
+	local onTrip = (index or 0) > (Steps.index("LoadVan") or 0) and step ~= "ClockOut"
 	local trip = if onTrip then restoreTrip(raw.trip) else nil
 	if trip then
 		state.trip = trip
@@ -493,6 +605,17 @@ function Game.restore(saved: any): State
 	else
 		state.step = step
 	end
+
+	-- the chip and the time clock follow from the step; only in free play both answers are possible
+	local at = Steps.index(state.step) or 0
+	state.chip = at > (Steps.index("MeetFrontDesk") or 0)
+	if state.step == "Done" then
+		state.clockedIn = raw.clockedIn == true
+	else
+		state.clockedIn = at > (Steps.index("ClockIn") or 0)
+	end
+	state.day = wholeOr(raw.day, 1, 2 ^ 53, 1)
+	state.minutes = wholeOr(raw.minutes, Economy.DAY_START, Economy.DAY_END, Economy.DAY_START)
 	return state
 end
 

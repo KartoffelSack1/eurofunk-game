@@ -1792,6 +1792,8 @@ do
 	function D.BindToClose(o, fn) table.insert(o._dm.closers, fn) end
 	group(methods, "ServiceProvider").GetService = service
 
+	-- Sun like in Roblox at mid-latitudes: simple fixed direction, the sign follows GeographicLatitude
+	group(methods, "Lighting").GetSunDirection = function(o) return V3.new(0.3, 0.8, o.GeographicLatitude > 0 and -0.5 or 0.5) end
 	local R = group(methods, "RunService")
 	function R.IsStudio() return Sim.studio end
 	function R.IsClient(o) return o._dm.side == "client" end

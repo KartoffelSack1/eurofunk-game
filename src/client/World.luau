@@ -1,6 +1,7 @@
 --!strict
--- Makes the map alive: prompts, doors, the growing desk, patched cables, the laptop, ambience areas.
--- Also starts the NPCs.
+-- Makes the map alive: prompts, doors with chip readers, the time clock, the growing desk, patched cables,
+-- the laptop, ambience areas. Also starts the NPCs and Life. Fires Bus "DoorsReady" when paths may lead
+-- through the doors, and again whenever the chip opens other doors than before.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -9,10 +10,12 @@ local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Economy = require(Shared:WaitForChild("Economy"))
+local Game = require(Shared:WaitForChild("Game"))
 local Steps = require(Shared:WaitForChild("Steps"))
 local Text = require(Shared:WaitForChild("Text"))
 local Types = require(Shared:WaitForChild("Types"))
 local Bus = require(script.Parent:WaitForChild("Bus"))
+local Life = require(script.Parent:WaitForChild("Life"))
 local Npc = require(script.Parent:WaitForChild("Npc"))
 local Store = require(script.Parent:WaitForChild("Store"))
 local UIKit = require(script.Parent:WaitForChild("UIKit"))
@@ -22,7 +25,12 @@ local TICK = 0.2 -- seconds between checks for doors and ambience
 local PROMPT_DISTANCE = 10
 local CHAT_DISTANCE = 7
 local DOOR_OPEN_AT, DOOR_CLOSE_AT = 9, 12 -- studs
+local DOOR_PASSING, DOOR_REFUSE = 5.5, 7 -- studs: opens even from the side; a reader says no this close
 local DOOR_SECONDS = 0.45
+local READER_SECONDS = 1.4 -- how long the light shows the answer
+local BEEP_PAUSE = 1.2 -- two leaves and two doors in a row beep only once
+local READER_IDLE, READER_YES, READER_NO =
+	Color3.fromHex("#3F6FA8"), Color3.fromHex("#3BE07A"), Color3.fromHex("#FF3B46")
 local DOOR_ANGLE = math.rad(95)
 local NOTE_SECONDS = 4
 local NOTE_NEAR = 20 -- studs
@@ -30,10 +38,26 @@ local SCREEN_ON, SCREEN_OFF = Color3.fromHex("#7FC8FF"), Color3.fromHex("#0B0D10
 local GHOST = 0.12 -- how much of a missing part is visible
 
 type State = Types.State
-type PromptEntry = { prompt: ProximityPrompt, useful: (state: State) -> boolean }
+type PromptEntry = {
+	prompt: ProximityPrompt,
+	useful: (state: State) -> boolean,
+	words: ((state: State) -> string)?, -- when the text depends on the state
+}
 type LeafMove = { part: BasePart, closed: CFrame, collide: boolean, hinge: CFrame }
-type Door =
-	{ center: Vector3, facing: CFrame, leaves: { LeafMove }, open: number, goal: number, side: number }
+type Door = {
+	center: Vector3,
+	facing: CFrame,
+	leaves: { LeafMove },
+	open: number,
+	goal: number,
+	side: number,
+	access: any, -- attributes of the map, see docs/CONTRACT.md
+	room: any,
+	lights: { BasePart }, -- the readers; empty when the map has none
+	passes: { PathfindingModifier },
+	refused: boolean, -- the reader has already said no to this visit
+	lightToken: number,
+}
 type Look = { inst: Instance, property: string, shown: any }
 type Piece = { looks: { Look }, mode: string }
 
@@ -84,6 +108,10 @@ local USEFUL: { [string]: (State) -> boolean } = {
 	LockLaptop = function(state)
 		return state.place == "EF1" and state.laptopOpen == true
 	end,
+	TimeClock = function(state)
+		return state.place == "EF1"
+			and (state.step == "ClockIn" or state.step == "ClockOut" or state.step == "Done")
+	end,
 }
 
 -- Prompts that stand close to another one get their own key; with the same key only one would show.
@@ -91,9 +119,20 @@ local KEYS: { [string]: { Enum.KeyCode } } = {
 	AcceptTrip = { Enum.KeyCode.T, Enum.KeyCode.DPadUp }, -- next to the workbench
 	LockLaptop = { Enum.KeyCode.L, Enum.KeyCode.ButtonB },
 }
+-- Prompts whose text depends on the state.
+local WORDS: { [string]: (State) -> string } = {
+	TimeClock = function(state)
+		return if state.clockedIn then Text.prompts.ClockOut else Text.prompts.ClockIn
+	end,
+}
 local SIDE_KEYS = { Enum.KeyCode.F, Enum.KeyCode.ButtonY } -- small talk and locked doors
 
+local useTimeClock: () -> ()
+
 local RUN: { [string]: () -> () } = {
+	TimeClock = function()
+		useTimeClock()
+	end,
 	DeskFit = function()
 		Bus.fire("OpenDeskFit")
 	end,
@@ -129,6 +168,9 @@ local function refreshPrompts()
 	local state = Store.get()
 	for _, entry in prompts do
 		entry.prompt.Enabled = not busy and state ~= nil and entry.useful(state)
+		if state and entry.words then
+			entry.prompt.ActionText = entry.words(state)
+		end
 	end
 end
 
@@ -171,6 +213,8 @@ local function addInteract(anchor: Instance)
 			RUN[action]()
 		end
 	end)
+	prompts[anchor].words = WORDS[action]
+	refreshPrompts()
 	local keys = KEYS[action]
 	if keys then
 		prompt.KeyboardKeyCode, prompt.GamepadKeyCode = keys[1], keys[2]
@@ -200,7 +244,7 @@ local function addChat(marker: Instance)
 	end
 end
 
--- Notes above a thing: locked doors and the locked laptop -------------------------------------------------------------------------------
+-- Notes above a thing: doors, the time clock and the laptop ------------------------------------
 
 local noteSign: BillboardGui? = nil
 local noteLabel: TextLabel? = nil
@@ -236,6 +280,20 @@ local function showNote(owner: Instance, text: string)
 	end)
 end
 
+local noteTurns: { [any]: number } = {}
+
+-- The lines of a list take turns, so nobody reads the same joke twice in a row.
+local function nextLine(list: { string }): string
+	local turn = noteTurns[list] or 0
+	noteTurns[list] = turn + 1
+	return list[turn % #list + 1]
+end
+
+local function playerHead(): Instance?
+	local character = Players.LocalPlayer.Character
+	return if character then character:FindFirstChild("Head") else nil
+end
+
 local lastReason = 0
 
 local function showLocked(owner: Instance)
@@ -245,6 +303,8 @@ local function showLocked(owner: Instance)
 	showNote(owner, Text.lockedDoors[lastReason])
 	Bus.fire("Sound", "locked")
 end
+
+local doorsReady = false
 
 local function addLockedDoor(tagged: Instance)
 	local door = tagged
@@ -263,13 +323,21 @@ end
 
 -- Working doors ------------------------------------------------------------------------------
 
-local function boxOf(inst: Instance): (CFrame, Vector3)
-	if inst:IsA("Model") then
-		return inst:GetBoundingBox()
-	elseif inst:IsA("BasePart") then
-		return inst.CFrame, inst.Size
+-- The middle of all leaves. Not the box of the model: a reader on the wall would move that aside.
+local function middleOf(model: Instance): Vector3
+	local sum, count = Vector3.zero, 0
+	for _, leaf in model:GetDescendants() do
+		if leaf.Name == "Leaf" and leaf:IsA("BasePart") then
+			sum += leaf.Position
+			count += 1
+		end
 	end
-	return CFrame.identity, Vector3.zero
+	return if count > 0 then sum / count else sum
+end
+
+-- What the map calls the room behind a door.
+local function roomOf(model: Instance): any
+	return model:GetAttribute("Room") or model:GetAttribute("Id")
 end
 
 -- The hinge is the pivot of the leaf when the map sets one, else the edge far from the door centre.
@@ -284,15 +352,45 @@ local function hingeOf(leaf: BasePart, center: Vector3): CFrame
 	return CFrame.new(leaf.Position + axis * half * side)
 end
 
+-- The arrows only lead through doors that open for this player.
+local function refreshPasses()
+	local state = Store.get()
+	local changed = false
+	for _, door in doors do
+		local answer = if state then Game.door(state, door.access, door.room, false) else "Open"
+		local open = answer == "Open" or answer == "Chip"
+		for _, pass in door.passes do
+			if pass.PassThrough ~= open then
+				pass.PassThrough = open
+				changed = true
+			end
+		end
+	end
+	if changed and doorsReady then
+		Bus.fire("DoorsReady")
+	end
+end
+
 local function addDoor(model: Instance)
-	local box = boxOf(model)
+	local access = model:GetAttribute("Access")
+	local center = middleOf(model)
+	local passes: { PathfindingModifier } = {}
+	local lights: { BasePart } = {}
 	local leaves: { LeafMove } = {}
 	local facing: CFrame? = nil
 	for _, leaf in model:GetDescendants() do
+		if leaf.Name == "ReaderLight" and leaf:IsA("BasePart") then
+			leaf.Material = Enum.Material.Neon
+			leaf.Color = READER_IDLE
+			table.insert(lights, leaf)
+		end
 		if leaf.Name ~= "Leaf" or not leaf:IsA("BasePart") then
 			continue
 		end
-		local hinge = hingeOf(leaf, box.Position)
+		if access == "Entrance" or access == "Department" then
+			leaf.CanCollide = true -- the map makes leaves passable, but here a no must be a no
+		end
+		local hinge = hingeOf(leaf, center)
 		if facing == nil then
 			-- LookVector of `facing` goes through the doorway
 			facing = if leaf.Size.X >= leaf.Size.Z
@@ -311,6 +409,7 @@ local function addDoor(model: Instance)
 				local pass = Instance.new("PathfindingModifier")
 				pass.PassThrough = true -- the floor arrows may lead through this door
 				pass.Parent = part
+				table.insert(passes, pass)
 			end
 		end
 	end
@@ -318,7 +417,21 @@ local function addDoor(model: Instance)
 		warn("[eurofunk] World: door without a Leaf part:", model:GetFullName())
 		return
 	end
-	doors[model] = { center = box.Position, facing = facing, leaves = leaves, open = 0, goal = 0, side = 1 }
+	doors[model] = {
+		center = center,
+		facing = facing,
+		leaves = leaves,
+		open = 0,
+		goal = 0,
+		side = 1,
+		access = access,
+		room = roomOf(model),
+		lights = lights,
+		passes = passes,
+		refused = false,
+		lightToken = 0,
+	}
+	refreshPasses()
 end
 
 local function poseDoor(door: Door)
@@ -357,13 +470,102 @@ local function moveDoors(delta: number)
 	end
 end
 
-local function checkDoors(people: { Vector3 }, me: Vector3?)
+local function showReader(door: Door, yes: boolean)
+	door.lightToken += 1
+	local token = door.lightToken
+	for _, light in door.lights do
+		light.Color = if yes then READER_YES else READER_NO
+	end
+	task.delay(READER_SECONDS, function()
+		if token == door.lightToken then
+			for _, light in door.lights do
+				light.Color = READER_IDLE
+			end
+		end
+	end)
+end
+
+-- Outside of a building is where its Spawn stands. Only matters for people without a chip.
+local function isLeaving(door: Door, position: Vector3): boolean
+	for _, spot in CollectionService:GetTagged("Spawn") do
+		if spot:IsA("BasePart") and spot:GetAttribute("Id") == "EF1" then
+			local look = door.facing.LookVector
+			return (spot.Position - door.center):Dot(look) * (position - door.center):Dot(look) < 0
+		end
+	end
+	return false
+end
+
+local lastBeep = -math.huge
+local eveningTold = 0 -- the day on which the evening line was shown
+
+-- True when the door may open for me. Beeps or buzzes on the way.
+local function askReader(door: Door, me: Vector3, look: Vector3): boolean
+	local state = Store.get()
+	if state == nil then
+		return false
+	end
+	local answer = Game.door(state, door.access, door.room, isLeaving(door, me))
+	if answer == "Open" then
+		return true
+	end
+	-- walking past a reader is not the same as walking up to it
+	local to = (door.center - me) * Vector3.new(1, 0, 1)
+	local facing = to.Magnitude < 0.1 or look:Dot(to.Unit) > 0.5
+	if answer == "Chip" then
+		if not facing and to.Magnitude > DOOR_PASSING then
+			return false
+		end
+		showReader(door, true)
+		if os.clock() - lastBeep > BEEP_PAUSE then
+			Bus.fire("Sound", "beep")
+		end
+		lastBeep = os.clock()
+		if door.access == "Inside" and eveningTold ~= state.day then
+			eveningTold = state.day
+			showNote(door.leaves[1].part, nextLine(Text.chip.evening))
+		end
+		return true
+	end
+	if not door.refused and facing and to.Magnitude < DOOR_REFUSE then
+		door.refused = true
+		showReader(door, false)
+		if os.clock() - lastBeep > BEEP_PAUSE then
+			Bus.fire("Sound", "buzz")
+			showNote(
+				door.leaves[1].part,
+				nextLine(if answer == "NoChip" then Text.chip.missing else Text.chip.unknown)
+			)
+		end
+		lastBeep = os.clock()
+	end
+	return false
+end
+
+-- others = where the other players are: their own reader has already let them in.
+local function checkDoors(others: { Vector3 }, me: Vector3?, look: Vector3)
 	for _, door in doors do
 		local nearest, who = math.huge, nil :: Vector3?
-		for _, position in people do
+		for _, position in others do
 			local distance = (position - door.center).Magnitude
 			if distance < nearest then
 				nearest, who = distance, position
+			end
+		end
+		if me then
+			local distance = (me - door.center).Magnitude
+			if distance > DOOR_CLOSE_AT then
+				door.refused = false
+			end
+			-- an open door stays open for me; a closed one asks for the chip first
+			if
+				distance < nearest
+				and (
+					door.goal == 1
+					or (distance < DOOR_OPEN_AT and nearest >= DOOR_OPEN_AT and askReader(door, me, look))
+				)
+			then
+				nearest, who = distance, me
 			end
 		end
 		local goal = door.goal
@@ -587,7 +789,62 @@ local function showLaptop(open: boolean)
 	end
 end
 
-local timesLocked = 0
+-- The time clock in the lobby -----------------------------------------------------------------
+
+local function timeClockPart(): Instance?
+	for _, anchor in CollectionService:GetTagged("Interact") do
+		if anchor:GetAttribute("Action") == "TimeClock" then
+			return anchor
+		end
+	end
+	return nil
+end
+
+local function showAtTimeClock(line: string)
+	local owner = timeClockPart() or playerHead()
+	if owner then
+		showNote(owner, line)
+	end
+end
+
+useTimeClock = function()
+	local state = Store.get()
+	if state == nil then
+		return
+	elseif not state.clockedIn then
+		Store.send({ type = "ClockIn" })
+	elseif Game.canClockOut(state) then
+		Store.send({ type = "ClockOut" })
+	else
+		Bus.fire("Sound", "buzz")
+		showAtTimeClock(nextLine(Text.clock.tooEarly))
+	end
+end
+
+local wasClockedIn: boolean? = nil
+
+local function showTimeClock(state: State, effects: { Types.Effect })
+	local before = wasClockedIn
+	wasClockedIn = state.clockedIn
+	if before == false and state.clockedIn then
+		Bus.fire("Sound", "clock")
+		showAtTimeClock(nextLine(Text.clock.clockIn))
+	end
+	for _, effect in effects do
+		if effect.type == "DayDone" then
+			Bus.fire("Sound", "clock")
+			showAtTimeClock(
+				nextLine(if Game.isEvening(state) then Text.clock.overtime else Text.clock.clockOut)
+			)
+		elseif effect.type == "ChipReceived" then
+			local owner = playerHead()
+			Bus.fire("Sound", "beep")
+			if owner then
+				showNote(owner, Text.chip.received)
+			end
+		end
+	end
+end
 
 -- The laptop can also be locked from far away with the HUD: then the note is above the player.
 local function showLaptopLocked()
@@ -600,8 +857,7 @@ local function showLaptopLocked()
 		end
 	end
 	if owner then
-		timesLocked += 1
-		showNote(owner, Text.laptopLocked[(timesLocked - 1) % #Text.laptopLocked + 1])
+		showNote(owner, nextLine(Text.laptopLocked))
 	end
 end
 
@@ -623,25 +879,25 @@ local function eachTagged(tag: string, add: (Instance) -> ())
 	end
 end
 
-local function rootPosition(player: Player): Vector3?
+local function rootFrame(player: Player): CFrame?
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
-	return if root and root:IsA("BasePart") then root.Position else nil
+	return if root and root:IsA("BasePart") then root.CFrame else nil
 end
 
 local function watch()
 	while true do
-		local people: { Vector3 } = {}
+		local others: { Vector3 } = {}
 		for _, player in Players:GetPlayers() do
-			local position = rootPosition(player)
-			if position then
-				table.insert(people, position)
+			local frame = rootFrame(player)
+			if frame and player ~= Players.LocalPlayer then
+				table.insert(others, frame.Position)
 			end
 		end
-		local me = rootPosition(Players.LocalPlayer)
-		checkDoors(people, me)
+		local me = rootFrame(Players.LocalPlayer)
+		checkDoors(others, me and me.Position, if me then me.LookVector else Vector3.zAxis)
 		if me then
-			checkAmbience(me)
+			checkAmbience(me.Position)
 		end
 		task.wait(TICK)
 	end
@@ -651,9 +907,14 @@ local function setup()
 	if not game:IsLoaded() then
 		game.Loaded:Wait()
 	end
+	eachTagged("Door", addDoor) -- first: the arrows wait for it
+	doorsReady = true
+	Bus.fire("DoorsReady")
 	eachTagged("Interact", addInteract)
 	eachTagged("LockedDoor", addLockedDoor)
-	eachTagged("Door", addDoor)
+	if timeClockPart() == nil then
+		warn("[eurofunk] World: the map has no TimeClock")
+	end
 	eachTagged("NPC", addChat)
 	findPieces()
 	findScreens()
@@ -664,6 +925,8 @@ local function setup()
 	busy = UIKit.isBusy()
 	Store.subscribe(function(state, effects)
 		refreshPrompts()
+		refreshPasses()
+		showTimeClock(state, effects)
 		showPieces(state)
 		showLaptop(state.laptopOpen == true)
 		for _, effect in effects do
@@ -681,6 +944,7 @@ function World.start()
 	end
 	started = true
 	Npc.start()
+	Life.start()
 	task.spawn(setup)
 end
 

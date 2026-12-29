@@ -20,6 +20,7 @@ Client `Store.luau`: `Store.get(): State?`, `Store.subscribe(fn(state, effects))
 | step | leaves the step when | waypoint id |
 |---|---|---|
 | MeetFrontDesk | Talk{npc="FrontDesk"} | FrontDesk |
+| ClockIn | ClockIn | TimeClock |
 | GoComSol | Talk{npc="ComSolLead"} | ComSol |
 | DeskFit | FinishDeskFit accepted once | ComSolBench |
 | BuyLaptop | BuyUpgrade{id="Laptop"} level 1 | (phone, no waypoint) |
@@ -30,6 +31,7 @@ Client `Store.luau`: `Store.get(): State?`, `Store.subscribe(fn(state, effects))
 | ConnectDevices | Radio and Phone connected | DeviceShelf |
 | TestCall | AnswerCall, LocateCall{place="OldOak"}, SendUnit{unit="Fire"} | TestPhone |
 | GoHome | ReturnHome | VanMusterstadt |
+| ClockOut | ClockOut | TimeClock |
 | Done | stays; free play, DeskFit and trips repeatable | none |
 
 ## Actions
@@ -46,7 +48,7 @@ DeskFit pays 10/20/35 for level 1/2/3 times (1 + 0.25*laptop), stars: 3 with 0 m
 Trip pays 100 per star, XP 30 per star; DeskFit XP 10. Trip stars: 3 with at most 1 mistake, 2 with at most 4, else 1. Finishing the test call sets stars and pays.
 
 ## Map contract
-Built by lune scripts in `build/maps/*.luau` with `build/lib/kit.luau` into `assets/maps/*.rbxmx` (one Folder/Model per file). All parts Anchored.
+Built by lune scripts in `build/maps/*.luau` with `build/lib/kit.luau` into `assets/maps/*.rbxm` (one Folder/Model per file). All parts Anchored.
 EF1 door origin = (0,0,0), floor top at y=0. Musterstadt origin = (2000,0,0) (its entrance door), floor top y=0. +X right, +Z towards the viewer of the plan.
 Anchors are invisible non-colliding Parts, tagged with CollectionService:
 - tag `Waypoint`, attribute `Id` = waypoint ids above. EF1: FrontDesk, ComSol, ComSolBench, CoffeeKitchen, LoadingBay. Musterstadt: BuildDesk, ServerRack, DeviceShelf, TestPhone, VanMusterstadt.
@@ -56,7 +58,7 @@ Anchors are invisible non-colliding Parts, tagged with CollectionService:
 - tag `NPC`, attributes `Id` (FrontDesk, ComSolLead, Colleague1, Colleague2, GoblinHero, Dispatcher), a floor marker facing where the NPC looks; NPC models are created by the client.
 - Locked doors: tag `LockedDoor`, attribute `Room`. Working doors: tag `Door`, a Model with `Leaf` part that is opened by the client/server code.
 Musterstadt contains Model `BuildDesk` with 7 child Models named exactly as PartId, complete and in final position; the client hides them and reveals each one when placed. Device models `Radio`, `Phone` and ports as parts tagged `Port`, attribute `Id` = Radio/Phone. The video wall main part is named `VideoWall`.
-`assets/maps/Van.rbxmx`: Model `Van`, PrimaryPart `Base`, pivot on the ground, facing -Z, side parts named `SideLeft`, `SideRight` with the lettering.
+`assets/maps/Van.rbxm`: Model `Van`, PrimaryPart `Base`, pivot on the ground, facing -Z, side parts named `SideLeft`, `SideRight` with the lettering.
 
 ## Client modules (src/client), each returns { start = function() }
 `init.client.luau` starts them in this order: Store, Sound, UIKit users (Hud, Phone, Result), Waypoints, World (doors, prompts, NPCs, ambience), Dialog, DeskFit, Trip.
@@ -78,3 +80,14 @@ Shared desk model: `build/lib/edesk.luau`, API `edesk.build(cf, parent, opts?) -
 - **Refund form**: invented Lehrlingschef "Martin" is mentioned only through the refund form for school costs that never gets approved (status: "in review since 1969"). The joke is the form, never the person. Say "Berufsschule", no school name.
 - **Work jacket**: dark softshell with a small white and red eurofunk mark on the chest. Vans are silver with a small logo on the front door and a huge red mark on the rear side.
 - Logo from parts: `build/lib/logo.luau`, API `logo.mark(cf, height, parent)` (flat mark facing +Z) and `logo.full(cf, height, parent)` (mark + word).
+
+## Third round
+- **PC only**: mouse and keyboard, layouts for 1280x720 up to 2560x1440. No touch code or phone layouts needed any more; the in-game smartphone stays as a menu.
+- **Chip** (invented rules, not the real system): MeetFrontDesk gives `chip = true` (effect `ChipReceived`). New step **ClockIn** (after MeetFrontDesk, action `ClockIn`, waypoint and Interact `TimeClock` in the lobby, terminal model with part `TimeClockScreen`) -> GoComSol. After GoHome comes **ClockOut** (action `ClockOut`, same terminal, effect `DayDone{day, money}` where money = 10 bonus) -> Done. In Done the player can ClockIn again: day + 1, minutes = 480, and later ClockOut again for the bonus.
+- `minutes`: starts 480 (08:00). DeskFit +30, Flurfunk +15, trip +420, Jause +15. Evening = minutes >= 1020 (17:00). ClockIn sets 480.
+- Doors: tag `Door` gets attribute `Access` = `Entrance` | `Department` | `Inside`, and a part `Reader` (small box, light part `ReaderLight`). Entrance and Department doors always need the chip (beep, green light, opens; without chip red light, soft buzz and a friendly hint; the very first way in through the entrance is always open). Inside doors open freely by day and need the chip in the evening.
+- Departments: the Com-Sol door opens on your chip from GoComSol on; other department doors say "Your chip does not know this door yet".
+- First DeskFit pays 15 instead of 10 on level 1 (so 5 is left after the laptop and the first Jause costs something).
+- Sound keys added: beep, buzz, clock.
+- Extra anchors: `VanSpot` (Id Musterstadt, where the van stands), `CatSpot` (Id OldOak). `LedBlink` parts carry `Rate`. Bus event `DoorsReady`. The garage counts as a Department door. ClockOut needs some work done first.
+- The van comes from the surroundings thread (Model ef_van: Root, Body, Branding, wheels). Maps are binary `.rbxm`; use `FontFace`, never `Font`, in map scripts.

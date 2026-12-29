@@ -74,6 +74,9 @@ SoundMap.keys = {
 	plug = { layer("land", 1.9, 0.4, 0, 0.3), pop(9, 0.3, 0.06) },
 	van = { layer("falling", 0.45, 0.35, 0, 1.8), layer("land", 0.5, 0.35, 0.05, 0.8) },
 	meow = { layer("ouch", 1.9, 0.3, 0, 0.8) },
+	beep = { pop(16, 0.35, 0), pop(21, 0.35, 0.09) }, -- the reader likes you
+	buzz = { pop(-14, 0.4, 0), pop(-15, 0.4, 0.09), pop(-14, 0.35, 0.18) }, -- soft no, not an alarm
+	clock = { pop(16, 0.4, 0), layer("land", 1.7, 0.35, 0.12, 0.4), pop(9, 0.35, 0.3) }, -- beep, stamp, ding
 	cheer = { pop(3, 0.45, 0), pop(8, 0.45, 0.06), pop(14, 0.45, 0.14) },
 } :: { [string]: { Layer } }
 

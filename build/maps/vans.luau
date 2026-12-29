@@ -1,5 +1,5 @@
 -- Two parked vans from one model. Run in the project folder: lune run build/maps/vans.luau
--- Run it again whenever Van.rbxmx, EF1.rbxmx or Musterstadt.rbxmx changes; nothing about the van itself is assumed except its pivot.
+-- Run it again whenever Van.rbxm, EF1.rbxm or Musterstadt.rbxm changes; nothing about the van itself is assumed except its pivot.
 local fs = require("@lune/fs")
 local kit = require("../lib/kit")
 local roblox = kit.roblox
@@ -11,15 +11,15 @@ local function parts(inst)
 	return t
 end
 
-local source = load("assets/maps/Van.rbxmx")
-assert(source.ClassName == "Model" and source.PrimaryPart, "Van.rbxmx needs a Model with a PrimaryPart")
+local source = load("assets/maps/Van.rbxm")
+assert(source.ClassName == "Model" and source.PrimaryPart, "Van.rbxm needs a Model with a PrimaryPart")
 
--- Musterstadt: the waypoint marks the parking spot and the direction
+-- Musterstadt: the VanSpot anchor marks the parking spot and the direction (the waypoint is beside the van)
 local spot
-for _, d in load("assets/maps/Musterstadt.rbxmx"):GetDescendants() do
-	if d:HasTag("Waypoint") and d:GetAttribute("Id") == "VanMusterstadt" then spot = d.CFrame end
+for _, d in load("assets/maps/Musterstadt.rbxm"):GetDescendants() do
+	if d:HasTag("VanSpot") and d:GetAttribute("Id") == "Musterstadt" then spot = d.CFrame end
 end
-assert(spot, "waypoint VanMusterstadt not found")
+assert(spot, "anchor VanSpot Musterstadt not found")
 
 local root = kit.group("Vans", nil, "Folder")
 for _, p in {
@@ -35,5 +35,5 @@ for _, p in {
 	for _, d in parts(van) do d.CFrame = move * d.CFrame end
 	van.Parent = root
 end
-kit.save(root, "assets/maps/Vans.rbxmx")
+kit.save(root, "assets/maps/Vans.rbxm")
 print("Vans written, parts: " .. #parts(root))

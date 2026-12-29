@@ -1,10 +1,10 @@
 --!strict
 --[[
-UIKit: the look of the game. Near-black cards, white text, one red accent.
+UIKit: the look of the game. Graphite surfaces, white text, one red accent for the main action only.
 
-SIZES. All offsets are "design pixels". Each screen has a UIScale: 1 on phones, 1.5 at 1920x1080.
-Design for the smallest free area: 640 x 302 (a 640x360 phone minus the Roblox top bar).
-On PC the free area is about 1280 x 681.
+SIZES. All offsets are "design pixels". Each screen has a UIScale: 1 at 1280x720, 1.5 at 1920x1080, 2 at 2560x1440.
+The free area below the Roblox top bar is about 1280 x 662 at 720p and 1280 x 681 at 1080p.
+Spacing goes in steps of 8. A Roblox TextSize is the height of the whole line, so 20 looks like 13 px in CSS.
 
   UIKit.screen(name, order) -> ScreenGui      safe insets, scaling, survives respawn
       orders: HUD 10, prompts/dialog 20, phone 30, minigames 40, result 50, toast 60
@@ -14,38 +14,55 @@ On PC the free area is about 1280 x 681.
 
 PROPS. `props` holds normal Roblox properties (Size, Position, Parent, ...) plus lower-case extras:
   radius = number        corner radius (panel and button default 12, 0 = square)
-  stroke = Color3        1 px outline
+  stroke = Color3        1 px outline; strokeAlpha = its transparency
+  shade = number         soft gradient, the bottom has this share of the brightness (0.85 = a little darker)
+  shadow = number        soft shadow that reaches so many pixels
   padding = number       same inner space on all sides
-  bold = true            label/button text weight
+  bold = true            label/button text weight; heavy = true for the biggest numbers
 
-  UIKit.panel(props) -> Frame                 near-black card
+  UIKit.panel(props) -> Frame                 graphite card
   UIKit.label(props) -> TextLabel             white, left aligned, wrapped; TextSize is never below 16
-  UIKit.button(props, onClick) -> TextButton  extra: kind = "primary" (red) | "secondary" | "quiet" | "ghost"
-      plays "click" on its own; at least 56 high on touch, 44 on PC
+  UIKit.button(props, onClick) -> TextButton  extra: kind = "primary" (red) | "good" (green) | "secondary" | "quiet" | "ghost",
+                                              key = "E" shows a key cap at the right edge
   UIKit.setEnabled(button, on)                greys the button out and blocks clicks
+  UIKit.keycap(text, props) -> Frame          a small keyboard key
   UIKit.icon(name, props) -> Frame            drawn icon, props.color; default 24x24. Names:
-      coin check close lock phone laptop list career sliders star radio arrow warning
+      coin check close lock phone laptop list career sliders star radio arrow back warning clock chip dumbbell
+      mic speaker home
   UIKit.tint(icon, color)
   UIKit.slider(props, value, onChange(value, done)) -> Frame, set(value)      value 0..1
   UIKit.toggle(props, on, onChange(on)) -> TextButton, set(on)
   UIKit.bar(props, value) -> Frame, set(value)                                progress bar 0..1
 
+SCREENS OF THE JOBS
+  UIKit.topBar(parent, { title, hint, leave, onLeave, name }) -> { bar, title, hint, say(text, color?) }
+  UIKit.holdStill(owner, on)                  no walking while a screen is open
+  UIKit.onEscape(fn) -> off                   Q or Esc closes the newest screen
+
+DRAWING. Pictures are made of frames, no uploads needed.
+  UIKit.box(parent, x, y, w, h, color, opts?) -> Frame     opts: r radius px, rr radius share, rot, t transparency,
+      z, to = second colour (gradient, dir = angle), fade = { from, to } transparency, stroke, sw, st, c = centred
+  UIKit.glow(parent, x, y, size, color, strength, z)        soft round light
+  UIKit.cable(parent, color, thick) -> holder, draw(ax, ay, bx, by, sag)
+  UIKit.portrait(id, props) -> Frame, talk(on)               id = NPC id, "Flurfunk" or "Trudi"
+
 MOTION. All of these follow reduced motion.
   UIKit.tween(inst, seconds, goals, style?, direction?) -> Tween    instant with reduced motion
   UIKit.shake(guiObject)
+  UIKit.burst(parent, x, y, { count, colors, speed, life, size, gravity, up, z })   sparks and confetti
   UIKit.count(label, from, to, seconds, format(n) -> string)
   UIKit.reducedMotion() -> boolean
 
 INPUT
-  UIKit.drag(guiObject, { began, moved, ended }) -> off    mouse and touch. Each callback gets a
-      Vector2 in the same space as AbsolutePosition. Use Active = true on the object.
-      `ended` always comes, also when the mouse is released outside the window.
-  UIKit.isTouch() -> boolean
+  UIKit.drag(guiObject, { began, moved, ended }) -> off    Each callback gets a Vector2 in the same space as
+      AbsolutePosition. Use Active = true on the object. `ended` always comes, also when the mouse is
+      released outside the window.
   UIKit.money(n) -> "1,250 €"
   UIKit.setBusy(owner, on)     optional: like Bus.fire("UiBusy", on), but several screens can be open at once
 
-  UIKit.colors: card cardSoft line white muted red redDark green yellow grey black
-  UIKit.sizes:  radius gap pad small(16) body(18) title(22) big(32) touch(56)
+  UIKit.colors: ink card cardSoft raised line white muted red redDark green yellow grey black
+  UIKit.type:   small(18) body(20) lead(24) title(30) big(44) huge(64)
+  UIKit.sizes:  old names, still used by the world signs
 ]]
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
@@ -61,11 +78,13 @@ type Props = { [string]: any }
 local UIKit = {}
 
 UIKit.colors = {
-	card = Color3.fromHex("#14171B"),
-	cardSoft = Color3.fromHex("#242930"),
-	line = Color3.fromHex("#3A414B"),
+	ink = Color3.fromHex("#0E1115"),
+	card = Color3.fromHex("#1A1D21"),
+	cardSoft = Color3.fromHex("#262B32"),
+	raised = Color3.fromHex("#323943"),
+	line = Color3.fromHex("#414A56"),
 	white = Color3.fromHex("#FFFFFF"),
-	muted = Color3.fromHex("#B4BBC4"),
+	muted = Color3.fromHex("#B6BEC8"),
 	red = Color3.fromHex("#E4003B"),
 	redDark = Color3.fromHex("#A8002C"),
 	green = Color3.fromHex("#3DD68C"),
@@ -73,6 +92,7 @@ UIKit.colors = {
 	grey = Color3.fromHex("#8A9099"),
 	black = Color3.fromHex("#050607"),
 }
+UIKit.type = { small = 18, body = 20, lead = 24, title = 30, big = 44, huge = 64 }
 UIKit.sizes = {
 	radius = 12,
 	gap = 8,
@@ -85,9 +105,35 @@ UIKit.sizes = {
 }
 UIKit.font = Font.new("rbxasset://fonts/families/TitilliumWeb.json", Enum.FontWeight.Regular)
 UIKit.fontBold = Font.new("rbxasset://fonts/families/TitilliumWeb.json", Enum.FontWeight.Bold)
+UIKit.fontHeavy = Font.new("rbxasset://fonts/families/TitilliumWeb.json", Enum.FontWeight.Heavy)
 
 local colors = UIKit.colors
-local EXTRAS = { radius = true, stroke = true, padding = true, bold = true, kind = true, color = true }
+local EXTRAS: { [string]: boolean } = {
+	radius = true,
+	stroke = true,
+	strokeAlpha = true,
+	shade = true,
+	shadow = true,
+	padding = true,
+	bold = true,
+	heavy = true,
+	kind = true,
+	key = true,
+	color = true,
+}
+
+-- Outlines that lie around each other and get weaker: a soft shadow that needs no picture and no extra frame.
+local function addShadow(inst: Instance, reach: number)
+	for i = 1, 6 do
+		local stroke = Instance.new("UIStroke")
+		stroke.Name = "Shadow"
+		stroke.Color = colors.black
+		stroke.Thickness = reach * (i / 6) ^ 1.5 + 0.5
+		stroke.Transparency = 0.945
+		stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+		stroke.Parent = inst
+	end
+end
 
 local function apply(inst: Instance, defaults: Props, props: Props, radius: number)
 	for key, value in defaults do
@@ -109,8 +155,19 @@ local function apply(inst: Instance, defaults: Props, props: Props, radius: numb
 	if props.stroke then
 		local stroke = Instance.new("UIStroke")
 		stroke.Color = props.stroke
+		stroke.Transparency = props.strokeAlpha or 0
 		stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 		stroke.Parent = inst
+	end
+	if props.shadow then
+		addShadow(inst, props.shadow)
+	end
+	if props.shade then
+		local low = math.clamp(props.shade, 0, 1)
+		local gradient = Instance.new("UIGradient")
+		gradient.Rotation = 90
+		gradient.Color = ColorSequence.new(colors.white, Color3.new(low, low, low))
+		gradient.Parent = inst
 	end
 	if props.padding then
 		local pad = UDim.new(0, props.padding)
@@ -177,7 +234,7 @@ end
 local function wantedScale(): number
 	local camera = workspace.CurrentCamera
 	local size = if camera then camera.ViewportSize else Vector2.new(1280, 720)
-	return math.clamp(math.min(size.X / 1280, size.Y / 720), 1, 3)
+	return math.clamp(math.min(size.X / 1280, size.Y / 720), 0.7, 3)
 end
 
 local function onViewport(fn: () -> ())
@@ -240,8 +297,8 @@ function UIKit.dim(gui: ScreenGui): TextButton
 	dim.Text = ""
 	dim.AutoButtonColor = false
 	dim.Selectable = false
-	dim.BackgroundColor3 = colors.black
-	dim.BackgroundTransparency = 0.4
+	dim.BackgroundColor3 = colors.ink
+	dim.BackgroundTransparency = 0.3
 	dim.BorderSizePixel = 0
 	-- reaches past the safe area so the top bar strip is dark too
 	dim.Position = UDim2.fromOffset(-300, -300)
@@ -264,7 +321,7 @@ function UIKit.label(props: Props): TextLabel
 	apply(label, {
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
-		FontFace = if props.bold then UIKit.fontBold else UIKit.font,
+		FontFace = if props.heavy then UIKit.fontHeavy elseif props.bold then UIKit.fontBold else UIKit.font,
 		Size = UDim2.new(1, 0, 0, 24),
 		Text = "",
 		TextColor3 = colors.white,
@@ -276,11 +333,17 @@ function UIKit.label(props: Props): TextLabel
 	return label
 end
 
-local KINDS: { [string]: { base: Color3, hover: Color3, press: Color3 } } = {
-	primary = { base = colors.red, hover = Color3.fromHex("#C90034"), press = colors.redDark },
-	secondary = { base = colors.cardSoft, hover = colors.line, press = colors.card },
-	quiet = { base = colors.line, hover = Color3.fromHex("#4A525E"), press = colors.cardSoft },
-	ghost = { base = colors.card, hover = colors.cardSoft, press = colors.black },
+type Look = { base: Color3, hover: Color3, press: Color3 }
+local KINDS: { [string]: Look } = {
+	primary = { base = colors.red, hover = Color3.fromHex("#F7134D"), press = colors.redDark },
+	secondary = { base = colors.raised, hover = Color3.fromHex("#424B57"), press = colors.cardSoft },
+	quiet = { base = colors.line, hover = Color3.fromHex("#525D6B"), press = colors.cardSoft },
+	good = {
+		base = Color3.fromHex("#1C9A5F"),
+		hover = Color3.fromHex("#25B371"),
+		press = Color3.fromHex("#14744A"),
+	},
+	ghost = { base = colors.cardSoft, hover = colors.raised, press = colors.card },
 }
 
 function UIKit.setEnabled(button: TextButton, on: boolean)
@@ -290,7 +353,33 @@ function UIKit.setEnabled(button: TextButton, on: boolean)
 	button.TextColor3 = if on then colors.white else colors.muted
 	local look = KINDS[button:GetAttribute("Kind") :: string] or KINDS.primary
 	-- a tween, so it replaces a hover tween that is still running
-	UIKit.tween(button, 0.1, { BackgroundColor3 = if on then look.base else colors.cardSoft })
+	UIKit.tween(button, 0.12, { BackgroundColor3 = if on then look.base else colors.cardSoft })
+end
+
+function UIKit.keycap(text: string, props: Props): Frame
+	local full = table.clone(props)
+	full.radius = 6
+	full.BackgroundColor3 = colors.white
+	full.Size = props.Size or UDim2.fromOffset(if #text > 1 then 44 else 28, 28)
+	local cap = UIKit.panel(full)
+	cap.Name = "Key"
+	local top = UIKit.panel({
+		BackgroundColor3 = colors.ink,
+		Position = UDim2.fromOffset(1, 1),
+		Size = UDim2.new(1, -2, 1, -4),
+		radius = 5,
+		Parent = cap,
+	})
+	UIKit.label({
+		Size = UDim2.fromScale(1, 1),
+		Text = text,
+		TextSize = 18,
+		TextWrapped = false,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		bold = true,
+		Parent = top,
+	})
+	return cap
 end
 
 function UIKit.button(props: Props, onClick: (() -> ())?): TextButton
@@ -305,40 +394,68 @@ function UIKit.button(props: Props, onClick: (() -> ())?): TextButton
 		Size = UDim2.fromOffset(160, UIKit.sizes.touch),
 		Text = "",
 		TextColor3 = colors.white,
-		TextSize = UIKit.sizes.body,
+		TextSize = UIKit.type.lead,
 	}, props, UIKit.sizes.radius)
 	button.TextSize = math.max(button.TextSize, 16)
 	button:SetAttribute("Kind", kind)
 
-	local limit = Instance.new("UISizeConstraint")
-	limit.MinSize = Vector2.new(44, if UIKit.isTouch() then UIKit.sizes.touch else 44)
-	limit.Parent = button
+	-- a thin light edge that wakes up under the mouse
+	local edge: UIStroke
+	if props.stroke then
+		edge = button:FindFirstChildOfClass("UIStroke") :: UIStroke
+	else
+		edge = Instance.new("UIStroke")
+		edge.Color = colors.white
+		edge.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+		edge.Transparency = 0.88
+		edge.Parent = button
+	end
+	local invisible = props.BackgroundTransparency == 1
+	if invisible and not props.stroke then
+		edge.Transparency = 1
+	end
+	local rest = edge.Transparency
+	local press = Instance.new("UIScale")
+	press.Name = "Press"
+	press.Parent = button
+	if props.key then
+		UIKit.keycap(props.key, {
+			AnchorPoint = Vector2.new(1, 0.5),
+			Position = UDim2.new(1, -12, 0.5, 0),
+			Parent = button,
+		})
+	end
 
 	-- "Kind" may change later, so look it up each time
+	local over = false
 	local function paint(state: "base" | "hover" | "press")
-		if not button:GetAttribute("Disabled") then
-			local now = KINDS[button:GetAttribute("Kind") :: string] or KINDS.primary
-			UIKit.tween(button, 0.1, {
-				BackgroundColor3 = if state == "base"
-					then now.base
-					elseif state == "hover" then now.hover
-					else now.press,
-			})
+		if button:GetAttribute("Disabled") then
+			press.Scale = 1
+			return
 		end
+		local now = KINDS[button:GetAttribute("Kind") :: string] or KINDS.primary
+		UIKit.tween(button, 0.12, {
+			BackgroundColor3 = if state == "base"
+				then now.base
+				elseif state == "hover" then now.hover
+				else now.press,
+		})
+		UIKit.tween(edge, 0.12, { Transparency = if state == "base" then rest else math.min(rest, 0.45) })
+		UIKit.tween(press, 0.08, { Scale = if state == "press" then 0.97 else 1 })
 	end
 	button.MouseEnter:Connect(function()
-		if not UserInputService.TouchEnabled then
-			paint("hover")
-		end
+		over = true
+		paint("hover")
 	end)
 	button.MouseLeave:Connect(function()
+		over = false
 		paint("base")
 	end)
 	button.MouseButton1Down:Connect(function()
 		paint("press")
 	end)
 	button.MouseButton1Up:Connect(function()
-		paint("base")
+		paint(if over then "hover" else "base")
 	end)
 	button.Activated:Connect(function()
 		if button:GetAttribute("Disabled") then
@@ -406,6 +523,42 @@ local ICONS: { [string]: { Shape } } = {
 	warning = {
 		{ x = 0.5, y = 0.38, w = 0.16, h = 0.6, r = 1 },
 		{ x = 0.5, y = 0.86, w = 0.18, h = 0.18, r = 1 },
+	},
+	back = {
+		{ x = 0.46, y = 0.32, w = 0.56, h = 0.14, rot = -45, r = 1 },
+		{ x = 0.46, y = 0.66, w = 0.56, h = 0.14, rot = 45, r = 1 },
+	},
+	clock = {
+		{ x = 0.5, y = 0.5, w = 0.88, h = 0.88, r = 1, line = true },
+		{ x = 0.5, y = 0.36, w = 0.1, h = 0.34, r = 1 },
+		{ x = 0.62, y = 0.5, w = 0.32, h = 0.1, r = 1 },
+	},
+	chip = {
+		{ x = 0.5, y = 0.16, w = 0.3, h = 0.26, r = 0.5, line = true },
+		{ x = 0.5, y = 0.62, w = 0.66, h = 0.68, r = 0.35 },
+	},
+	dumbbell = {
+		{ x = 0.5, y = 0.5, w = 0.5, h = 0.12, r = 0.3 },
+		{ x = 0.24, y = 0.5, w = 0.14, h = 0.72, r = 0.4 },
+		{ x = 0.76, y = 0.5, w = 0.14, h = 0.72, r = 0.4 },
+		{ x = 0.08, y = 0.5, w = 0.12, h = 0.44, r = 0.4 },
+		{ x = 0.92, y = 0.5, w = 0.12, h = 0.44, r = 0.4 },
+	},
+	mic = {
+		{ x = 0.5, y = 0.34, w = 0.32, h = 0.6, r = 0.5 },
+		{ x = 0.5, y = 0.8, w = 0.1, h = 0.2, r = 0 },
+		{ x = 0.5, y = 0.92, w = 0.5, h = 0.1, r = 1 },
+	},
+	speaker = {
+		{ x = 0.14, y = 0.5, w = 0.22, h = 0.34, r = 0.15 },
+		{ x = 0.3, y = 0.5, w = 0.16, h = 0.52, r = 0.15 },
+		{ x = 0.42, y = 0.5, w = 0.14, h = 0.76, r = 0.2 },
+		{ x = 0.66, y = 0.5, w = 0.1, h = 0.34, r = 1 },
+		{ x = 0.88, y = 0.5, w = 0.1, h = 0.62, r = 1 },
+	},
+	home = {
+		{ x = 0.5, y = 0.42, w = 0.54, h = 0.54, rot = 45, r = 0.12 },
+		{ x = 0.5, y = 0.7, w = 0.6, h = 0.46, r = 0.12 },
 	},
 	coin = { { x = 0.5, y = 0.5, w = 1, h = 1, r = 1 } },
 	star = {},
@@ -491,7 +644,7 @@ function UIKit.tween(
 end
 
 -- With reduced motion nothing moves; callers also show a text, so no information is lost.
-local shaking: { [GuiObject]: boolean } = {}
+local shaking: { [GuiObject]: boolean } = setmetatable({}, { __mode = "k" }) :: any
 function UIKit.shake(object: GuiObject)
 	if shaking[object] or UIKit.reducedMotion() then
 		return
@@ -505,6 +658,64 @@ function UIKit.shake(object: GuiObject)
 		end
 		object.Position = home
 		shaking[object] = nil
+	end)
+end
+
+type Burst = {
+	count: number?,
+	colors: { Color3 }?,
+	speed: number?,
+	life: number?,
+	size: number?,
+	gravity: number?,
+	up: boolean?, -- only upwards, like a fountain
+	z: number?,
+}
+-- Sparks or confetti from one point. The pieces remove themselves.
+function UIKit.burst(parent: GuiObject, x: number, y: number, how: Burst)
+	if UIKit.reducedMotion() then
+		return
+	end
+	local paints = how.colors or { colors.yellow, colors.white }
+	local speed, life, size, gravity = how.speed or 260, how.life or 0.7, how.size or 7, how.gravity or 500
+	local pieces: { { frame: Frame, vx: number, vy: number, spin: number, life: number } } = {}
+	for i = 1, how.count or 14 do
+		local angle = if how.up then -math.pi * (0.15 + 0.7 * math.random()) else math.random() * 2 * math.pi
+		local push = speed * (0.45 + 0.55 * math.random())
+		local wide = size * (0.6 + 0.8 * math.random())
+		local frame = UIKit.panel({
+			Name = "Spark",
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			BackgroundColor3 = paints[i % #paints + 1],
+			Position = UDim2.fromOffset(x, y),
+			Size = UDim2.fromOffset(wide, wide * (if i % 3 == 0 then 1 else 0.55)),
+			ZIndex = how.z or 50,
+			radius = 2,
+			Parent = parent,
+		})
+		pieces[i] = {
+			frame = frame,
+			vx = math.cos(angle) * push,
+			vy = math.sin(angle) * push,
+			spin = (math.random() - 0.5) * 900,
+			life = life * (0.7 + 0.3 * math.random()),
+		}
+	end
+	task.spawn(function()
+		local time = 0
+		while time < life and parent.Parent do
+			time += RunService.RenderStepped:Wait()
+			for _, piece in pieces do
+				local t = math.min(time, piece.life)
+				piece.frame.Position =
+					UDim2.fromOffset(x + piece.vx * t, y + piece.vy * t + gravity * t * t / 2)
+				piece.frame.Rotation = piece.spin * t
+				piece.frame.BackgroundTransparency = math.clamp((time / piece.life - 0.6) / 0.4, 0, 1)
+			end
+		end
+		for _, piece in pieces do
+			piece.frame:Destroy()
+		end
 	end)
 end
 
@@ -652,7 +863,7 @@ function UIKit.bar(props: Props, value: number): (Frame, (value: number) -> ())
 	}, props, 3)
 	local fill = Instance.new("Frame")
 	fill.Name = "Fill"
-	fill.BackgroundColor3 = colors.red
+	fill.BackgroundColor3 = props.color or colors.red
 	fill.BorderSizePixel = 0
 	fill.Size = UDim2.fromScale(math.clamp(value, 0, 1), 1)
 	local corner = Instance.new("UICorner")
@@ -690,6 +901,7 @@ function UIKit.slider(
 	knob.Size = UDim2.fromOffset(KNOB, KNOB)
 	knob.BackgroundColor3 = colors.white
 	knob.BorderSizePixel = 0
+	addShadow(knob, 6)
 	local round = Instance.new("UICorner")
 	round.CornerRadius = UDim.new(1, 0)
 	round.Parent = knob
@@ -768,6 +980,7 @@ function UIKit.toggle(
 		BackgroundColor3 = colors.white,
 		Size = UDim2.fromOffset(24, 24),
 		radius = 12,
+		shadow = 4,
 		Parent = pill,
 	})
 	draw()
@@ -777,6 +990,511 @@ function UIKit.toggle(
 			draw()
 		end
 	end
+end
+
+-- Drawing ------------------------------------------------------------------------------------
+
+export type BoxOptions = {
+	r: number?,
+	rr: number?,
+	rot: number?,
+	t: number?,
+	z: number?,
+	to: Color3?,
+	dir: number?,
+	fade: { number }?,
+	stroke: Color3?,
+	sw: number?,
+	st: number?,
+	c: boolean?,
+	name: string?,
+	clip: boolean?,
+}
+local NO_OPTIONS: BoxOptions = {}
+
+function UIKit.box(
+	parent: Instance,
+	x: number,
+	y: number,
+	w: number,
+	h: number,
+	color: Color3,
+	options: BoxOptions?
+): Frame
+	local o = options or NO_OPTIONS
+	local frame = Instance.new("Frame")
+	if o.name then
+		frame.Name = o.name
+	end
+	if o.c then
+		frame.AnchorPoint = Vector2.new(0.5, 0.5)
+	end
+	frame.Position = UDim2.fromOffset(x, y)
+	frame.Size = UDim2.fromOffset(w, h)
+	frame.BackgroundColor3 = color
+	frame.BorderSizePixel = 0
+	frame.Rotation = o.rot or 0
+	frame.BackgroundTransparency = o.t or 0
+	frame.ZIndex = o.z or 1
+	frame.ClipsDescendants = o.clip == true
+	if o.r or o.rr then
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = UDim.new(o.rr or 0, o.r or 0)
+		corner.Parent = frame
+	end
+	if o.to or o.fade then
+		local gradient = Instance.new("UIGradient")
+		gradient.Rotation = o.dir or 90
+		if o.to then
+			frame.BackgroundColor3 = colors.white
+			gradient.Color = ColorSequence.new(color, o.to)
+		end
+		if o.fade then
+			gradient.Transparency = NumberSequence.new(o.fade[1], o.fade[2])
+		end
+		gradient.Parent = frame
+	end
+	if o.stroke then
+		local stroke = Instance.new("UIStroke")
+		stroke.Color = o.stroke
+		stroke.Thickness = o.sw or 1
+		stroke.Transparency = o.st or 0
+		stroke.Parent = frame
+	end
+	frame.Parent = parent
+	return frame
+end
+local box = UIKit.box
+
+function UIKit.glow(
+	parent: Instance,
+	x: number,
+	y: number,
+	size: number,
+	color: Color3,
+	strength: number,
+	z: number?
+): Frame
+	local holder = box(parent, x, y, size, size, color, { c = true, t = 1, z = z })
+	holder.Name = "Glow"
+	for i = 1, 12 do
+		local share = i / 12
+		local ring = box(holder, 0, 0, 0, 0, color, { c = true, rr = 0.5, t = 1 - strength / 13 })
+		ring.Position = UDim2.fromScale(0.5, 0.5)
+		ring.Size = UDim2.fromScale(share, share)
+	end
+	return holder
+end
+
+-- A hanging cable: dark edge, colour, and a light line on top.
+function UIKit.cable(
+	parent: Instance,
+	color: Color3,
+	thick: number,
+	z: number?
+): (Frame, (ax: number, ay: number, bx: number, by: number, sag: number) -> ())
+	local COUNT = 18
+	local holder = box(parent, 0, 0, 0, 0, color, { t = 1, z = z })
+	holder.Name = "Cable"
+	holder.Size = UDim2.fromScale(1, 1)
+	local layers: { { Frame } } = {}
+	for i = 1, COUNT do
+		layers[i] = {
+			box(holder, 0, 0, 0, 0, color:Lerp(colors.black, 0.65), { c = true, rr = 0.5, z = 1 }),
+			box(holder, 0, 0, 0, 0, color, { c = true, rr = 0.5, z = 2 }),
+			box(holder, 0, 0, 0, 0, color:Lerp(colors.white, 0.55), { c = true, rr = 0.5, z = 3, t = 0.25 }),
+		}
+	end
+	local function at(
+		t: number,
+		ax: number,
+		ay: number,
+		bx: number,
+		by: number,
+		sag: number
+	): (number, number)
+		local bend = 4 * t * (1 - t) * sag
+		return ax + (bx - ax) * t, ay + (by - ay) * t + bend
+	end
+	return holder,
+		function(ax: number, ay: number, bx: number, by: number, sag: number)
+			local lastX, lastY = ax, ay
+			for i = 1, COUNT do
+				local x, y = at(i / COUNT, ax, ay, bx, by, sag)
+				local dx, dy = x - lastX, y - lastY
+				local length = math.sqrt(dx * dx + dy * dy)
+				local angle = math.deg(math.atan2(dy, dx))
+				local bits = layers[i]
+				local midX, midY = (x + lastX) / 2, (y + lastY) / 2
+				for index, bit in bits do
+					bit.Position = UDim2.fromOffset(midX, midY - (if index == 3 then thick * 0.2 else 0))
+					bit.Rotation = angle
+				end
+				bits[1].Size = UDim2.fromOffset(length + thick, thick + 4)
+				bits[2].Size = UDim2.fromOffset(length + thick * 0.8, thick)
+				bits[3].Size = UDim2.fromOffset(length + thick * 0.2, thick * 0.22)
+				lastX, lastY = x, y
+			end
+		end
+end
+
+-- Portraits, drawn in a field of 160 x 160. They look like the people of Npc.luau.
+type Face = {
+	skin: string,
+	hair: string?,
+	style: string?, -- short | bun | long
+	shirt: string,
+	back: string,
+	headset: boolean?,
+	jacket: boolean?,
+	goblin: boolean?,
+	glasses: boolean?,
+}
+local FACES: { [string]: Face } = {
+	FrontDesk = {
+		skin = "#8D5A3B",
+		hair = "#1F1613",
+		style = "bun",
+		shirt = "#262B31",
+		back = "#C9D6E2",
+		jacket = true,
+	},
+	ComSolLead = {
+		skin = "#F1C9A5",
+		hair = "#8A8F96",
+		style = "short",
+		shirt = "#262B31",
+		back = "#9DB7C9",
+		headset = true,
+		jacket = true,
+	},
+	Colleague1 = {
+		skin = "#D9A066",
+		hair = "#3A2418",
+		style = "long",
+		shirt = "#262B31",
+		back = "#E3CFA8",
+		jacket = true,
+	},
+	Colleague2 = {
+		skin = "#5C3A28",
+		hair = "#15110F",
+		style = "short",
+		shirt = "#262B31",
+		back = "#B9CDB4",
+		jacket = true,
+	},
+	Dispatcher = {
+		skin = "#F6D7BD",
+		hair = "#B5652A",
+		style = "bun",
+		shirt = "#24507A",
+		back = "#7FA6C4",
+		headset = true,
+	},
+	GoblinHero = { skin = "#5FA83C", shirt = "#6B4A2B", back = "#3F4B66", goblin = true },
+	Trudi = {
+		skin = "#F2C29B",
+		hair = "#E3E6EA",
+		style = "bun",
+		shirt = "#7A5BB5",
+		back = "#E7C9B0",
+		glasses = true,
+	},
+}
+local hex = Color3.fromHex
+
+local function drawMug(at: Frame): Frame
+	box(at, 0, 0, 160, 160, hex("#D9B48A"), { to = hex("#8F6644"), r = 14 })
+	box(at, 0, 120, 160, 40, hex("#6B4A2F"), { to = hex("#4E3522"), r = 14, z = 2 })
+	local steam = box(at, 0, 0, 160, 160, colors.white, { t = 1, z = 3 })
+	for i, x in { 58, 80, 102 } do
+		box(steam, x, 34 + (i % 2) * 6, 7, 34, colors.white, { c = true, rr = 0.5, t = 0.45, rot = 12 })
+		box(steam, x + 5, 14 + (i % 2) * 6, 6, 26, colors.white, { c = true, rr = 0.5, t = 0.65, rot = -12 })
+	end
+	box(at, 112, 72, 34, 38, colors.white, { t = 1, r = 14, stroke = hex("#EEF1F4"), sw = 8, z = 4 })
+	box(at, 38, 56, 84, 78, hex("#FFFFFF"), { to = hex("#C7CDD4"), r = 14, dir = 0, z = 5 })
+	box(at, 80, 60, 84, 16, hex("#EEF1F4"), { c = true, rr = 0.5, z = 6 })
+	box(at, 80, 60, 72, 10, hex("#4A2C18"), { c = true, rr = 0.5, z = 7 })
+	box(at, 80, 102, 26, 26, colors.red, { c = true, r = 9, z = 7 })
+	box(at, 80, 102, 14, 14, hex("#EDF0F3"), { c = true, r = 5, z = 8 })
+	return steam
+end
+
+function UIKit.portrait(id: string, props: Props): (Frame, (talking: boolean) -> ())
+	local given = table.clone(props)
+	given.BackgroundTransparency = 1
+	given.Size = props.Size or UDim2.fromOffset(160, 160)
+	local holder = UIKit.panel(given)
+	holder.Name = "Portrait"
+	local at = box(holder, 0, 0, 160, 160, colors.white, { t = 1 })
+	local zoom = Instance.new("UIScale")
+	zoom.Scale = given.Size.X.Offset / 160
+	zoom.Parent = at
+	local face = FACES[id]
+	if not face then
+		local steam = drawMug(at)
+		return holder,
+			function(talking)
+				UIKit.tween(steam, 0.5, { Position = UDim2.fromOffset(0, if talking then -5 else 0) })
+			end
+	end
+	local back, skin, shirt = hex(face.back), hex(face.skin), hex(face.shirt)
+	local hair = if face.hair then hex(face.hair) else skin
+	local shadow = skin:Lerp(colors.black, 0.18)
+	box(at, 0, 0, 160, 160, back, { to = back:Lerp(colors.ink, 0.55), r = 14, clip = true })
+	UIKit.glow(at, 80, 66, 150, colors.white, 0.35, 2)
+	-- shoulders end at the lower edge of the picture
+	box(at, 22, 116, 116, 44, shirt, { to = shirt:Lerp(colors.black, 0.35), r = 14, z = 4 })
+	box(at, 30, 108, 100, 30, shirt, { r = 15, z = 3 })
+	box(at, 80, 108, 30, 30, shadow, { c = true, r = 10, z = 5 })
+	local head = box(at, 0, 0, 160, 160, skin, { t = 1, z = 6 })
+	if face.style == "bun" then
+		box(head, 80, 20, 34, 32, hair, { c = true, rr = 0.5, to = hair:Lerp(colors.black, 0.3) })
+	elseif face.style == "long" then
+		box(head, 40, 36, 80, 92, hair, { r = 30, to = hair:Lerp(colors.black, 0.35) })
+	end
+	if face.goblin then
+		for _, side in { -1, 1 } do
+			box(head, 80 + side * 48, 66, 46, 20, shadow, { c = true, rr = 0.5, rot = side * -24 })
+			box(head, 80 + side * 45, 67, 30, 9, hex("#D98B7A"), { c = true, rr = 0.5, rot = side * -24 })
+		end
+	else
+		for _, side in { -1, 1 } do
+			box(head, 80 + side * 34, 72, 12, 18, shadow, { c = true, rr = 0.5 })
+		end
+	end
+	box(head, 80, 68, 66, 78, skin, { c = true, r = 28, z = 2, to = skin:Lerp(colors.black, 0.1) })
+	if face.goblin then
+		box(head, 80, 36, 72, 18, colors.red, { c = true, r = 9, z = 4 }) -- a hero wears a headband
+		box(head, 122, 44, 24, 8, colors.redDark, { c = true, r = 4, rot = 28, z = 3 })
+	else
+		box(head, 46, 24, 68, 28, hair, { r = 14, z = 4, to = hair:Lerp(colors.white, 0.08) })
+		box(head, 44, 34, 12, if face.style == "short" then 24 else 40, hair, { r = 6, z = 4 })
+		box(head, 104, 34, 12, if face.style == "short" then 24 else 40, hair, { r = 6, z = 4 })
+	end
+	for _, side in { -1, 1 } do
+		box(head, 80 + side * 14, 68, 13, 11, colors.white, { c = true, rr = 0.5, z = 5 })
+		box(head, 80 + side * 13, 68, 7, 8, hex("#1A1D21"), { c = true, rr = 0.5, z = 6 })
+		box(head, 80 + side * 12, 66, 2, 2, colors.white, { c = true, rr = 0.5, z = 7 })
+		box(
+			head,
+			80 + side * 15,
+			58,
+			14,
+			3,
+			hair:Lerp(colors.black, 0.25),
+			{ c = true, r = 2, z = 5, rot = side * 6 }
+		)
+		box(head, 80 + side * 22, 82, 12, 7, hex("#E5726A"), { c = true, rr = 0.5, t = 0.65, z = 5 })
+		if face.glasses then
+			box(
+				head,
+				80 + side * 14,
+				69,
+				22,
+				18,
+				colors.white,
+				{ c = true, t = 0.8, r = 8, z = 8, stroke = hex("#6B4A2F"), sw = 2 }
+			)
+		end
+	end
+	if face.glasses then
+		box(head, 80, 68, 7, 2, hex("#6B4A2F"), { c = true, z = 8 })
+	end
+	box(
+		head,
+		80,
+		78,
+		if face.goblin then 16 else 9,
+		if face.goblin then 14 else 10,
+		shadow,
+		{ c = true, rr = 0.5, z = 6 }
+	)
+	-- a smile: a dark oval whose upper part is covered by skin
+	local mouth = box(head, 80, 90, 24, 14, hex("#7A2E2E"), { c = true, rr = 0.5, z = 5 })
+	local lip = box(head, 80, 86, 28, 10, skin:Lerp(colors.black, 0.065), { c = true, z = 5 })
+	if face.goblin then
+		box(head, 73, 92, 4, 6, colors.white, { c = true, r = 1, z = 7 })
+		box(head, 87, 92, 4, 6, colors.white, { c = true, r = 1, z = 7 })
+	end
+	if face.headset then
+		box(
+			head,
+			80,
+			64,
+			82,
+			76,
+			colors.white,
+			{ c = true, t = 1, r = 38, z = 1, stroke = hex("#14171B"), sw = 5 }
+		)
+		for _, side in { -1, 1 } do
+			box(
+				head,
+				80 + side * 38,
+				70,
+				14,
+				26,
+				hex("#14171B"),
+				{ c = true, r = 6, z = 9, stroke = hex("#4A515A") }
+			)
+		end
+		box(head, 54, 96, 30, 4, hex("#14171B"), { c = true, rot = 22, r = 2, z = 9 })
+		box(head, 68, 101, 10, 7, hex("#14171B"), { c = true, r = 3, z = 9 })
+	end
+	if face.jacket then
+		box(at, 79, 124, 3, 36, hex("#5B636D"), { z = 7 })
+		box(at, 98, 132, 12, 12, colors.red, { r = 4, z = 7 })
+		box(at, 101, 135, 6, 6, shirt, { r = 2, z = 8 })
+		box(at, 112, 136, 16, 3, colors.white, { z = 7 })
+	end
+	local run = 0
+	return holder,
+		function(talking)
+			run += 1
+			local mine = run
+			lip.Position = UDim2.fromOffset(80, 86)
+			mouth.Size = UDim2.fromOffset(24, 14)
+			if not talking or UIKit.reducedMotion() then
+				UIKit.tween(head, 0.2, { Position = UDim2.fromOffset(0, 0) })
+				return
+			end
+			task.spawn(function()
+				local step = 0
+				while run == mine and holder.Parent do
+					step += 1
+					lip.Position = UDim2.fromOffset(80, 86 - (step * 7 % 3) * 3)
+					mouth.Size = UDim2.fromOffset(24 - (step % 3) * 3, 14)
+					UIKit.tween(
+						head,
+						0.16,
+						{ Position = UDim2.fromOffset(0, if step % 2 == 0 then -2 else 0) }
+					)
+					task.wait(0.11)
+				end
+			end)
+		end
+end
+
+-- Screens of the jobs ------------------------------------------------------------------------
+
+-- The controls belong to Roblox's PlayerModule. Trip.luau switches them itself during its sessions.
+local holds: { [string]: boolean } = {}
+local controls: any = nil
+
+function UIKit.holdStill(owner: string, on: boolean)
+	local before = next(holds) ~= nil
+	holds[owner] = if on then true else nil
+	local now = next(holds) ~= nil
+	if before == now then
+		return
+	end
+	pcall(function()
+		if not controls then
+			local module = Players.LocalPlayer:WaitForChild("PlayerScripts"):FindFirstChild("PlayerModule")
+			controls = if module then (require :: any)(module):GetControls() else nil
+		end
+		if controls and now then
+			controls:Disable()
+		elseif controls and not othersBusy then
+			controls:Enable()
+		end
+	end)
+end
+
+-- Newest screen last. Esc also opens the Roblox menu, a game cannot stop that, so Q does the same job.
+local escapes: { () -> () } = {}
+local escapedAt = 0
+local function escape()
+	local fn = escapes[#escapes]
+	if fn and os.clock() - escapedAt > 0.25 then
+		escapedAt = os.clock()
+		fn()
+	end
+end
+UserInputService.InputBegan:Connect(function(input, typed)
+	if input.KeyCode == Enum.KeyCode.Escape or (input.KeyCode == Enum.KeyCode.Q and not typed) then
+		escape()
+	end
+end)
+GuiService.MenuOpened:Connect(escape)
+
+function UIKit.onEscape(fn: () -> ()): () -> ()
+	table.insert(escapes, fn)
+	return function()
+		local index = table.find(escapes, fn)
+		if index then
+			table.remove(escapes, index)
+		end
+	end
+end
+
+export type TopBar = {
+	bar: Frame,
+	title: TextLabel,
+	hint: TextLabel,
+	leave: TextButton,
+	say: (text: string, color: Color3?) -> (),
+}
+function UIKit.topBar(
+	parent: Instance,
+	about: { title: string, hint: string, leave: string, onLeave: () -> (), name: string? }
+): TopBar
+	local bar = UIKit.panel({
+		Name = "TopBar",
+		Position = UDim2.fromOffset(16, 8),
+		Size = UDim2.new(1, -32, 0, 72),
+		ZIndex = 60,
+		radius = 16,
+		stroke = colors.white,
+		strokeAlpha = 0.88,
+		shadow = 16,
+		Parent = parent,
+	})
+	local title = UIKit.label({
+		Position = UDim2.fromOffset(24, 8),
+		Size = UDim2.new(1, -360, 0, 32),
+		Text = about.title,
+		TextSize = UIKit.type.title,
+		TextWrapped = false,
+		bold = true,
+		Parent = bar,
+	})
+	local hint = UIKit.label({
+		Position = UDim2.fromOffset(24, 40),
+		Size = UDim2.new(1, -360, 0, 24),
+		Text = about.hint,
+		TextColor3 = colors.muted,
+		TextSize = UIKit.type.body,
+		TextWrapped = false,
+		Parent = bar,
+	})
+	local leave = UIKit.button({
+		Name = about.name,
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -12, 0.5, 0),
+		Size = UDim2.fromOffset(136, 48),
+		Text = about.leave,
+		TextSize = UIKit.type.body,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		kind = "ghost",
+		key = "Q",
+		Parent = bar,
+	}, about.onLeave)
+	local pad = Instance.new("UIPadding")
+	pad.PaddingLeft = UDim.new(0, 20)
+	pad.Parent = leave
+	local result = { bar = bar, title = title, hint = hint, leave = leave }
+	return {
+		bar = bar,
+		title = title,
+		hint = hint,
+		leave = leave,
+		say = function(text: string, color: Color3?)
+			result.hint.Text = text
+			result.hint.TextColor3 = color or colors.muted
+		end,
+	}
 end
 
 return UIKit

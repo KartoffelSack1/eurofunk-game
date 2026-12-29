@@ -16,6 +16,8 @@ local MAX_TEXT = 64
 -- Allowed fields of each action. Everything else a client sends is dropped.
 local FIELDS: { [string]: { [string]: string } } = {
 	Talk = { npc = "string" },
+	ClockIn = {},
+	ClockOut = {},
 	StartDeskFit = { level = "number" },
 	FinishDeskFit = { level = "number", mistakes = "number" },
 	CancelDeskFit = {},

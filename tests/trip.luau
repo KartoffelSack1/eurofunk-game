@@ -144,6 +144,7 @@ end)
 test("the real game rules can be played with these helpers, twice in a row", function()
 	local state = Game.new()
 	state.step = "LoadVan"
+	state.chip, state.clockedIn = true, true
 	local function act(action: any)
 		local before = state
 		state = Game.apply(state, action, 100)
@@ -175,6 +176,9 @@ test("the real game rules can be played with these helpers, twice in a row", fun
 		act({ type = "SendUnit", unit = "Fire" })
 		assert(Logic.callStage(assert(state.trip)) == "Sent")
 		act({ type = "ReturnHome" })
+		if state.step == "ClockOut" then
+			act({ type = "ClockOut" })
+		end
 		assert(state.step == "Done" and state.trip == nil and state.place == "EF1")
 	end
 end)

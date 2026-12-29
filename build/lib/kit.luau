@@ -50,7 +50,7 @@ function kit.text(part, o)
 	l.Name = "Label"; l.Size = UDim2.fromScale(1, o.size or 1); l.Position = UDim2.fromScale(0, (1 - (o.size or 1)) / 2)
 	l.BackgroundTransparency = 1; l.Text = o.text; l.TextScaled = true; l.TextWrapped = true
 	l.TextColor3 = o.color or kit.colors.dark
-	l.Font = Enum.Font[o.bold == false and "Gotham" or "GothamBold"]
+	l.FontFace = kit.roblox.Font.fromEnum(Enum.Font[o.bold == false and "Gotham" or "GothamBold"])
 	l.Parent = gui; gui.Parent = part
 	if o.logo then part:SetAttribute("Logo", true) end
 	return gui
@@ -69,6 +69,21 @@ function kit.light(part, o)
 	l.Range = o.range or 16; l.Brightness = o.brightness or 1; l.Color = o.color or Color3.fromHex("#FFF4E0"); l.Parent = part
 	return l
 end
--- Writes one model file, e.g. kit.save(root, "assets/maps/EF1.rbxmx")
-function kit.save(root, path) fs.writeFile(path, roblox.serializeModel({ root }, true)) end
+-- Ball mesh stretched to the size of the part: leaves, pillows, stones. Same options as kit.part
+function kit.ellipsoid(p)
+	local part = kit.part(p)
+	local mesh = Instance.new("SpecialMesh")
+	mesh.MeshType = Enum.MeshType.Sphere; mesh.Parent = part
+	return part
+end
+-- Light that leaves one face of a part. o: range in METERS, brightness, angle, face, color, shadows, class ("SurfaceLight" | "SpotLight")
+function kit.beam(part, o)
+	local l = Instance.new(o.class or "SurfaceLight")
+	l.Face = Enum.NormalId[o.face or "Bottom"]; l.Angle = o.angle or 150
+	l.Range = (o.range or 8) * kit.S; l.Brightness = o.brightness or 1
+	l.Color = o.color or Color3.fromHex("#FFF1DC"); l.Shadows = o.shadows == true; l.Parent = part
+	return l
+end
+-- Writes one model file, e.g. kit.save(root, "assets/maps/EF1.rbxm")
+function kit.save(root, path) fs.writeFile(path, roblox.serializeModel({ root }, path:sub(-6) == ".rbxmx")) end
 return kit

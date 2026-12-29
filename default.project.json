@@ -14,13 +14,24 @@
       "$properties": { "StreamingEnabled": false },
       "Map": {
         "$className": "Folder",
-        "EF1": { "$path": "assets/maps/EF1.rbxmx" },
-        "Musterstadt": { "$path": "assets/maps/Musterstadt.rbxmx" },
-        "Vans": { "$path": "assets/maps/Vans.rbxmx" }
+        "EF1": { "$path": "assets/maps/EF1.rbxm" },
+        "Musterstadt": { "$path": "assets/maps/Musterstadt.rbxm" },
+        "Vans": { "$path": "assets/maps/Vans.rbxm" }
       }
     },
     "Lighting": {
-      "$properties": { "ClockTime": 10, "Brightness": 2.5, "GlobalShadows": true, "Ambient": [0.45, 0.45, 0.48], "OutdoorAmbient": [0.5, 0.5, 0.53] }
+      "$properties": {
+        "LightingStyle": "Realistic", "PrioritizeLightingQuality": true,
+        "ClockTime": 11.2, "GeographicLatitude": 47.3, "Brightness": 3, "ExposureCompensation": 0.15, "GlobalShadows": true, "ShadowSoftness": 0.18,
+        "EnvironmentDiffuseScale": 1, "EnvironmentSpecularScale": 1,
+        "Ambient": [0.27, 0.26, 0.26], "OutdoorAmbient": [0.42, 0.44, 0.48], "ColorShift_Top": [0.09, 0.06, 0.02]
+      },
+      "Sky": { "$className": "Sky", "$properties": { "SunAngularSize": 12, "CelestialBodiesShown": true } },
+      "Atmosphere": { "$className": "Atmosphere", "$properties": { "Density": 0.28, "Offset": 0.2, "Color": [0.78, 0.82, 0.88], "Decay": [0.93, 0.82, 0.68], "Glare": 0.35, "Haze": 1.4 } },
+      "Bloom": { "$className": "BloomEffect", "$properties": { "Intensity": 0.45, "Size": 22, "Threshold": 1.6 } },
+      "ColorCorrection": { "$className": "ColorCorrectionEffect", "$properties": { "Brightness": 0.01, "Contrast": 0.08, "Saturation": 0.06, "TintColor": [1, 0.985, 0.96] } },
+      "SunRays": { "$className": "SunRaysEffect", "$properties": { "Intensity": 0.06, "Spread": 0.7 } },
+      "DepthOfField": { "$className": "DepthOfFieldEffect", "$properties": { "FarIntensity": 0.12, "FocusDistance": 45, "InFocusRadius": 60, "NearIntensity": 0 } }
     }
   }
 }

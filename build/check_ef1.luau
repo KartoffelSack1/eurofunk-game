@@ -1,4 +1,4 @@
--- lune run build/check_ef1.luau   checks EF1.rbxmx (with the parked van) against docs/CONTRACT.md
+-- lune run build/check_ef1.luau   checks EF1.rbxm (with the parked van) against docs/CONTRACT.md
 local fs = require("@lune/fs")
 local process = require("@lune/process")
 local roblox = require("@lune/roblox")
@@ -10,18 +10,18 @@ local function load(path)
 	ok(#list == 1, path .. " must have one root")
 	return list[1]
 end
-local root, vans = load("assets/maps/EF1.rbxmx"), load("assets/maps/Vans.rbxmx")
+local root, vans = load("assets/maps/EF1.rbxm"), load("assets/maps/Vans.rbxm")
 local all = root:GetDescendants()
 local parts = {}
 for _, d in all do if d:IsA("BasePart") then table.insert(parts, d) end end
 ok(root.Name == "EF1", "root name")
-ok(#parts < 2500, "too many parts: " .. #parts)
+ok(#parts <= 7000, "too many parts: " .. #parts)
 
 ------------------------------------------------------------------ anchors
 local found = {}
 for tag, spec in {
-	Waypoint = { "Id", { "FrontDesk", "ComSol", "ComSolBench", "CoffeeKitchen", "LoadingBay" } },
-	Interact = { "Action", { "Talk:FrontDesk", "Talk:ComSolLead", "DeskFit", "HearFlurfunk", "AcceptTrip", "LockLaptop" } },
+	Waypoint = { "Id", { "FrontDesk", "ComSol", "ComSolBench", "CoffeeKitchen", "LoadingBay", "TimeClock" } },
+	Interact = { "Action", { "Talk:FrontDesk", "Talk:ComSolLead", "DeskFit", "HearFlurfunk", "AcceptTrip", "LockLaptop", "TimeClock" } },
 	Spawn = { "Id", { "EF1" } },
 	NPC = { "Id", { "FrontDesk", "ComSolLead", "Colleague1", "Colleague2", "GoblinHero" } },
 	Ambience = { "Id", { "Lobby", "Office", "Kitchen", "Garage", "Outside" } },
@@ -42,11 +42,19 @@ for tag, spec in {
 		ok(if tag == "Ambience" then n >= 1 else n == 1, `{tag} {id}: found {n}`)
 	end
 end
-local spawnLocations, screens = 0, 0
+local spawnLocations, screens, clocks, lights, access_seen = 0, 0, 0, 0, {}
 for _, d in all do
 	if d.ClassName == "SpawnLocation" then spawnLocations += 1 end
 	if d.Name == "LaptopScreen" and d:IsA("BasePart") then screens += 1 end
-	if d:HasTag("Door") then ok(d:FindFirstChild("Leaf") ~= nil, d.Name .. " needs a Leaf") end
+	if d.Name == "TimeClockScreen" and d:IsA("BasePart") and d.Parent.Name == "TimeClock" then clocks += 1 end
+	if d:IsA("Light") then lights += 1 end
+	if d:HasTag("Door") then
+		ok(d:FindFirstChild("Leaf") ~= nil, d.Name .. " needs a Leaf")
+		local access = d:GetAttribute("Access")
+		ok(access == "Entrance" or access == "Department" or access == "Inside", d.Name .. " has no Access")
+		ok(d:FindFirstChild("Reader") ~= nil and d:FindFirstChild("ReaderLight") ~= nil, d.Name .. " needs Reader and ReaderLight")
+		access_seen[access or ""] = true
+	end
 	if d:HasTag("LockedDoor") then ok(type(d:GetAttribute("Room")) == "string" and d.CanCollide, "locked door " .. d:GetFullName()) end
 end
 for _, n in { "VanEF1", "VanMusterstadt" } do
@@ -57,6 +65,9 @@ for _, n in { "VanEF1", "VanMusterstadt" } do
 end
 ok(spawnLocations == 1, "SpawnLocation: " .. spawnLocations)
 ok(screens == 1, "LaptopScreen: " .. screens)
+ok(clocks == 1, "TimeClockScreen: " .. clocks)
+ok(lights <= 64, "too many lights: " .. lights)
+for _, a in { "Entrance", "Department", "Inside" } do ok(access_seen[a], "no door with Access " .. a) end
 for _, d in parts do ok(d.Anchored, d:GetFullName() .. " is not anchored") end
 
 ------------------------------------------------------------------ walking: flood fill from the spawn, meters
@@ -131,6 +142,6 @@ for _, f in found do
 	ok(best <= limit, string.format("%s %s: nearest walkable point %.2f m, limit %.1f m", f.tag, f.id, best, limit))
 end
 
-print(`EF1 {#parts} parts, {#found} anchors, {math.round(count * STEP * STEP)} m2 walkable; {passed} checks passed, {#fails} failed`)
+print(`EF1 {#parts} parts, {#found} anchors, {lights} lights, {math.round(count * STEP * STEP)} m2 walkable; {passed} checks passed, {#fails} failed`)
 for _, f in fails do print("FAIL " .. f) end
 if #fails > 0 then process.exit(1) end

@@ -500,10 +500,33 @@ local function goHome(label: string)
 	end)
 end
 
+-- The floor arrows must show a way to the target of the step
+local function arrows(label: string)
+	Sim.run(1.2)
+	local folder, shown = client.workspace:FindFirstChild("WaypointArrows"), 0
+	for _, part in if folder then folder._kids else {} do
+		if part._name == "Arrow" and read(part, "Transparency") < 1 then shown += 1 end
+	end
+	check(shown > 0, "no floor arrows " .. label)
+end
+local function heard(key: string): number return me.sounds[key] or 0 end
+local function timeClock(kind: string): boolean
+	if not me:interact("TimeClock") then return false end
+	return me:untilTrue(kind, 1, function() return state().clockedIn == (kind == "clock in") end) and true or false
+end
+local function door(name: string): any
+	for _, model in client.tags.Door or {} do
+		if model._name == name then return model:FindFirstChild("Leaf") end
+	end
+	Player.bug("map: no door " .. name)
+	return nil
+end
+
 local function start()
 	client = Sim.join(USER, device)
 	if device.calm then client.game:GetService("GuiService")._props.ReducedMotionEnabled = true end
 	me = Player.new(client)
+	me.sounds = {}
 	table.clear(listeners)
 	me:untilTrue("client is ready", 20, function()
 		local script = client.scripts and client.scripts:FindFirstChild("Client")
@@ -512,7 +535,7 @@ local function start()
 	local script = client.scripts:FindFirstChild("Client")
 	check(script:GetAttribute("Failed") == nil, "modules failed: " .. tostring(script:GetAttribute("Failed")))
 	Sim.as(client, function()
-		bus.on("Sound", function(key) if key ~= "click" and key ~= "door" and key ~= "step" then me.lastSound = key end end)
+		bus.on("Sound", function(key) me.sounds[key] = (me.sounds[key] or 0) + 1 if key ~= "beep" and key ~= "buzz" and key ~= "click" and key ~= "door" and key ~= "step" then me.lastSound = key end end)
 	end)
 	Sim.run(1.5)
 end
@@ -534,9 +557,31 @@ phase("front desk", function()
 	talkThrough()
 	if state().step == "MeetFrontDesk" then force({ type = "Talk", npc = "FrontDesk" }) end
 end)
+phase("chip: Com-Sol door stays shut", function()
+	check(state().chip and state().step == "ClockIn", "no chip after the front desk")
+	arrows("to the time clock")
+	local leaf = door("Door_ComSol")
+	if not leaf then return end
+	local at, buzz = read(leaf, "CFrame"), heard("buzz")
+	me:walkTo(at.Position - roblox.Vector3.new(0, 0, 3.5), 1)
+	Sim.run(1)
+	check(heard("buzz") > buzz, "the reader does not say no")
+	check(read(leaf, "CFrame") == at and read(leaf, "CanCollide"), "the Com-Sol door opens too early")
+	local note = me:gui("WorldNote")
+	check(note and read(note, "Enabled"), "the door gives no hint")
+	Sim.run(4)
+end)
+phase("clock in", function()
+	if not timeClock("clock in") then force({ type = "ClockIn" }) end
+	check(state().step == "GoComSol" and state().minutes == 480, "clocking in does not start the day")
+	arrows("to Com-Sol")
+	idle("after clocking in")
+end)
 phase("Com-Sol", function()
+	local beep = heard("beep")
 	me:interact("Talk:ComSolLead")
 	talkThrough()
+	check(heard("beep") > beep, "no beep at the Com-Sol door")
 	if state().step == "GoComSol" then force({ type = "Talk", npc = "ComSolLead" }) end
 end)
 phase("desk fit 1", function()
@@ -621,10 +666,19 @@ phase("rejoin during the trip", function()
 	local at = me:at()
 	check(at and at.X > 1500, "after a rejoin the player is not in Musterstadt")
 	idle("after the rejoin")
+	arrows("after the rejoin")
 end)
 devices("trip 1: ", true)
 testCall("trip 1: ", false)
 goHome("trip 1: ")
+phase("clock out", function()
+	local money = state().money
+	check(state().step == "ClockOut" and state().minutes == 960, `step {state().step}, {state().minutes} minutes`)
+	arrows("to the time clock")
+	if not timeClock("clock out") then force({ type = "ClockOut" }) end
+	check(state().money == money + 10, "no bonus for the day")
+	Sim.run(8)
+end)
 phase("done", function()
 	check(state().step == "Done", "step is " .. state().step)
 	Sim.run(8)
@@ -668,6 +722,38 @@ phase("desk fit: leave and time over", function()
 	Sim.run(46)
 	closeResult(false)
 	idle("after time over")
+end)
+phase("evening doors", function()
+	check(state().minutes >= 1020, `it is not evening: {state().minutes}`)
+	local beep, coffee = heard("beep"), me:tagged("Waypoint", "Id", "CoffeeKitchen")
+	me:walkTo(coffee.Position, 2)
+	check(heard("beep") > beep, "inside doors do not beep in the evening")
+	Sim.run(5)
+end)
+phase("a new day", function()
+	timeClock("clock in")
+	check(state().day == 2 and state().minutes == 480, `day {state().day}, {state().minutes} minutes`)
+	local buzz = heard("buzz")
+	me:interact("TimeClock")
+	Sim.run(0.5)
+	check(state().clockedIn and heard("buzz") > buzz, "clocking out at once is not refused")
+	local beep = heard("beep")
+	me:interact("HearFlurfunk")
+	talkThrough()
+	me:interact("DeskFit")
+	Sim.run(0.3)
+	me:click(me:button("DeskFit", "Close"), "Close")
+	Sim.run(0.5)
+	check(heard("beep") > beep, "no beep at the Com-Sol door by day")
+	local money = state().money
+	timeClock("clock out")
+	check(state().money == money + 10 and state().step == "Done", "day 2 is not paid")
+	Sim.run(8)
+end)
+phase("work for the open laptop", function()
+	deskFit(1)
+	closeResult(false)
+	Sim.run(8)
 end)
 local afterOne = snapshot()
 local moneyBefore, jausenBefore = state().money, state().jausen

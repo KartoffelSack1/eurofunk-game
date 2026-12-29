@@ -1,7 +1,8 @@
 --!strict
 -- Desk Fit: the 45 second minigame of Communication Solutions. Opens on Bus "OpenDeskFit".
--- All rules live in shared/DeskFitLogic; this file draws a round and forwards mouse and touch.
+-- All rules live in shared/DeskFitLogic; this file draws the workbench and forwards the mouse.
 -- One ScreenGui is made once and reused, everything inside it belongs to a session and dies with it.
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
@@ -15,6 +16,9 @@ local Logic = require(Shared:WaitForChild("DeskFitLogic"))
 
 local TEXT = {
 	title = "Desk Fit",
+	round = "Desk Fit: %s",
+	choose = "Choose a desk. Your best result opens the next one.",
+	leave = "Leave",
 	best = "Best result",
 	noBest = "No stars yet",
 	start = "Start",
@@ -30,6 +34,7 @@ local TEXT = {
 	noisy = "Not clean. Move the volume into the green zone.",
 	voice = "Volume into the green zone, then hold TALK.",
 	talk = "TALK",
+	talkKey = "Space",
 	tooQuiet = "Too quiet",
 	tooLoud = "Too loud",
 	clean = "Clean",
@@ -60,13 +65,17 @@ local PART_COLORS: { [string]: Color3 } = {
 	Microphone = Color3.fromHex("#FF8FA9"),
 }
 
-local HEADER = 48
+local HEADER = 96
 local PLUG = 56
 local WAVE_BARS = 21
 local colors = UIKit.colors
-local METAL = Color3.fromHex("#D5DAE0")
-local PLATE = Color3.fromHex("#4A525D")
-local DEVICE = Color3.fromHex("#1E2329")
+local box = UIKit.box
+local HEX = Color3.fromHex
+local METAL, METAL_LOW = HEX("#EEF1F4"), HEX("#9AA3AE")
+local PLATE, PLATE_LOW = HEX("#717B88"), HEX("#454E59")
+local DEVICE, DEVICE_LOW = HEX("#333A44"), HEX("#14181D")
+local WOOD, WOOD_LOW = HEX("#B98552"), HEX("#7C5430")
+local MAT, MAT_LOW = HEX("#1F6B5C"), HEX("#154A41")
 
 -- Numbers are 0..1 of the box: centre x, centre y, width, height, corner, rotation.
 type Bit = { number }
@@ -150,18 +159,22 @@ local function rect(
 	})
 end
 
-local function drawBits(parent: Instance, bits: { Bit }, color: Color3)
+local function drawBits(parent: Instance, bits: { Bit }, color: Color3, flat: boolean?)
 	for _, bit in bits do
-		local frame = UIKit.panel({
+		UIKit.panel({
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Position = UDim2.fromScale(bit[1], bit[2]),
 			Size = UDim2.fromScale(bit[3], bit[4]),
 			Rotation = bit[6],
 			BackgroundColor3 = color,
 			radius = 0,
+			shade = if flat then nil else 0.62,
 			Parent = parent,
 		})
-		if bit[5] > 0 then
+	end
+	for i, frame in parent:GetChildren() do
+		local bit = bits[i]
+		if bit and bit[5] > 0 and frame:IsA("Frame") then
 			local corner = Instance.new("UICorner")
 			corner.CornerRadius = UDim.new(bit[5], 0)
 			corner.Parent = frame
@@ -169,10 +182,17 @@ local function drawBits(parent: Instance, bits: { Bit }, color: Color3)
 	end
 end
 
-local function drawArt(id: string, parent: Instance, x: number, y: number, size: number, color: Color3)
-	local box = rect(parent, x, y, size, size, color)
-	box.BackgroundTransparency = 1
-	drawBits(box, PART_ART[id], color)
+local function drawArt(
+	id: string,
+	parent: Instance,
+	x: number,
+	y: number,
+	size: number,
+	color: Color3,
+	flat: boolean?
+)
+	local at = box(parent, x, y, size, size, color, { c = true, t = 1 })
+	drawBits(at, PART_ART[id], color, flat)
 end
 
 -- Plugs and ports share this, so a port always has exactly the outline of its plug.
@@ -182,16 +202,87 @@ local function drawConnector(
 	x: number,
 	y: number,
 	fill: Color3,
+	low: Color3,
 	pins: Color3
 ): Frame
 	local isRound = string.sub(shape, 1, 5) == "Round"
 	if not isRound then
 		local side = if shape == "SquareTop" then -1 else 1
-		rect(parent, x, y + side * PLUG * 0.52, PLUG * 0.42, PLUG * 0.26, fill, 4)
+		box(parent, x, y + side * PLUG * 0.52, PLUG * 0.42, PLUG * 0.26, fill, { c = true, r = 4, to = low })
 	end
-	local body = rect(parent, x, y, PLUG, PLUG, fill, if isRound then PLUG / 2 else 6)
-	drawBits(body, PINS[shape], pins)
+	local body =
+		box(parent, x, y, PLUG, PLUG, fill, { c = true, r = if isRound then PLUG / 2 else 6, to = low })
+	local face = box(body, PLUG / 2, PLUG / 2, PLUG, PLUG, fill, { c = true, t = 1 })
+	drawBits(face, PINS[shape], pins, true)
 	return body
+end
+
+-- The workbench of Com-Sol, in board units. It reaches far over the edges of the board.
+local function drawBench(parent: Instance)
+	local at = box(parent, 0, 0, 1000, 480, colors.white, { t = 1, z = 0, name = "Bench" })
+	box(at, -900, -500, 2800, 652, HEX("#8894A3"), { to = HEX("#525D6B") })
+	-- pegboard with tools on both sides of the device
+	box(at, -600, -260, 2200, 384, HEX("#37414E"), { r = 8, to = HEX("#29313B") })
+	for column = 0, 41 do
+		for line = 0, 3 do
+			if column < 16 or column > 34 or line == 0 then
+				box(at, -266 + column * 30, 4 + line * 30, 5, 5, HEX("#1B2129"), { rr = 0.5 })
+			end
+		end
+	end
+	local function screwdriver(x: number, color: Color3, long: number)
+		box(at, x, 20, 5, long, METAL, { to = METAL_LOW, z = 2 })
+		box(at, x - 5, 20 + long, 15, 36, color, { r = 5, to = color:Lerp(colors.black, 0.4), z = 3 })
+	end
+	screwdriver(-24, colors.red, 32)
+	screwdriver(4, colors.yellow, 24)
+	screwdriver(28, HEX("#4AA8FF"), 38)
+	for i, paint in { colors.red, HEX("#4AA8FF"), colors.yellow } do
+		box(
+			at,
+			966 + (i - 1) * 6,
+			34 + (i - 1) * 24,
+			34,
+			34,
+			paint,
+			{ c = true, t = 1, rr = 0.5, stroke = paint, sw = 7, z = 2 }
+		)
+	end
+	UIKit.glow(at, 500, 0, 1500, HEX("#FFE9C4"), 0.4, 2)
+	-- table top
+	box(at, -900, 150, 2800, 900, WOOD, { to = WOOD_LOW, z = 3 })
+	box(at, -900, 148, 2800, 5, HEX("#E3B582"), { z = 4 })
+	for i = 0, 4 do
+		box(at, -900, 222 + i * 74, 2800, 2, HEX("#6E4826"), { t = 0.55, z = 4 })
+	end
+	for i = 0, 13 do
+		box(
+			at,
+			-380 + i * 137,
+			168 + i * 97 % 330,
+			60 + i * 31 % 70,
+			2,
+			HEX("#6E4826"),
+			{ t = 0.7, r = 1, z = 4 }
+		)
+	end
+	UIKit.glow(at, 500, 300, 1200, HEX("#FFE3B0"), 0.3, 4)
+	-- cutting mat for the parts
+	box(at, 24, 262, 952, 222, colors.black, { r = 14, t = 0.7, z = 5 })
+	local mat = box(at, 20, 254, 960, 222, MAT, { r = 12, to = MAT_LOW, z = 6 })
+	box(mat, 10, 10, 940, 202, MAT, { t = 1, r = 6, stroke = HEX("#7FC4B4"), st = 0.5 })
+	for i = 1, 22 do
+		box(mat, 10 + i * 41, 10, 1, 202, HEX("#7FC4B4"), { t = 0.82 })
+	end
+	for i = 1, 4 do
+		box(mat, 10, 10 + i * 41, 940, 1, HEX("#7FC4B4"), { t = 0.82 })
+	end
+	-- a few loose screws and the coffee
+	for _, spot in { { -60, 330 }, { -34, 372 }, { 1032, 420 }, { 1060, 398 } } do
+		box(at, spot[1], spot[2], 13, 13, METAL, { c = true, rr = 0.5, to = METAL_LOW, z = 6 })
+		box(at, spot[1], spot[2], 9, 2, HEX("#4B525B"), { c = true, rot = 32, z = 7 })
+	end
+	return at
 end
 
 -- Session ------------------------------------------------------------------------------------
@@ -199,15 +290,17 @@ end
 type Session = {
 	root: Frame,
 	cleanup: { () -> () },
+	finish: (() -> ())?, -- a played round that still has to be reported
 	playing: boolean, -- the server has a round of ours that is not finished
 	waiting: boolean,
 }
 
 local gui: ScreenGui
-local width, height = 640, 302
+local width, height = 1280, 662
 local relayout: (() -> ())? = nil
 local session: Session? = nil
 local random = Random.new()
+local guards: { () -> () } = {} -- undone when the screen closes, whatever the page
 local showLevels: (current: Session, message: string?) -> ()
 
 -- Ends the current page: its connections, its layout function and everything it drew.
@@ -233,6 +326,9 @@ local function close()
 		return
 	end
 	session = nil
+	if current.finish then
+		current.finish()
+	end
 	if current.playing then
 		Store.send({ type = "CancelDeskFit" })
 	end
@@ -240,6 +336,11 @@ local function close()
 	current.root:Destroy()
 	gui.Enabled = false
 	Bus.fire("UiBusy", false)
+	UIKit.holdStill("DeskFit", false)
+	for _, fn in guards do
+		fn()
+	end
+	table.clear(guards)
 end
 
 local function setLayout(fn: () -> ())
@@ -247,32 +348,14 @@ local function setLayout(fn: () -> ())
 	fn()
 end
 
-local function header(current: Session, title: string): TextButton
-	UIKit.label({
-		Position = UDim2.fromOffset(16, 0),
-		Size = UDim2.fromOffset(150, HEADER),
-		Text = title,
-		TextSize = UIKit.sizes.title,
-		bold = true,
-		Parent = current.root,
+local function header(current: Session, title: string, hint: string): UIKit.TopBar
+	return UIKit.topBar(current.root, {
+		title = title,
+		hint = hint,
+		leave = TEXT.leave,
+		name = "Close",
+		onLeave = close,
 	})
-	local button = UIKit.button({
-		Name = "Close",
-		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -8, 0, -4), -- 56 high on touch, centred on the header
-		Size = UDim2.fromOffset(56, 56),
-		BackgroundTransparency = 1,
-		kind = "ghost",
-		ZIndex = 30,
-		Parent = current.root,
-	}, close)
-	UIKit.icon("close", {
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromOffset(20, 20),
-		Parent = button,
-	})
-	return button
 end
 
 local function drawStars(parent: Instance, x: number, y: number, size: number, stars: number)
@@ -287,117 +370,39 @@ local function drawStars(parent: Instance, x: number, y: number, size: number, s
 	end
 end
 
--- Pointer ------------------------------------------------------------------------------------
-
+-- Follows the mouse on one object. `began` may refuse the press.
 type PointerHandlers = {
-	began: (position: Vector2, touch: boolean) -> boolean, -- false refuses the press
+	began: (position: Vector2) -> boolean,
 	moved: (position: Vector2) -> (),
-	ended: (position: Vector2, cancelled: boolean) -> (),
+	ended: (position: Vector2) -> (),
 }
-
--- Follows one finger or the mouse. UIKit.drag is not enough here: when the mouse button is let go
--- outside the window no InputEnded comes, so the state of the pointer is also checked every frame.
-local function follow(current: Session, on: PointerHandlers): (GuiObject) -> ()
-	local active: InputObject? = nil
-	local touch = false
-	local last = Vector2.zero
-	local lostFrames = 0
-
-	local function finish(cancelled: boolean)
-		if active then
-			active = nil
-			on.ended(last, cancelled)
-		end
-	end
-	local function at(input: InputObject): Vector2
-		return Vector2.new(input.Position.X, input.Position.Y)
-	end
-
-	onClear(
-		current,
-		UserInputService.InputChanged:Connect(function(input)
-			if
-				active
-				and (
-					input == active
-					or (not touch and input.UserInputType == Enum.UserInputType.MouseMovement)
-				)
-			then
-				last = at(input)
-				on.moved(last)
-			end
-		end)
-	)
-	onClear(
-		current,
-		UserInputService.InputEnded:Connect(function(input)
-			if
-				active
-				and (
-					input == active
-					or (not touch and input.UserInputType == Enum.UserInputType.MouseButton1)
-				)
-			then
-				last = at(input)
-				finish(input.UserInputState == Enum.UserInputState.Cancel)
-			end
-		end)
-	)
-	onClear(
-		current,
-		UserInputService.WindowFocusReleased:Connect(function()
-			finish(true)
-		end)
-	)
-	onClear(
-		current,
-		RunService.RenderStepped:Connect(function()
-			local input = active
-			if not input then
-				return
-			end
-			local held: boolean
-			if touch then
-				held = input.UserInputState ~= Enum.UserInputState.End
-					and input.UserInputState ~= Enum.UserInputState.Cancel
-			else
-				held = UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1)
-			end
-			-- Wait one more frame, a normal InputEnded may still be on its way.
-			lostFrames = if held then 0 else lostFrames + 1
-			if lostFrames >= 2 then
-				finish(true)
-			end
-		end)
-	)
-
-	return function(object: GuiObject)
-		object.Active = true
-		onClear(
-			current,
-			object.InputBegan:Connect(function(input)
-				local isTouch = input.UserInputType == Enum.UserInputType.Touch
-				if
-					active -- a second finger never takes over
-					or input.UserInputState ~= Enum.UserInputState.Begin
-					or not (isTouch or input.UserInputType == Enum.UserInputType.MouseButton1)
-				then
-					return
+local function follow(current: Session, object: GuiObject, on: PointerHandlers)
+	object.Active = true
+	local held = false
+	table.insert(
+		current.cleanup,
+		UIKit.drag(object, {
+			began = function(position)
+				held = on.began(position)
+			end,
+			moved = function(position)
+				if held then
+					on.moved(position)
 				end
-				touch = isTouch
-				last = at(input)
-				lostFrames = 0
-				if on.began(last, isTouch) then
-					active = input
+			end,
+			ended = function(position)
+				if held then
+					held = false
+					on.ended(position)
 				end
-			end)
-		)
-	end
+			end,
+		})
+	)
 end
 
 -- Round --------------------------------------------------------------------------------------
 
-type PartView = { frame: Frame, name: TextLabel, tween: Tween?, spin: Tween?, plug: UIScale }
+type PartView = { frame: Frame, name: TextLabel, shadow: Frame, tween: Tween?, spin: Tween?, plug: UIScale }
 
 local function showRound(current: Session, level: number)
 	local root = current.root
@@ -405,26 +410,30 @@ local function showRound(current: Session, level: number)
 	local round = Logic.new(level, function()
 		return random:NextNumber()
 	end)
-	local closeButton = header(current, TEXT.title)
-
-	local hint = UIKit.label({
-		Position = UDim2.fromOffset(166, 0),
-		Size = UDim2.new(1, -312, 0, HEADER),
-		Text = LEVELS[level].hint,
-		TextSize = 16,
-		TextXAlignment = Enum.TextXAlignment.Center,
-		Parent = root,
+	-- the board is drawn first, the bar lies over it
+	local holder = UIKit.panel({ BackgroundTransparency = 1, radius = 0, Parent = root })
+	local top = header(current, string.format(TEXT.round, LEVELS[level].name), LEVELS[level].hint)
+	local hint = top.hint
+	hint.Size = UDim2.new(1, -420, 0, 24)
+	local clockIcon = UIKit.icon("clock", {
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(1, -256, 0.5, 0),
+		Size = UDim2.fromOffset(28, 28),
+		color = colors.muted,
+		Parent = top.bar,
 	})
 	local clock = UIKit.label({
-		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -76, 0, 0),
-		Size = UDim2.fromOffset(64, HEADER),
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -164, 0.5, 0),
+		Size = UDim2.fromOffset(56, 48),
 		Text = tostring(Logic.ROUND_SECONDS),
-		TextSize = 28,
+		TextSize = 44,
+		TextWrapped = false,
 		TextXAlignment = Enum.TextXAlignment.Right,
 		bold = true,
-		Parent = root,
+		Parent = top.bar,
 	})
+	local timeLine = box(top.bar, 16, 69, 0, 3, colors.white, { r = 2, t = 0.35 })
 	local hintRun = 0
 	local hintText = LEVELS[level].hint
 	local function say(text: string, color: Color3)
@@ -435,13 +444,12 @@ local function showRound(current: Session, level: number)
 		task.delay(2.5, function()
 			if run == hintRun and hint.Parent then
 				hint.Text = hintText
-				hint.TextColor3 = colors.white
+				hint.TextColor3 = colors.muted
 			end
 		end)
 	end
 
 	-- The board is drawn in the units of DeskFitLogic and scaled as a whole.
-	local holder = UIKit.panel({ BackgroundTransparency = 1, radius = 0, Parent = root })
 	local board = UIKit.panel({
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.fromScale(0.5, 0),
@@ -456,37 +464,70 @@ local function showRound(current: Session, level: number)
 		local unit = math.max(board.AbsoluteSize.X / Logic.BOARD_WIDTH, 0.001)
 		return (position - board.AbsolutePosition) / unit
 	end
+	drawBench(board)
 
-	-- Device: a dark wedge, its two loudspeakers and the plate with the ports.
-	local device = rect(board, 500, 64, 900, 128, DEVICE, 22)
-	local shade = Instance.new("UIGradient")
-	shade.Rotation = 90
-	shade.Color = ColorSequence.new(Color3.fromHex("#FFFFFF"), Color3.fromHex("#8C949E"))
-	shade.Parent = device
-	rect(board, 500, 6, 820, 8, PLATE, 4)
-	for _, x in { 140, 860 } do
-		rect(board, x, 60, 96, 96, colors.black, 48)
-		rect(board, x, 60, 84, 84, DEVICE, 42)
-		for ring = 0, 2 do
+	-- Device: a dark console with two loudspeakers, a display and the plate with the ports.
+	box(board, 500, 142, 800, 26, colors.black, { c = true, rr = 0.5, t = 0.6 })
+	local device = box(board, 500, 66, 840, 138, DEVICE, { c = true, r = 26, to = DEVICE_LOW })
+	box(device, 20, 3, 800, 3, colors.white, { r = 2, t = 0.7 })
+	box(device, 0, 126, 840, 12, colors.black, { r = 6, t = 0.6 })
+	for _, x in { 150, 850 } do
+		box(board, x, 64, 104, 104, HEX("#4B5460"), { c = true, rr = 0.5, to = HEX("#12161A") })
+		box(board, x, 64, 92, 92, HEX("#0D1013"), { c = true, rr = 0.5, to = HEX("#262C34") })
+		for ring = 0, 3 do
 			local count = math.max(ring * 6, 1)
 			for i = 1, count do
 				local angle = i / count * 2 * math.pi
-				rect(board, x + math.cos(angle) * ring * 15, 60 + math.sin(angle) * ring * 15, 7, 7, PLATE, 4)
+				local dx, dy = math.cos(angle) * ring * 12, math.sin(angle) * ring * 12
+				box(board, x + dx, 64 + dy, 6, 6, HEX("#5B6571"), { c = true, rr = 0.5 })
 			end
 		end
 	end
-	rect(board, 500, 60, 520, 88, colors.black, 10)
+	local screen = box(board, 500, 62, 524, 96, HEX("#0A1016"), {
+		c = true,
+		r = 12,
+		to = HEX("#142130"),
+		stroke = HEX("#5B6571"),
+		sw = 2,
+	})
+	for i = 1, 3 do
+		box(screen, 12, i * 24, 500, 1, HEX("#5AB0FF"), { t = 0.86 })
+	end
+	box(screen, 12, 5, 500, 2, colors.white, { t = 0.75, r = 1 })
 	local bars: { Frame } = {}
 	for i = 1, WAVE_BARS do
-		bars[i] = rect(board, 500 + (i - (WAVE_BARS + 1) / 2) * 23, 60, 10, 4, colors.line, 4)
+		bars[i] = rect(board, 500 + (i - (WAVE_BARS + 1) / 2) * 23, 60, 12, 4, colors.line, 4)
 	end
 
-	local plateWidth = #round.ports * (if #round.ports > 3 then 130 else 190) + 20
-	local plate = rect(board, 500, 174, plateWidth, 104, PLATE, 12)
+	local plateWidth = #round.ports * (if #round.ports > 3 then 130 else 190) + 32
+	box(
+		board,
+		500,
+		180,
+		plateWidth + 40 + Logic.PLATE_SWING * 2,
+		16,
+		HEX("#1B2026"),
+		{ c = true, r = 8, to = HEX("#454E59") }
+	)
+	local plate = box(board, 500, 174, plateWidth, 104, PLATE, {
+		c = true,
+		r = 14,
+		to = PLATE_LOW,
+		stroke = HEX("#A8B2BE"),
+		st = 0.4,
+	})
+	for _, x in { 13, plateWidth - 13 } do
+		for _, y in { 13, 91 } do
+			box(plate, x, y, 10, 10, METAL, { c = true, rr = 0.5, to = METAL_LOW })
+			box(plate, x, y, 7, 2, HEX("#4B525B"), { c = true, rot = x + y })
+		end
+	end
 	local portRings: { [string]: UIStroke } = {}
+	local portLights: { [string]: Frame } = {}
 	for _, port in round.ports do
 		local x, y = port.baseX - 500 + plateWidth / 2, port.y - 174 + 52
-		drawConnector(port.shape, plate, x, y, colors.black, colors.grey)
+		box(plate, x, y, PLUG + 18, PLUG + 18, HEX("#39414B"), { c = true, r = 18, to = HEX("#59636F") })
+		drawConnector(port.shape, plate, x, y, HEX("#050607"), HEX("#1A1F25"), HEX("#B9C1CB"))
 		local ring = rect(plate, x, y, PLUG + 26, PLUG + 26, colors.white, (PLUG + 26) / 2)
 		ring.BackgroundTransparency = 1
 		local stroke = Instance.new("UIStroke")
@@ -495,14 +536,22 @@ local function showRound(current: Session, level: number)
 		stroke.Enabled = false
 		stroke.Parent = ring
 		portRings[port.id] = stroke
+		portLights[port.id] = box(
+			plate,
+			x + 46,
+			y - 34,
+			10,
+			10,
+			HEX("#2A3038"),
+			{ c = true, rr = 0.5, stroke = HEX("#9AA3AE"), st = 0.5 }
+		)
 		-- Icon next to the port; from level 2 on it has no colour to help.
 		local color = if level == 1 then PART_COLORS[port.id] or colors.white else colors.white
-		drawArt(port.id, plate, x - 47, y - 30, 30, color)
+		drawArt(port.id, plate, x - 48, y - 28, 30, color, true)
 	end
 
 	local views: { [string]: PartView } = {}
 	local dragged: Logic.Part? = nil
-	local dragTouch = false
 	local grab = Vector2.zero
 	local pointer = Vector2.zero
 
@@ -523,6 +572,7 @@ local function showRound(current: Session, level: number)
 	local function goHome(part: Logic.Part, bounce: boolean)
 		local view = views[part.id]
 		view.frame.ZIndex = 5
+		view.shadow.Visible = true
 		view.tween = UIKit.tween(
 			view.frame,
 			if bounce then 0.45 else 0.2,
@@ -535,8 +585,8 @@ local function showRound(current: Session, level: number)
 		end
 	end
 
-	local follower = follow(current, {
-		began = function(position, touch)
+	local pointers: PointerHandlers = {
+		began = function(position)
 			local point = toBoard(position)
 			for _, part in round.parts do
 				local dx, dy = point.X - part.homeX, point.Y - part.homeY
@@ -547,10 +597,11 @@ local function showRound(current: Session, level: number)
 					local view = views[part.id]
 					stopTweens(view)
 					view.frame.ZIndex = 20
+					view.shadow.Visible = false
 					dragged = part
-					dragTouch = touch
 					pointer = position
 					grab = Vector2.new(part.homeX, part.homeY) - point
+					Bus.fire("Sound", "click")
 					return true
 				end
 			end
@@ -559,23 +610,35 @@ local function showRound(current: Session, level: number)
 		moved = function(position)
 			pointer = position
 		end,
-		ended = function(position, cancelled)
+		ended = function(position)
 			local part = dragged
 			dragged = nil
 			if not part then
 				return
 			end
 			local tip = toBoard(position) + grab
-			local result: Logic.DropResult = "Missed"
-			if not cancelled then
-				result = Logic.drop(round, part.id, tip.X, tip.Y, dragTouch)
-			end
+			local result = Logic.drop(round, part.id, tip.X, tip.Y, false)
 			if result == "Plugged" then
 				local view = views[part.id]
 				view.frame.ZIndex = 4
 				view.name.Visible = false
 				view.plug.Scale = 1.25
 				UIKit.tween(view.plug, 0.2, { Scale = 1 }, Enum.EasingStyle.Back)
+				local light = portLights[part.id]
+				light.BackgroundColor3 = colors.green
+				local port = Logic.nearestPort(round, -999, -999, false)
+				for _, one in round.ports do
+					port = if one.id == part.id then one else port
+				end
+				if port then
+					local x, y = Logic.portPosition(round, port)
+					UIKit.burst(board, x, y, {
+						count = 18,
+						colors = { colors.white, colors.green, PART_COLORS[part.id] or colors.yellow },
+						speed = 300,
+						size = 8,
+					})
+				end
 				Bus.fire("Sound", "plug")
 				if round.phase == "Voice" then
 					hintText = TEXT.voice
@@ -585,11 +648,12 @@ local function showRound(current: Session, level: number)
 				if result == "Wrong" then
 					Bus.fire("Sound", "wrong")
 					say(TEXT.wrong, colors.yellow)
+					UIKit.shake(holder)
 				end
 				goHome(part, result == "Wrong")
 			end
 		end,
-	})
+	}
 
 	for _, part in round.parts do
 		-- The frame hangs below its plug: the anchor is the tip, so finger and plug stay apart.
@@ -604,39 +668,66 @@ local function showRound(current: Session, level: number)
 			Parent = board,
 		})
 		local color = PART_COLORS[part.id] or colors.white
-		rect(frame, 64, 66, 10, 20, color, 3)
-		drawArt(part.id, frame, 64, 104, 60, color)
+		local shadow = box(
+			board,
+			part.homeX,
+			part.homeY + 118,
+			104,
+			18,
+			colors.black,
+			{ c = true, rr = 0.5, t = 0.62, z = 4 }
+		)
+		box(frame, 64, 68, 12, 24, HEX("#262B32"), { c = true, r = 3 })
+		box(frame, 64, 68, 4, 24, colors.white, { c = true, r = 2, t = 0.75 })
+		drawArt(part.id, frame, 64, 106, 66, color)
 		local head = rect(frame, 64, 36, PLUG, PLUG, METAL)
 		head.BackgroundTransparency = 1
-		drawConnector(part.shape, head, PLUG / 2, PLUG / 2, METAL, colors.black)
+		drawConnector(part.shape, head, PLUG / 2, PLUG / 2, METAL, METAL_LOW, HEX("#14181D"))
 		local plug = Instance.new("UIScale")
 		plug.Parent = head
 		local name = UIKit.label({
 			AnchorPoint = Vector2.new(0.5, 1),
-			Position = UDim2.fromOffset(part.homeX, Logic.BOARD_HEIGHT),
-			Size = UDim2.fromOffset(188, 32),
+			BackgroundColor3 = colors.ink,
+			BackgroundTransparency = 0.35,
+			Position = UDim2.fromOffset(part.homeX, Logic.BOARD_HEIGHT - 6),
+			Size = UDim2.fromOffset(124, 24),
 			Text = PART_NAMES[part.id],
+			TextSize = 20,
 			TextXAlignment = Enum.TextXAlignment.Center,
 			TextWrapped = false,
+			ZIndex = 4,
+			bold = true,
+			radius = 12,
 			Parent = board,
 		})
-		views[part.id] = { frame = frame, name = name, plug = plug }
-		follower(frame)
+		views[part.id] = { frame = frame, name = name, shadow = shadow, plug = plug }
+		follow(current, frame, pointers)
 	end
 
 	-- Voice test, takes the place of the empty tray.
 	local voice = UIKit.panel({
 		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -8),
-		Size = UDim2.fromOffset(600, 72),
-		BackgroundColor3 = colors.cardSoft,
+		Size = UDim2.fromOffset(760, 104),
+		BackgroundTransparency = 0.04,
 		Visible = false,
 		ZIndex = 10,
+		radius = 24,
+		shadow = 20,
+		stroke = colors.white,
+		strokeAlpha = 0.85,
 		Parent = root,
 	})
+	UIKit.icon("speaker", {
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 24, 0.5, 0),
+		Size = UDim2.fromOffset(32, 32),
+		color = colors.muted,
+		Parent = voice,
+	})
 	local area = UIKit.panel({
-		Position = UDim2.fromOffset(8, 0),
-		Size = UDim2.new(1, -176, 1, 0),
+		Name = "Volume",
+		Position = UDim2.fromOffset(64, 0),
+		Size = UDim2.new(1, -320, 1, 0),
 		BackgroundTransparency = 1,
 		radius = 0,
 		Parent = voice,
@@ -653,39 +744,52 @@ local function showRound(current: Session, level: number)
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Size = UDim2.new(Logic.ZONE_HALF * 2, 0, 0, 40),
 		BackgroundColor3 = colors.green,
-		BackgroundTransparency = 0.45,
+		BackgroundTransparency = 0.6,
 		stroke = colors.green,
-		radius = 8,
+		radius = 12,
 		Parent = rail,
 	})
 	local knob = UIKit.panel({
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Size = UDim2.fromOffset(32, 32),
 		BackgroundColor3 = colors.white,
-		stroke = colors.black,
 		radius = 16,
+		shade = 0.85,
+		shadow = 8,
+		ZIndex = 2,
 		Parent = rail,
 	})
 	local talkButton = UIKit.panel({
+		Name = "Talk",
 		AnchorPoint = Vector2.new(1, 0.5),
-		Position = UDim2.new(1, -8, 0.5, 0),
-		Size = UDim2.fromOffset(152, 56),
+		Position = UDim2.new(1, -20, 0.5, 0),
+		Size = UDim2.fromOffset(220, 64),
 		BackgroundColor3 = colors.red,
-		ClipsDescendants = true,
+		radius = 16,
+		shade = 0.85,
 		Parent = voice,
 	})
 	local talkFill = UIKit.panel({
 		Size = UDim2.fromScale(0, 1),
-		BackgroundColor3 = colors.redDark,
+		BackgroundColor3 = colors.green,
+		radius = 16,
 		Parent = talkButton,
 	})
 	UIKit.label({
-		Size = UDim2.fromScale(1, 1),
+		Position = UDim2.fromOffset(24, 0),
+		Size = UDim2.new(1, -108, 1, 0),
 		Text = TEXT.talk,
-		TextSize = 20,
-		TextXAlignment = Enum.TextXAlignment.Center,
+		TextSize = 28,
+		TextWrapped = false,
 		ZIndex = 2,
 		bold = true,
+		Parent = talkButton,
+	})
+	UIKit.keycap(TEXT.talkKey, {
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -16, 0.5, 0),
+		Size = UDim2.fromOffset(68, 32),
+		ZIndex = 2,
 		Parent = talkButton,
 	})
 	local waveText = UIKit.label({
@@ -693,6 +797,7 @@ local function showRound(current: Session, level: number)
 		Position = UDim2.fromOffset(500, 90),
 		Size = UDim2.fromOffset(300, 30),
 		Text = "",
+		TextSize = 24,
 		TextXAlignment = Enum.TextXAlignment.Center,
 		bold = true,
 		Parent = board,
@@ -702,16 +807,15 @@ local function showRound(current: Session, level: number)
 		local size = math.max(rail.AbsoluteSize.X, 1)
 		Logic.setVolume(round, (position.X - rail.AbsolutePosition.X) / size)
 	end
-	-- Slider and TALK have their own pointers, so two fingers can work together.
-	follow(current, {
+	follow(current, area, {
 		began = function(position)
 			volumeFrom(position)
 			return true
 		end,
 		moved = volumeFrom,
 		ended = function() end,
-	})(area)
-	follow(current, {
+	})
+	follow(current, talkButton, {
 		began = function()
 			Logic.setTalking(round, true)
 			return round.talking
@@ -720,7 +824,17 @@ local function showRound(current: Session, level: number)
 		ended = function()
 			Logic.setTalking(round, false)
 		end,
-	})(talkButton)
+	})
+	for _, name in { "InputBegan", "InputEnded" } do
+		onClear(
+			current,
+			(UserInputService :: any)[name]:Connect(function(input: InputObject)
+				if input.KeyCode == Enum.KeyCode.Space then
+					Logic.setTalking(round, name == "InputBegan")
+				end
+			end)
+		)
+	end
 
 	setLayout(function()
 		local free = Vector2.new(width - 16, height - HEADER - 8)
@@ -729,13 +843,8 @@ local function showRound(current: Session, level: number)
 		holder.Position = UDim2.fromOffset(8, HEADER + (free.Y - used) / 2)
 		holder.Size = UDim2.fromOffset(free.X, used)
 		boardScale.Scale = scale
-		voice.Size = UDim2.fromOffset(math.min(width - 24, 640), 72)
-		voice.Position = UDim2.new(0.5, 0, 0, HEADER + (free.Y + used) / 2)
-		-- Text on the board keeps its real size of 16 when the board shrinks.
-		waveText.TextSize = math.min(16 / scale, 100)
-		for _, view in views do
-			view.name.TextSize = math.min(16 / scale, 100)
-		end
+		voice.Size = UDim2.fromOffset(math.min(width - 24, 760), 104)
+		voice.Position = UDim2.new(0.5, 0, 0, HEADER + (free.Y + used) / 2 - 44)
 	end)
 
 	local function drawWave(now: number)
@@ -755,10 +864,10 @@ local function showRound(current: Session, level: number)
 					size = 4 + (loud + 8) * math.abs(math.noise(i * 1.7, seed * 0.37)) * 1.8
 				end
 			end
-			bar.Size = UDim2.fromOffset(10, math.min(size, 52))
-			bar.Position = UDim2.fromOffset(bar.Position.X.Offset, if isVoice then 46 else 60)
+			bar.Size = UDim2.fromOffset(12, math.min(size, 56))
+			bar.Position = UDim2.fromOffset(bar.Position.X.Offset, if isVoice then 48 else 60)
 			bar.BackgroundColor3 = if not isVoice
-				then colors.line
+				then HEX("#2F6FA8")
 				elseif isClean then colors.green
 				else colors.yellow
 		end
@@ -777,9 +886,9 @@ local function showRound(current: Session, level: number)
 	local function finishRound()
 		finished = true
 		-- From here on the result belongs to the player, closing would only throw it away.
-		closeButton.Visible = false
+		top.leave.Visible = false
 		voice.Visible = false
-		clock.Visible = false
+		clock.Visible, clockIcon.Visible = false, false
 		hintRun += 1
 		hint.Text = ""
 		local part = dragged
@@ -795,34 +904,48 @@ local function showRound(current: Session, level: number)
 		Bus.fire("Sound", if round.timedOut then "done" else "correct")
 		local card = UIKit.panel({
 			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromScale(0.5, 0.56),
-			Size = UDim2.new(0.9, 0, 0, 128),
-			stroke = colors.line,
+			Position = UDim2.new(0.5, 0, 0.5, HEADER / 2),
+			Size = UDim2.fromOffset(560, 184),
+			radius = 28,
+			shade = 0.8,
+			shadow = 32,
+			stroke = colors.white,
+			strokeAlpha = 0.82,
 			ZIndex = 40,
 			Parent = root,
 		})
-		local limit = Instance.new("UISizeConstraint")
-		limit.MaxSize = Vector2.new(440, 128)
-		limit.Parent = card
 		local pop = Instance.new("UIScale")
 		pop.Scale = 0.8
 		pop.Parent = card
 		UIKit.tween(pop, 0.25, { Scale = 1 }, Enum.EasingStyle.Back)
-		drawStars(card, 0, 36, 32, stars)
+		drawStars(card, 0, 60, 60, stars)
 		UIKit.label({
-			Position = UDim2.fromOffset(12, 60),
-			Size = UDim2.new(1, -24, 0, 56),
+			Position = UDim2.fromOffset(24, 104),
+			Size = UDim2.new(1, -48, 0, 60),
 			Text = message,
-			TextSize = 20,
+			TextSize = 28,
 			TextXAlignment = Enum.TextXAlignment.Center,
 			bold = true,
 			Parent = card,
 		})
+		if stars == 3 then
+			UIKit.burst(
+				card,
+				280,
+				60,
+				{ count = 30, colors = { colors.yellow, colors.white, colors.green }, speed = 480, size = 10 }
+			)
+		end
 		local wait = if round.timedOut then 2.4 else 1.4
-		task.delay(math.max(wait, Logic.MIN_SECONDS - (os.clock() - confirmedAt)), function()
-			if session == current then
+		local readyAt = confirmedAt + Logic.MIN_SECONDS
+		current.finish = function()
+			if os.clock() >= readyAt then
 				current.playing = false
 				Store.send({ type = "FinishDeskFit", level = level, mistakes = math.min(round.mistakes, 20) })
+			end
+		end
+		task.delay(math.max(wait, readyAt - os.clock()), function()
+			if session == current then
 				close()
 			end
 		end)
@@ -846,7 +969,7 @@ local function showRound(current: Session, level: number)
 			local part = dragged
 			if part and round.phase == "Plug" then
 				local tip = toBoard(pointer) + grab
-				target = Logic.nearestPort(round, tip.X, tip.Y, dragTouch)
+				target = Logic.nearestPort(round, tip.X, tip.Y, false)
 				if target then
 					-- Magnet: the plug leans to the port it would go into, right or wrong.
 					local x, y = Logic.portPosition(round, target)
@@ -863,6 +986,7 @@ local function showRound(current: Session, level: number)
 			end
 
 			clock.Text = tostring(math.ceil(round.timeLeft))
+			timeLine.Size = UDim2.new(round.timeLeft / Logic.ROUND_SECONDS, -32, 0, 3)
 			clock.TextColor3 = if round.timeLeft <= 10 then colors.yellow else colors.white
 			voice.Visible = round.phase == "Voice"
 			zone.Position = UDim2.fromScale(round.zone, 0.5)
@@ -884,11 +1008,12 @@ local function startLevel(current: Session, level: number)
 	end
 	current.waiting = true
 	clearPage(current)
-	header(current, TEXT.title)
+	header(current, TEXT.title, LEVELS[level].name)
 	UIKit.label({
 		Position = UDim2.fromOffset(16, HEADER),
 		Size = UDim2.new(1, -32, 1, -HEADER * 2),
 		Text = TEXT.starting,
+		TextSize = 28,
 		TextXAlignment = Enum.TextXAlignment.Center,
 		Parent = current.root,
 	})
@@ -929,111 +1054,211 @@ local function startLevel(current: Session, level: number)
 	end)
 end
 
+-- The picture on a level card, 320 x 168
+local function drawLevel(parent: Instance, level: number, open: boolean)
+	local tint = ({ HEX("#2C7A6B"), HEX("#2C5E93"), HEX("#8A3A57") })[level]
+	local at = box(parent, 0, 0, 320, 168, tint, { r = 20, to = tint:Lerp(colors.ink, 0.55), clip = true })
+	UIKit.glow(at, 160, 84, 300, colors.white, 0.28)
+	box(at, 160, 142, 236, 14, colors.black, { c = true, rr = 0.5, t = 0.6 })
+	local device = box(at, 160, 84, 232, 84, DEVICE, { c = true, r = 16, to = DEVICE_LOW, z = 2 })
+	box(device, 12, 2, 208, 2, colors.white, { t = 0.7 })
+	for _, x in { 32, 200 } do
+		box(device, x, 32, 38, 38, HEX("#0D1013"), { c = true, rr = 0.5, stroke = HEX("#4B5460"), sw = 2 })
+		box(device, x, 32, 12, 12, HEX("#5B6571"), { c = true, rr = 0.5 })
+	end
+	box(device, 62, 12, 108, 40, HEX("#0A1016"), { r = 6, to = HEX("#142130") })
+	for i = 1, 9 do
+		local tall = if level == 3 then 8 + 22 * math.abs(math.sin(i * 1.1)) else 4
+		box(
+			device,
+			116 + (i - 5) * 11,
+			32,
+			6,
+			tall,
+			if level == 3 then colors.green else HEX("#2F6FA8"),
+			{ c = true, r = 3, z = 2 }
+		)
+	end
+	local shift = if level == 2 then 16 else 0
+	local plate = box(
+		at,
+		160 + shift,
+		124,
+		if level == 2 then 178 else 128,
+		38,
+		PLATE,
+		{ c = true, r = 8, to = PLATE_LOW, z = 3 }
+	)
+	local count = if level == 2 then 5 else 3
+	for i = 1, count do
+		local x = (i - 0.5) / count * (if level == 2 then 178 else 128)
+		box(plate, x, 19, 24, 24, HEX("#0D1013"), { c = true, r = if i % 2 == 0 then 12 else 4 })
+		if i == 1 or level == 3 then
+			box(
+				plate,
+				x,
+				19,
+				20,
+				20,
+				METAL,
+				{ c = true, r = if i % 2 == 0 then 10 else 3, to = METAL_LOW, z = 2 }
+			)
+		end
+	end
+	if level == 2 then
+		for _, side in { -1, 1 } do
+			UIKit.icon(if side > 0 then "arrow" else "back", {
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.fromOffset(160 + shift + side * 108, 124),
+				Size = UDim2.fromOffset(18, 18),
+				ZIndex = 3,
+				Parent = at,
+			})
+		end
+	end
+	if not open then
+		box(at, 0, 0, 320, 168, colors.ink, { t = 0.3, r = 20, z = 8 })
+		UIKit.icon("lock", {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromOffset(160, 84),
+			Size = UDim2.fromOffset(44, 44),
+			ZIndex = 9,
+			Parent = at,
+		})
+	end
+end
+
 function showLevels(current: Session, message: string?)
 	clearPage(current)
 	local root = current.root
-	header(current, TEXT.title)
+	local scene = UIKit.panel({ BackgroundTransparency = 1, radius = 0, Parent = root })
+	local sceneScale = Instance.new("UIScale")
+	sceneScale.Parent = scene
+	drawBench(scene)
+	box(root, -400, -300, 3000, 2000, colors.ink, { t = 0.35 })
+	local top = header(current, TEXT.title, message or TEXT.choose)
+	if message then
+		top.say(message, colors.yellow)
+	end
 	local state = Store.get()
 	local unlocked = if state then state.deskFitLevel else 1
 	local best = if state then state.deskFitStars else 0
 	local laptop = if state then state.laptop else 0
 
-	local top = UIKit.panel({
-		Position = UDim2.fromOffset(166, 0),
-		Size = UDim2.new(1, -240, 0, HEADER),
-		BackgroundTransparency = 1,
-		radius = 0,
-		Parent = root,
-	})
-	local showsStars = message == nil and best > 0
 	UIKit.label({
-		Size = if showsStars then UDim2.new(0.5, -10, 1, 0) else UDim2.fromScale(1, 1),
-		Text = message or if showsStars then TEXT.best else TEXT.noBest,
-		TextSize = 16,
-		TextColor3 = if message then colors.yellow else colors.muted,
-		TextXAlignment = if showsStars then Enum.TextXAlignment.Right else Enum.TextXAlignment.Center,
-		Parent = top,
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -276, 0.5, 0),
+		Size = UDim2.fromOffset(140, 32),
+		Text = if best > 0 then TEXT.best else TEXT.noBest,
+		TextSize = 20,
+		TextColor3 = colors.muted,
+		TextXAlignment = Enum.TextXAlignment.Right,
+		TextWrapped = false,
+		Parent = top.bar,
 	})
-	if showsStars then
-		drawStars(top, 48, HEADER / 2, 24, best)
+	for i = 1, 3 do
+		UIKit.icon("star", {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.new(1, -278 + i * 30, 0.5, 0),
+			Size = UDim2.fromOffset(28, 28),
+			color = if i <= best then colors.yellow else colors.line,
+			Parent = top.bar,
+		})
 	end
 
+	local CARD, TALL, SPACE = 352, 440, 24
 	local cards: { Frame } = {}
 	for level, info in LEVELS do
 		local open = level <= unlocked
-		local card = UIKit.panel({ stroke = colors.line, padding = 12, Parent = root })
+		local card = UIKit.panel({
+			Size = UDim2.fromOffset(CARD, TALL),
+			radius = 28,
+			shade = 0.8,
+			shadow = 24,
+			stroke = colors.white,
+			strokeAlpha = 0.85,
+			Parent = root,
+		})
 		cards[level] = card
+		local picture = box(card, 16, 16, 320, 168, colors.white, { t = 1 })
+		drawLevel(picture, level, open)
 		UIKit.label({
-			Size = UDim2.new(1, 0, 0, 20),
+			Position = UDim2.fromOffset(24, 200),
+			Size = UDim2.new(1, -48, 0, 24),
 			Text = string.format(TEXT.level, level),
-			TextSize = 16,
+			TextSize = 20,
 			TextColor3 = colors.muted,
 			Parent = card,
 		})
 		UIKit.label({
-			Position = UDim2.fromOffset(0, 20),
-			Size = UDim2.new(1, 0, 0, 28),
+			Position = UDim2.fromOffset(24, 224),
+			Size = UDim2.new(1, -48, 0, 40),
 			Text = info.name,
-			TextSize = UIKit.sizes.title,
+			TextSize = 34,
 			TextColor3 = if open then colors.white else colors.muted,
+			TextWrapped = false,
 			bold = true,
 			Parent = card,
 		})
 		UIKit.label({
-			Position = UDim2.fromOffset(0, 50),
-			Size = UDim2.new(1, 0, 1, -140),
+			Position = UDim2.fromOffset(24, 268),
+			Size = UDim2.new(1, -48, 0, 52),
 			Text = info.info,
-			TextSize = 16,
+			TextSize = 22,
 			TextColor3 = colors.muted,
 			TextYAlignment = Enum.TextYAlignment.Top,
 			Parent = card,
 		})
 		if open then
+			UIKit.icon("coin", {
+				Position = UDim2.fromOffset(24, 328),
+				Size = UDim2.fromOffset(24, 24),
+				Parent = card,
+			})
 			UIKit.label({
-				AnchorPoint = Vector2.new(0, 1),
-				Position = UDim2.new(0, 0, 1, -62),
-				Size = UDim2.new(1, 0, 0, 24),
+				Position = UDim2.fromOffset(58, 324),
+				Size = UDim2.new(1, -82, 0, 32),
 				Text = string.format(TEXT.pay, UIKit.money(Economy.deskFitPay(level, laptop))),
-				TextSize = 16,
+				TextSize = 22,
+				bold = true,
 				Parent = card,
 			})
 			UIKit.button({
 				AnchorPoint = Vector2.new(0, 1),
-				Position = UDim2.fromScale(0, 1),
-				Size = UDim2.new(1, 0, 0, 56),
+				Position = UDim2.new(0, 16, 1, -16),
+				Size = UDim2.new(1, -32, 0, 56),
 				Text = TEXT.start,
+				kind = if level == unlocked then "primary" else "secondary",
+				radius = 16,
+				shade = 0.85,
 				Parent = card,
 			}, function()
 				startLevel(current, level)
 			end)
 		else
-			UIKit.icon("lock", {
-				AnchorPoint = Vector2.new(0, 0.5),
-				Position = UDim2.new(0, 0, 1, -28),
-				Size = UDim2.fromOffset(22, 22),
-				color = colors.muted,
-				Parent = card,
-			})
 			UIKit.label({
 				AnchorPoint = Vector2.new(0, 1),
-				Position = UDim2.new(0, 32, 1, 0),
+				BackgroundColor3 = colors.ink,
+				BackgroundTransparency = 0.3,
+				Position = UDim2.new(0, 16, 1, -16),
 				Size = UDim2.new(1, -32, 0, 56),
 				Text = string.format(TEXT.locked, level - 1),
-				TextSize = 16,
+				TextSize = 22,
 				TextColor3 = colors.muted,
+				TextXAlignment = Enum.TextXAlignment.Center,
+				radius = 16,
 				Parent = card,
 			})
 		end
 	end
 
 	setLayout(function()
-		local cardWidth = math.min((width - 16 - 2 * 8) / 3, 300)
-		local cardHeight = math.min(height - HEADER - 12, 280)
-		local left = (width - 3 * cardWidth - 16) / 2
-		local y = HEADER + (height - HEADER - 12 - cardHeight) / 2
+		sceneScale.Scale = 1.2
+		scene.Position = UDim2.fromOffset(width / 2 - 600, HEADER)
+		local left = (width - 3 * CARD - 2 * SPACE) / 2
+		local y = HEADER + (height - HEADER - TALL) / 2
 		for i, card in cards do
-			card.Position = UDim2.fromOffset(left + (i - 1) * (cardWidth + 8), y)
-			card.Size = UDim2.fromOffset(cardWidth, cardHeight)
+			card.Position = UDim2.fromOffset(left + (i - 1) * (CARD + SPACE), y)
 		end
 	end)
 end
@@ -1049,10 +1274,26 @@ local function open()
 		radius = 0,
 		Parent = gui,
 	})
-	local current: Session = { root = root, cleanup = {}, playing = false, waiting = false }
+	local current: Session = { root = root, cleanup = {}, playing = false, waiting = false, finish = nil }
 	session = current
 	gui.Enabled = true
 	Bus.fire("UiBusy", true)
+	UIKit.holdStill("DeskFit", true)
+	table.insert(guards, UIKit.onEscape(close))
+	-- like in Trip.luau: death or a new character ends the screen
+	local player = Players.LocalPlayer
+	local removing = player.CharacterRemoving:Connect(close)
+	table.insert(guards, function()
+		removing:Disconnect()
+	end)
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if humanoid then
+		local died = humanoid.Died:Connect(close)
+		table.insert(guards, function()
+			died:Disconnect()
+		end)
+	end
 	showLevels(current)
 end
 
@@ -1064,7 +1305,7 @@ local function start()
 	started = true
 	gui = UIKit.screen("DeskFit", 40)
 	gui.Enabled = false
-	UIKit.dim(gui).BackgroundTransparency = 0.12
+	UIKit.dim(gui).BackgroundTransparency = 0
 	-- UIKit gives no way to stop onLayout, so it is connected once and asks the open page.
 	UIKit.onLayout(gui, function(newWidth, newHeight)
 		width, height = newWidth, newHeight

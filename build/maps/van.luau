@@ -92,5 +92,5 @@ for i = 0, 7 do part("LadderStep", { 0.34, 0.03, 0.04 }, 0.5, 2.47, -0.4 + i * 0
 part("RoofBox", { 0.8, 0.26, 1.3 }, -0.3, 2.56, 1.1, hex("#3A4048"))
 part("RoofBoxLid", { 0.83, 0.05, 1.33 }, -0.3, 2.71, 1.1, RED)
 
-kit.save(van, "assets/maps/Van.rbxmx")
-print("Van.rbxmx written")
+kit.save(van, "assets/maps/Van.rbxm")
+print("Van.rbxm written")

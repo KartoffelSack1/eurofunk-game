@@ -1,5 +1,5 @@
 --!strict
--- Always-visible game info: money, current task, level, phone button, short banners.
+-- Always-visible game info: chip card with the game clock, current task, money and level, phone button, banners.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -23,6 +23,11 @@ local STRINGS = {
 	reward = "+%s   +%d XP",
 	rewardXp = "+%d XP",
 	phoneKey = "P",
+	day = "Day %d",
+	noChip = "No chip yet",
+	clockedIn = "Clocked in",
+	clockedOut = "Clocked out",
+	chipNew = "You have your own chip now",
 	laptopOpen = "Laptop open",
 	laptopLocked = "Locked",
 	jause = "Leberkäsjause!",
@@ -30,14 +35,16 @@ local STRINGS = {
 }
 local STUDS_PER_METRE = 3.571
 local XP_PER_LEVEL = 100
-local SIDE_WIDTH = 136
-local SIDE_HEIGHT = 48
-local PHONE_SIZE = 64
-local JUMP_GAP = 12
-local COINS = 7
-local CHIP_HEIGHT = 32
+local CHIP_WIDTH = 248
+local SIDE_WIDTH = 264
+local SIDE_HEIGHT = 72
+local PHONE_SIZE = 72
+local COINS = 9
+local LAPTOP_HEIGHT = 40
+local EVENING = 1020 -- minutes, 17:00
 local LOCKED_SECONDS = 1.5
-local JAUSE_WIDTH, JAUSE_HEIGHT = 400, 116
+local BANNER_HEIGHT = 48
+local JAUSE_WIDTH, JAUSE_HEIGHT = 480, 136
 
 local colors = UIKit.colors
 
@@ -66,64 +73,97 @@ local function stepText(step: string): { title: string, hint: string }
 	return (Text.steps :: { [string]: any })[step] or { title = step, hint = "" }
 end
 
--- A Leberkässemmel, 72 x 56, drawn from frames.
+-- A Leberkässemmel, 104 x 88, drawn from frames.
 local function drawSemmel(parent: Instance)
-	local box = UIKit.panel({
-		Name = "Semmel",
-		AnchorPoint = Vector2.new(0, 0.5),
-		BackgroundTransparency = 1,
-		Position = UDim2.new(0, 12, 0.5, 0),
-		Size = UDim2.fromOffset(72, 56),
-		Parent = parent,
-	})
-	local function bit(
-		x: number,
-		y: number,
-		w: number,
-		h: number,
-		color: string,
-		radius: number,
-		order: number
-	)
-		UIKit.panel({
-			BackgroundColor3 = Color3.fromHex(color),
-			Position = UDim2.fromOffset(x, y),
-			Size = UDim2.fromOffset(w, h),
-			ZIndex = order,
-			radius = radius,
-			Parent = box,
-		})
+	local hex, box = Color3.fromHex, UIKit.box
+	local at = box(parent, 16, 24, 104, 88, colors.white, { t = 1, name = "Semmel" })
+	box(at, 52, 84, 92, 10, colors.black, { c = true, rr = 0.5, t = 0.6 })
+	box(at, 9, 56, 86, 24, hex("#D79A52"), { r = 12, to = hex("#A96E31"), z = 1 })
+	box(at, 9, 4, 86, 44, hex("#EDB96E"), { r = 22, to = hex("#C98A45"), z = 2 })
+	box(at, 24, 9, 34, 6, hex("#FBDDA6"), { r = 3, z = 3, t = 0.2 })
+	for _, x in { 36, 52, 68 } do
+		box(at, x, 25, 4, 18, hex("#A86C30"), { c = true, r = 2, z = 3, rot = 14 })
 	end
-	bit(6, 38, 60, 16, "#C98A45", 8, 1) -- lower half of the Semmel
-	bit(6, 2, 60, 30, "#DDA35A", 14, 1) -- upper half
-	bit(14, 6, 26, 5, "#EDC184", 2, 2) -- light on the crust
-	bit(28, 14, 3, 12, "#B87A38", 1, 2) -- cuts in the crust
-	bit(41, 14, 3, 12, "#B87A38", 1, 2)
-	bit(1, 28, 70, 13, "#D98877", 4, 3) -- thick slice of Leberkäse
-	bit(1, 28, 70, 4, "#9C5638", 2, 4) -- its brown crust
-	bit(10, 38, 48, 5, "#F2C230", 2, 5) -- mustard
-	bit(46, 40, 6, 9, "#F2C230", 3, 5)
+	box(at, 2, 42, 100, 20, hex("#EBA08F"), { r = 5, to = hex("#CC7766"), z = 4 })
+	box(at, 2, 42, 100, 5, hex("#8E4B30"), { r = 3, z = 5 })
+	box(at, 14, 58, 70, 7, hex("#F2C230"), { r = 3, z = 6 })
+	box(at, 66, 60, 9, 14, hex("#F2C230"), { r = 4, z = 6 })
+end
+
+-- The chip on its ring, 48 x 56. Returns the small light.
+local function drawFob(parent: Instance): (Frame, Frame)
+	local hex, box = Color3.fromHex, UIKit.box
+	local at = box(parent, 14, 8, 48, 56, colors.white, { t = 1, name = "Fob" })
+	box(at, 24, 8, 12, 12, colors.white, { c = true, t = 1, rr = 0.5, stroke = hex("#C5CCD4"), sw = 2 })
+	box(at, 5, 14, 38, 40, hex("#F7F9FB"), { r = 14, to = hex("#AEB6C0"), z = 2 })
+	box(at, 24, 35, 22, 22, colors.red, { c = true, r = 8, z = 3 })
+	box(at, 24, 35, 12, 12, hex("#DDE2E7"), { c = true, r = 4, z = 4 })
+	local light = box(at, 38, 19, 8, 8, colors.grey, { c = true, rr = 0.5, z = 5 })
+	return light, at
 end
 
 function Hud.start()
 	local gui = UIKit.screen("Hud", 10)
 	local busy = UIKit.isBusy()
 	gui.Enabled = not busy
-	local margin, width, height = 8, 640, 302
+	local margin, width, height = 24, 1280, 662
 
-	-- Money
-	local money =
-		UIKit.panel({ Name = "Money", Size = UDim2.fromOffset(SIDE_WIDTH, SIDE_HEIGHT), Parent = gui })
-	UIKit.icon("coin", {
-		AnchorPoint = Vector2.new(0, 0.5),
-		Position = UDim2.new(0, 10, 0.5, 0),
-		Size = UDim2.fromOffset(26, 26),
+	-- Chip card: the game clock and whether the player is clocked in
+	local function side(name: string, width_: number): Frame
+		return UIKit.panel({
+			Name = name,
+			BackgroundTransparency = 0.04,
+			Size = UDim2.fromOffset(width_, SIDE_HEIGHT),
+			radius = 16,
+			shade = 0.82,
+			stroke = colors.white,
+			strokeAlpha = 0.88,
+			shadow = 14,
+			Parent = gui,
+		})
+	end
+	local badgeCard = side("ChipCard", CHIP_WIDTH)
+	local light, fob = drawFob(badgeCard)
+	local timeText = UIKit.label({
+		Name = "Time",
+		Position = UDim2.fromOffset(76, 8),
+		Size = UDim2.fromOffset(104, 36),
+		TextSize = 40,
+		TextWrapped = false,
+		bold = true,
+		Parent = badgeCard,
+	})
+	local dayText = UIKit.label({
+		Position = UDim2.new(1, -80, 0, 14),
+		Size = UDim2.fromOffset(64, 28),
+		TextColor3 = colors.muted,
+		TextSize = 20,
+		TextWrapped = false,
+		TextXAlignment = Enum.TextXAlignment.Right,
+		bold = true,
+		Parent = badgeCard,
+	})
+	local chipState = UIKit.label({
+		Position = UDim2.fromOffset(76, 42),
+		Size = UDim2.new(1, -88, 0, 22),
+		TextColor3 = colors.muted,
+		TextSize = 20,
+		TextWrapped = false,
+		Parent = badgeCard,
+	})
+
+	-- Money and level share one card
+	local money = side("Money", SIDE_WIDTH)
+	money.AnchorPoint = Vector2.new(1, 0)
+	local coinIcon = UIKit.icon("coin", {
+		Position = UDim2.fromOffset(16, 12),
+		Size = UDim2.fromOffset(28, 28),
 		Parent = money,
 	})
 	local moneyText = UIKit.label({
-		Position = UDim2.fromOffset(44, 0),
-		Size = UDim2.new(1, -50, 1, 0),
-		TextSize = 20,
+		Position = UDim2.fromOffset(54, 10),
+		Size = UDim2.new(1, -150, 0, 32),
+		TextSize = 30,
 		TextWrapped = false,
 		TextTruncate = Enum.TextTruncate.AtEnd,
 		bold = true,
@@ -131,57 +171,64 @@ function Hud.start()
 	})
 	local gain = UIKit.label({
 		Name = "Gain",
-		Size = UDim2.fromOffset(SIDE_WIDTH, 28),
-		TextSize = 16,
+		AnchorPoint = Vector2.new(1, 0),
+		Size = UDim2.fromOffset(SIDE_WIDTH, 32),
+		TextSize = 24,
 		TextColor3 = colors.yellow,
 		TextStrokeColor3 = colors.black,
 		TextStrokeTransparency = 0.4,
 		TextTransparency = 1,
 		TextWrapped = false,
+		TextXAlignment = Enum.TextXAlignment.Right,
 		Visible = false,
 		bold = true,
 		Parent = gui,
 	})
-
-	-- Level
-	local level = UIKit.panel({
-		Name = "Level",
-		AnchorPoint = Vector2.new(1, 0),
-		Size = UDim2.fromOffset(SIDE_WIDTH, SIDE_HEIGHT),
-		Parent = gui,
-	})
 	local levelText = UIKit.label({
-		Position = UDim2.fromOffset(10, 5),
-		Size = UDim2.new(1, -20, 0, 26),
-		TextWrapped = false,
-		bold = true,
-		Parent = level,
-	})
-	local xpText = UIKit.label({
-		Position = UDim2.fromOffset(10, 5),
-		Size = UDim2.new(1, -20, 0, 26),
-		TextColor3 = colors.muted,
-		TextSize = 16,
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -16, 0, 12),
+		Size = UDim2.fromOffset(84, 28),
+		TextSize = 20,
 		TextWrapped = false,
 		TextXAlignment = Enum.TextXAlignment.Right,
-		Parent = level,
+		bold = true,
+		Parent = money,
 	})
-	local _, setXp =
-		UIKit.bar({ Position = UDim2.fromOffset(10, 35), Size = UDim2.new(1, -20, 0, 6), Parent = level }, 0)
+	local xpText = UIKit.label({
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -16, 0, 42),
+		Size = UDim2.fromOffset(72, 20),
+		TextColor3 = colors.muted,
+		TextSize = 18,
+		TextWrapped = false,
+		TextXAlignment = Enum.TextXAlignment.Right,
+		Parent = money,
+	})
+	local _, setXp = UIKit.bar({
+		BackgroundColor3 = colors.line,
+		Position = UDim2.fromOffset(16, 50),
+		Size = UDim2.new(1, -112, 0, 6),
+		color = colors.white,
+		Parent = money,
+	}, 0)
 
 	-- Laptop left unlocked: a chip below the level card. A short green tick when it gets locked.
 	local chip = UIKit.panel({
 		Name = "LaptopChip",
 		AnchorPoint = Vector2.new(1, 0),
-		Size = UDim2.fromOffset(SIDE_WIDTH, CHIP_HEIGHT),
+		BackgroundTransparency = 0.04,
+		Size = UDim2.fromOffset(152, LAPTOP_HEIGHT),
 		Visible = false,
-		radius = 10,
+		radius = 12,
+		stroke = colors.white,
+		strokeAlpha = 0.88,
+		shadow = 10,
 		Parent = gui,
 	})
 	local function chipIcon(name: string, color: Color3): Frame
 		return UIKit.icon(name, {
 			AnchorPoint = Vector2.new(0, 0.5),
-			Position = UDim2.new(0, 10, 0.5, 0),
+			Position = UDim2.new(0, 14, 0.5, 0),
 			Size = UDim2.fromOffset(20, 20),
 			color = color,
 			Parent = chip,
@@ -190,9 +237,9 @@ function Hud.start()
 	local openIcon = chipIcon("laptop", colors.yellow)
 	local lockedIcon = chipIcon("check", colors.green)
 	local chipText = UIKit.label({
-		Position = UDim2.fromOffset(38, 0),
-		Size = UDim2.new(1, -42, 1, 0),
-		TextSize = 16,
+		Position = UDim2.fromOffset(44, 0),
+		Size = UDim2.new(1, -52, 1, 0),
+		TextSize = 18,
 		TextWrapped = false,
 		bold = true,
 		Parent = chip,
@@ -219,56 +266,57 @@ function Hud.start()
 	end
 
 	-- Task
-	local task_ = UIKit.panel({ Name = "Task", AnchorPoint = Vector2.new(0.5, 0), Parent = gui })
+	local task_ = side("Task", 480)
+	task_.AnchorPoint = Vector2.new(0.5, 0)
 	local title = UIKit.label({
-		Position = UDim2.fromOffset(14, 6),
-		Size = UDim2.new(1, -28, 0, 28),
-		TextSize = 20,
+		Position = UDim2.fromOffset(24, 10),
+		Size = UDim2.new(1, -48, 0, 30),
+		TextSize = 28,
 		TextTruncate = Enum.TextTruncate.AtEnd,
 		TextWrapped = false,
 		bold = true,
 		Parent = task_,
 	})
 	local hint = UIKit.label({
-		Position = UDim2.fromOffset(14, 34),
-		Size = UDim2.new(1, -28, 0, 80),
-		LineHeight = 0.9,
+		Position = UDim2.fromOffset(24, 40),
+		Size = UDim2.new(1, -48, 0, 80),
 		TextColor3 = colors.muted,
-		TextSize = 16,
+		TextSize = 20,
 		TextYAlignment = Enum.TextYAlignment.Top,
 		Parent = task_,
 	})
+	-- red like the marker in the world
 	local distance = UIKit.label({
 		Name = "Distance",
 		AnchorPoint = Vector2.new(1, 0),
 		BackgroundColor3 = colors.red,
 		BackgroundTransparency = 0,
-		Position = UDim2.new(1, -10, 0, 8),
-		Size = UDim2.fromOffset(62, 24),
-		TextSize = 16,
+		Position = UDim2.new(1, -12, 0, 12),
+		Size = UDim2.fromOffset(72, 28),
+		TextSize = 20,
 		TextWrapped = false,
 		TextXAlignment = Enum.TextXAlignment.Center,
 		Visible = false,
 		bold = true,
-		radius = 12,
+		radius = 14,
 		Parent = task_,
 	})
 	-- Card height follows the hint: 1 to 3 lines. Measured in design pixels, so UIScale does not matter.
 	local function fitTask()
-		local cardWidth = math.min(440, width - 2 * (SIDE_WIDTH + 2 * margin))
-		task_.Size = UDim2.fromOffset(cardWidth, 90)
+		local cardWidth = math.min(480, width - 2 * (SIDE_WIDTH + 2 * margin))
+		task_.Size = UDim2.fromOffset(cardWidth, SIDE_HEIGHT)
 		local words = hint.Text
 		task.spawn(function()
 			local params = Instance.new("GetTextBoundsParams")
 			params.Text = words
 			params.Font = UIKit.font
-			params.Size = 16
-			params.Width = cardWidth - 28
+			params.Size = 20
+			params.Width = cardWidth - 48
 			local ok, bounds = pcall(function()
 				return TextService:GetTextBoundsAsync(params)
 			end)
 			if ok and hint.Text == words and task_.Size.X.Offset == cardWidth then
-				task_.Size = UDim2.fromOffset(cardWidth, 40 + math.ceil(bounds.Y))
+				task_.Size = UDim2.fromOffset(cardWidth, math.max(SIDE_HEIGHT, 52 + math.ceil(bounds.Y)))
 			end
 		end)
 	end
@@ -276,77 +324,62 @@ function Hud.start()
 	-- Phone button
 	local phone = UIKit.button({
 		Name = "PhoneButton",
-		AnchorPoint = Vector2.new(0.5, 1),
+		AnchorPoint = Vector2.new(1, 1),
+		Position = UDim2.new(1, -24, 1, -24),
 		Size = UDim2.fromOffset(PHONE_SIZE, PHONE_SIZE),
-		radius = 18,
+		kind = "ghost",
+		radius = 20,
+		shade = 0.7,
+		shadow = 14,
 		Parent = gui,
 	}, function()
 		Bus.fire("OpenPhone")
 	end)
-	local touch = UIKit.isTouch()
-	UIKit.icon("phone", {
+	local handset = UIKit.box(phone, 36, 36, 28, 48, colors.black, {
+		c = true,
+		r = 7,
+		stroke = Color3.fromHex("#C5CCD4"),
+		sw = 2,
+	})
+	UIKit.box(handset, 2, 2, 24, 44, Color3.fromHex("#5C7FA8"), { r = 5, to = Color3.fromHex("#1E2A3C") })
+	for i, paint in { colors.red, colors.yellow, colors.green, colors.white } do
+		UIKit.box(handset, 6 + (i - 1) % 2 * 9, 24 + (i - 1) // 2 * 9, 7, 7, paint, { r = 2, z = 2 })
+	end
+	UIKit.box(handset, 9, 4, 10, 3, colors.black, { r = 2, z = 2 })
+	UIKit.keycap(STRINGS.phoneKey, {
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.new(0.5, 0, 0.5, if touch then 0 else -9),
-		Size = UDim2.fromOffset(32, 32),
+		Position = UDim2.fromOffset(2, PHONE_SIZE - 6),
+		ZIndex = 3,
 		Parent = phone,
 	})
-	if not touch then
-		UIKit.label({
-			AnchorPoint = Vector2.new(0.5, 1),
-			Position = UDim2.new(0.5, 0, 1, -1),
-			Size = UDim2.fromOffset(40, 20),
-			Text = STRINGS.phoneKey,
-			TextSize = 16,
-			TextXAlignment = Enum.TextXAlignment.Center,
-			bold = true,
-			Parent = phone,
-		})
-	end
 	local badge = UIKit.panel({
 		Name = "Badge",
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		BackgroundColor3 = colors.yellow,
+		BackgroundColor3 = colors.red,
 		Position = UDim2.new(1, -5, 0, 5),
-		Size = UDim2.fromOffset(18, 18),
+		Size = UDim2.fromOffset(20, 20),
 		Visible = false,
-		radius = 9,
-		stroke = colors.black,
+		radius = 10,
+		stroke = colors.white,
+		ZIndex = 3,
 		Parent = phone,
 	})
-
-	-- Sits above the real jump button. Until that exists: its default place, or the corner on PC.
-	local function placePhone()
-		local scale = UIKit.scaleOf(gui)
-		local touchGui = Players.LocalPlayer.PlayerGui:FindFirstChild("TouchGui")
-		local jump = touchGui and touchGui:FindFirstChild("JumpButton", true)
-		local x, bottom = width - margin - PHONE_SIZE / 2, height - 24
-		if jump and jump:IsA("GuiObject") and jump.AbsoluteSize.X > 0 then
-			local topLeft = (jump.AbsolutePosition - gui.AbsolutePosition) / scale
-			x = topLeft.X + jump.AbsoluteSize.X / scale / 2
-			bottom = topLeft.Y - JUMP_GAP
-		elseif UIKit.isTouch() then
-			local small = math.min(gui.AbsoluteSize.X, gui.AbsoluteSize.Y) <= 500
-			x = width - (if small then 60 else 110) / scale
-			bottom = height - (if small then 90 else 210) / scale - JUMP_GAP
-		end
-		local half = PHONE_SIZE / 2
-		x = math.clamp(x, half + margin, math.max(width - half - margin, half + margin))
-		-- never up into the level card and the laptop chip
-		bottom = math.max(bottom, margin + SIDE_HEIGHT + CHIP_HEIGHT + 16 + PHONE_SIZE)
-		phone.Position = UDim2.fromOffset(math.round(x), math.round(bottom))
-	end
 
 	-- Banner: one at a time, below the task card, waits while another screen is open.
 	local banner = UIKit.panel({
 		Name = "Banner",
 		AnchorPoint = Vector2.new(0.5, 0),
 		Visible = false,
-		stroke = colors.line,
+		radius = 24,
+		stroke = colors.white,
+		strokeAlpha = 0.85,
+		shadow = 14,
 		Parent = gui,
 	})
 	local bannerText = UIKit.label({
-		Position = UDim2.fromOffset(46, 0),
-		Size = UDim2.new(1, -58, 1, 0),
+		Position = UDim2.fromOffset(56, 0),
+		Size = UDim2.new(1, -72, 1, 0),
+		TextSize = 22,
 		TextTruncate = Enum.TextTruncate.AtEnd,
 		TextWrapped = false,
 		bold = true,
@@ -357,34 +390,38 @@ function Hud.start()
 		Name = "Jause",
 		AnchorPoint = Vector2.new(0.5, 0),
 		Visible = false,
+		radius = 20,
+		shade = 0.85,
 		stroke = colors.yellow,
+		strokeAlpha = 0.3,
+		shadow = 18,
 		Parent = gui,
 	})
 	drawSemmel(jause)
 	UIKit.label({
-		Position = UDim2.fromOffset(98, 8),
-		Size = UDim2.new(1, -226, 0, 26),
+		Position = UDim2.fromOffset(144, 16),
+		Size = UDim2.new(1, -290, 0, 32),
 		Text = STRINGS.jause,
+		TextSize = 28,
 		TextWrapped = false,
 		bold = true,
 		Parent = jause,
 	})
 	local jauseCost = UIKit.label({
 		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -12, 0, 8),
-		Size = UDim2.fromOffset(112, 26),
+		Position = UDim2.new(1, -24, 0, 18),
+		Size = UDim2.fromOffset(140, 28),
 		TextColor3 = colors.yellow,
-		TextSize = 16,
+		TextSize = 22,
 		TextWrapped = false,
 		TextXAlignment = Enum.TextXAlignment.Right,
 		bold = true,
 		Parent = jause,
 	})
 	local jauseText = UIKit.label({
-		Position = UDim2.fromOffset(98, 36),
-		Size = UDim2.new(1, -110, 0, 74),
-		LineHeight = 0.9,
-		TextSize = 16,
+		Position = UDim2.fromOffset(144, 52),
+		Size = UDim2.new(1, -168, 0, 72),
+		TextSize = 20,
 		TextYAlignment = Enum.TextYAlignment.Top,
 		Parent = jause,
 	})
@@ -416,17 +453,17 @@ function Hud.start()
 					UIKit.icon(notice.icon, {
 						Name = "Mark",
 						AnchorPoint = Vector2.new(0, 0.5),
-						Position = UDim2.new(0, 14, 0.5, 0),
-						Size = UDim2.fromOffset(22, 22),
+						Position = UDim2.new(0, 20, 0.5, 0),
+						Size = UDim2.fromOffset(24, 24),
 						color = notice.color,
 						Parent = banner,
 					})
 					bannerText.Text = notice.text
 				end
-				local y = margin + task_.Size.Y.Offset + 8
+				local y = margin + task_.Size.Y.Offset + 16
 				card.Size = UDim2.fromOffset(
-					math.min(if cost then JAUSE_WIDTH else 340, width - 2 * margin),
-					if cost then JAUSE_HEIGHT else 44
+					math.min(if cost then JAUSE_WIDTH else 400, width - 2 * margin),
+					if cost then JAUSE_HEIGHT else BANNER_HEIGHT
 				)
 				card.Position = UDim2.new(0.5, 0, 0, y - 24)
 				card.Visible = true
@@ -456,17 +493,18 @@ function Hud.start()
 	local gotMoney, gotXp = 0, 0
 	local function flyCoins()
 		local from = Vector2.new(width / 2, height * 0.6)
-		local to = Vector2.new(margin + 23, margin + SIDE_HEIGHT / 2)
+		local to = Vector2.new(width - margin - SIDE_WIDTH + 30, margin + 26)
 		for index = 1, COINS do
 			local coin = UIKit.icon("coin", {
 				AnchorPoint = Vector2.new(0.5, 0.5),
 				Position = UDim2.fromOffset(from.X, from.Y),
+				Size = UDim2.fromOffset(32, 32),
 				ZIndex = 5,
 				Parent = gui,
 			})
 			local angle = index / COINS * math.pi * 2
 			UIKit.tween(coin, 0.25, {
-				Position = UDim2.fromOffset(from.X + math.cos(angle) * 46, from.Y + math.sin(angle) * 34),
+				Position = UDim2.fromOffset(from.X + math.cos(angle) * 84, from.Y + math.sin(angle) * 60),
 			})
 			task.delay(0.25 + index * 0.05, function()
 				UIKit.tween(
@@ -513,11 +551,56 @@ function Hud.start()
 			end
 			task.delay(if moving then 0.75 else 0, function()
 				Bus.fire("Sound", "coin")
+				if moving then
+					coinIcon.Size = UDim2.fromOffset(34, 34)
+					UIKit.tween(coinIcon, 0.3, { Size = UDim2.fromOffset(28, 28) })
+				end
 				UIKit.count(moneyText, from, shownMoney or from, 0.6, UIKit.money)
 			end)
 		elseif from ~= state.money or moneyText.Text == "" then
 			UIKit.count(moneyText, from, state.money, 0.4, UIKit.money)
 		end
+	end
+
+	-- The clock only moves through finished work, so the minutes run quickly to the new time.
+	local shownMinutes: number? = nil
+	local clockRun = 0
+	local function drawClock(state: Types.State)
+		local data = state :: any -- older saves know nothing about the chip
+		local minutes = math.floor(tonumber(data.minutes) or 480)
+		local chipped, working = data.chip == true, data.clockedIn == true
+		dayText.Text = string.format(STRINGS.day, tonumber(data.day) or 1)
+		chipState.Text = if not chipped
+			then STRINGS.noChip
+			elseif working then STRINGS.clockedIn
+			else STRINGS.clockedOut
+		light.BackgroundColor3 = if working then colors.green elseif chipped then colors.red else colors.grey
+		for _, part in fob:GetDescendants() do
+			if part:IsA("Frame") and part.BackgroundTransparency < 1 then
+				part.BackgroundTransparency = if chipped then 0 else 0.65
+			end
+		end
+		timeText.TextColor3 = if minutes >= EVENING then colors.yellow else colors.white
+		local from = shownMinutes or minutes
+		shownMinutes = minutes
+		clockRun += 1
+		local run = clockRun
+		local function show(now: number)
+			timeText.Text = string.format("%02d:%02d", now // 60 % 24, now % 60)
+		end
+		if from >= minutes or UIKit.reducedMotion() then
+			show(minutes)
+			return
+		end
+		task.spawn(function()
+			for i = 1, 24 do
+				if clockRun ~= run then
+					return
+				end
+				show(math.floor(from + (minutes - from) * i / 24))
+				task.wait(0.03)
+			end
+		end)
 	end
 
 	-- State
@@ -561,6 +644,7 @@ function Hud.start()
 			})
 		end
 		shownLevel = now
+		drawClock(state)
 		local cost = Economy.laptopCost(state.laptop)
 		laptopOpen = state.laptopOpen == true
 		drawChip()
@@ -572,6 +656,8 @@ function Hud.start()
 			if effect.type == "Reward" then
 				gotMoney += effect.money
 				gotXp += effect.xp
+			elseif effect.type == "ChipReceived" then
+				notify({ text = STRINGS.chipNew, icon = "chip", color = colors.white, sound = "correct" })
 			elseif effect.type == "LaptopLocked" then
 				showLocked()
 			elseif effect.type == "Jause" then
@@ -612,14 +698,13 @@ function Hud.start()
 
 	UIKit.onLayout(gui, function(w, h)
 		width, height = w, h
-		margin = if w >= 900 then 16 else 8
-		money.Position = UDim2.fromOffset(margin, margin)
-		gain.Position = UDim2.fromOffset(margin + 6, margin + SIDE_HEIGHT + 2)
-		level.Position = UDim2.new(1, -margin, 0, margin)
-		chip.Position = UDim2.new(1, -margin, 0, margin + SIDE_HEIGHT + 8)
+		margin = 24
+		badgeCard.Position = UDim2.fromOffset(margin, margin)
+		money.Position = UDim2.new(1, -margin, 0, margin)
+		gain.Position = UDim2.new(1, -margin - 8, 0, margin + SIDE_HEIGHT + 8)
 		task_.Position = UDim2.new(0.5, 0, 0, margin)
+		chip.Position = UDim2.new(1, -margin, 0, margin + SIDE_HEIGHT + 8)
 		fitTask()
-		placePhone()
 	end)
 
 	task.spawn(function()
@@ -635,12 +720,11 @@ function Hud.start()
 				visible = true
 			end
 			distance.Visible = visible
-			title.Size = UDim2.new(1, if visible then -94 else -28, 0, 28)
-			placePhone()
+			title.Size = UDim2.new(1, if visible then -120 else -48, 0, 30)
 			-- a calm pulse while the phone is the next thing to use
 			if shown == "BuyLaptop" and gui.Enabled and not UIKit.reducedMotion() then
 				badge.Size = UDim2.fromOffset(26, 26)
-				UIKit.tween(badge, 0.24, { Size = UDim2.fromOffset(18, 18) })
+				UIKit.tween(badge, 0.24, { Size = UDim2.fromOffset(20, 20) })
 			end
 			task.wait(0.25)
 		end

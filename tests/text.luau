@@ -53,6 +53,7 @@ end
 
 local STEPS = {
 	"MeetFrontDesk",
+	"ClockIn",
 	"GoComSol",
 	"DeskFit",
 	"BuyLaptop",
@@ -63,6 +64,7 @@ local STEPS = {
 	"ConnectDevices",
 	"TestCall",
 	"GoHome",
+	"ClockOut",
 	"Done",
 }
 local PROMPTS = {
@@ -77,6 +79,9 @@ local PROMPTS = {
 	"ReturnHome",
 	"ServerRack",
 	"LockLaptop",
+	"TimeClock",
+	"ClockIn",
+	"ClockOut",
 	"Locked",
 }
 local NPCS = { "FrontDesk", "ComSolLead", "Colleague1", "Colleague2", "GoblinHero", "Dispatcher" }
@@ -106,8 +111,26 @@ end
 checkDialog(Text.dialog, NPCS, "dialog")
 checkDialog(Text.dialogDone, { "FrontDesk", "ComSolLead" }, "dialogDone")
 
-checkList(Text.flurfunk, "flurfunk", 27, 110)
+checkList(Text.flurfunk, "flurfunk", 30, 110)
 checkList(Text.lockedDoors, "lockedDoors", 10, 90)
+checkKeys(Text.chip :: any, { "received", "missing", "unknown", "evening" }, "chip")
+checkText(Text.chip.received, "chip.received", 90)
+checkList(Text.chip.missing, "chip.missing", 2, 90)
+checkList(Text.chip.unknown, "chip.unknown", 4, 90)
+for index, line in Text.chip.unknown do
+	check(
+		string.find(line, "Your chip does not know this door yet", 1, true) == 1,
+		`chip.unknown[{index}] must start with the sentence from the contract`
+	)
+end
+checkList(Text.chip.evening, "chip.evening", 3, 90)
+checkKeys(Text.clock :: any, { "clockIn", "clockOut", "overtime", "tooEarly", "signIn", "signOut" }, "clock")
+checkList(Text.clock.clockIn, "clock.clockIn", 4, 90)
+checkList(Text.clock.clockOut, "clock.clockOut", 3, 90)
+checkList(Text.clock.overtime, "clock.overtime", 3, 90)
+checkList(Text.clock.tooEarly, "clock.tooEarly", 2, 90)
+checkText(Text.clock.signIn, "clock.signIn", 28)
+checkText(Text.clock.signOut, "clock.signOut", 28)
 checkList(Text.cutscene, "cutscene", 4, 60)
 checkMap(Text.partHints, PARTS, "partHints", 70)
 

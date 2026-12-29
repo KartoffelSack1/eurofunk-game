@@ -1,10 +1,21 @@
 --!strict
 -- The one description of the game state and of every message. Change only together with docs/CONTRACT.md.
 export type StepId =
-	"MeetFrontDesk" | "GoComSol" | "DeskFit" | "BuyLaptop" | "HearFlurfunk"
-	| "LoadVan" | "BuildDesk" | "WireRack" | "ConnectDevices" | "TestCall" | "GoHome" | "Done"
-export type PartId =
-	"Frame" | "RackBody" | "Backbone" | "Top" | "Touchscreen" | "Monitors" | "LightBar"
+	"MeetFrontDesk"
+	| "ClockIn"
+	| "GoComSol"
+	| "DeskFit"
+	| "BuyLaptop"
+	| "HearFlurfunk"
+	| "LoadVan"
+	| "BuildDesk"
+	| "WireRack"
+	| "ConnectDevices"
+	| "TestCall"
+	| "GoHome"
+	| "ClockOut"
+	| "Done"
+export type PartId = "Frame" | "RackBody" | "Backbone" | "Top" | "Touchscreen" | "Monitors" | "LightBar"
 export type CableId = "Uplink" | "Desk" | "Radio" | "Phone" | "VideoWall"
 export type DeviceId = "Radio" | "Phone"
 export type UnitId = "Fire" | "Ambulance" | "Police"
@@ -33,6 +44,10 @@ export type State = {
 	deskFitStars: number, -- best result
 	deskFitStartedAt: number, -- 0 when no round is running
 	deskFitPlaying: number, -- level being played, 0 when none
+	chip: boolean, -- key card from the front desk
+	clockedIn: boolean,
+	day: number, -- starts at 1
+	minutes: number, -- game clock, minutes since midnight, moves only through finished work
 	flurfunkHeard: number,
 	laptopOpen: boolean, -- true = left unlocked, costs a round of Leberkäsjause
 	jausen: number, -- rounds paid so far

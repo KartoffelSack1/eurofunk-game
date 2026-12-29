@@ -21,11 +21,18 @@ local prompts: { [string]: string } = {
 	ReturnHome = "Drive home",
 	ServerRack = "Patch the server rack",
 	LockLaptop = "Lock the laptop",
+	TimeClock = "Use the time clock",
+	ClockIn = "Clock in",
+	ClockOut = "Clock out",
 	Locked = "Try the door",
 }
 
 local steps: { [Types.StepId]: StepText } = {
 	MeetFrontDesk = { title = "First day, best shoes", hint = "Say Servus at the front desk." },
+	ClockIn = {
+		title = "One beep for the lawyers",
+		hint = "Hold your chip to the time clock in the lobby and clock in.",
+	},
 	GoComSol = { title = "Find Com-Sol", hint = "Follow the marker and talk to the Com-Sol lead." },
 	DeskFit = { title = "Make it fit", hint = "Fit a desk at the workbench. Take your time, measure twice." },
 	BuyLaptop = { title = "A laptop of your own", hint = "Open your phone and buy the laptop upgrade." },
@@ -48,7 +55,11 @@ local steps: { [Types.StepId]: StepText } = {
 		hint = "Answer the test phone, find the place, send the right unit.",
 	},
 	GoHome = { title = "Feierabend", hint = "Go back to the van and drive home." },
-	Done = { title = "A real Lehrling now", hint = "Fit more desks, drive more trips, or just drink coffee." },
+	ClockOut = {
+		title = "The most beautiful beep",
+		hint = "Clock out at the time clock in the lobby. Slowly. Enjoy it.",
+	},
+	Done = { title = "A real Lehrling now", hint = "Clock in for a new day: desks, trips, or just coffee." },
 }
 
 -- Each NPC has a list of conversations. The first one is for the first meeting.
@@ -57,7 +68,8 @@ local dialog: { [NpcId]: { Lines } } = {
 		{
 			"Servus! You must be the new Lehrling. Welcome to eurofunk.",
 			"We build the Leitstelle: the room where help begins.",
-			"Com-Sol is waiting for you. Follow the marker, not the smell of coffee.",
+			"Here is your chip. Doors, time clock, everything. Lose it and you live in the lobby.",
+			"Now clock in over there. Then go to Com-Sol. Follow the marker, not the coffee.",
 		},
 		{
 			"Lost already? No problem, it is a tradition on day one.",
@@ -177,6 +189,9 @@ local flurfunk: { string } = {
 	"Some people lock the laptop even to stand up and stretch. They have paid for one Jause too many.",
 	"Ask about our benefits and you get a brochure. Ask what people use and they show you a gym bag.",
 	"The refund form for the Berufsschule has moved to a new pile. The old pile gave it a farewell party.",
+	"In the evening every door wants to see your chip. By day they only pretend not to care.",
+	"The goblin has no chip. He looks at the reader until it goes green.",
+	"Somebody clocked in and went straight to the Jause. The time clock saw it. The time clock says nothing.",
 }
 
 local signs = {
@@ -222,6 +237,56 @@ local lockedDoors: { string } = {
 	"Locked. A developer is counting semicolons and must not lose his place.",
 	"Locked. The sign says pull. You pushed. It is still locked.",
 	"Locked. The door is on its lunch break. Mahlzeit!",
+}
+
+-- The chip at the doors. Invented rules, not those of a real building.
+local chip = {
+	received = "Your chip! Small, grey, and from today the most important thing you own.",
+	-- no chip yet
+	missing = {
+		"The door wants a chip. You have a nice smile. That is not a chip.",
+		"No chip, no door. The front desk has one with your name on it.",
+	} :: Lines,
+	-- a department that is not yours
+	unknown = {
+		"Your chip does not know this door yet. Give them time.",
+		"Your chip does not know this door yet. The door has heard about you, though.",
+		"Your chip does not know this door yet. Wrong Abteilung, right attitude.",
+		"Your chip does not know this door yet. It blinked red, but in a friendly way.",
+	} :: Lines,
+	evening = {
+		"It is evening. From now on the inside doors want your chip too.",
+		"After 17:00 every door asks who you are. A deep question for a door.",
+		"Beep. In the evening the doors are strict and the corridors are quiet.",
+	} :: Lines,
+}
+
+-- Shown at the time clock.
+local clock = {
+	clockIn = {
+		"Beep. From this second on, even your yawning is working time.",
+		"Clocked in. The first coffee is now officially a project.",
+		"Good morning! The time clock is the only one here who is always awake.",
+		"Clocked in at 8:00 sharp. The clock is impressed. It has seen things.",
+	} :: Lines,
+	clockOut = {
+		"Beep. Feierabend! The nicest sound this building can make.",
+		"Clocked out. Whatever breaks now belongs to tomorrow.",
+		"Clocked out. Walk to the exit slowly, or somebody asks you one quick question.",
+	} :: Lines,
+	-- clocking out in the evening
+	overtime = {
+		"Overtime! You are paid in respect, and the respect is paid next month.",
+		"Still here? The cleaning robot already thought you were furniture.",
+		"Überstunden! The time clock wrote it down. In pencil.",
+	} :: Lines,
+	-- clocking out right after clocking in
+	tooEarly = {
+		"You came one beep ago. Do something first, even a coffee counts.",
+		"The time clock laughs quietly. Try again after some work.",
+	} :: Lines,
+	signIn = "Hold your chip here",
+	signOut = "Servus, until tomorrow",
 }
 
 local call = {
@@ -348,6 +413,8 @@ return {
 	flurfunk = flurfunk,
 	signs = signs,
 	lockedDoors = lockedDoors,
+	chip = chip,
+	clock = clock,
 	call = call,
 	cutscene = cutscene,
 	partHints = partHints,

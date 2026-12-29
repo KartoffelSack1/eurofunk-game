@@ -1,10 +1,13 @@
 --!strict
--- Builds the people (and one goblin) from plain parts at the NPC markers. Nobody here is a real person:
--- the name tag shows only the role.
+-- Builds the people (and one goblin) from rounded parts at the NPC markers, plus a few background
+-- colleagues in EF1. Nobody here is a real person: the name tag shows only the role.
+-- Every body hangs on one anchored root; ten joints move it. All angles are radians:
+-- arms and legs +X = forward, elbows +X = bend up, knees -X = bend back, head +X = look up, +Y = to its left.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
+local Bus = require(script.Parent:WaitForChild("Bus"))
 local UIKit = require(script.Parent:WaitForChild("UIKit"))
 
 local Npc = {}
@@ -20,97 +23,211 @@ Npc.roles = {
 } :: { [string]: string }
 
 local JACKET_TEXT = "eurofunk"
-local FACE_DISTANCE = 16 -- studs: turns to the player
+local METRE = 3.571
+local FACE_DISTANCE = 16 -- studs: looks at the player
 local MOVE_DISTANCE = 90 -- studs: farther away nobody moves
-local STEP = 1 / 30
-local TURN_SPEED = 6
+local SMOOTH_DISTANCE = 45 -- studs: closer than this every frame counts
+local FAR_STEP = 1 / 15
+local HEAD_TURN, HEAD_NOD = 1.1, 0.45 -- how far a head can go without the body
+local WALK_SPEED = 4 -- studs per second
+local WALK_PAUSE = 3 -- seconds at the end of a way
+local POLITE = 5 -- studs: a walker waits for the player
+local HIPS = 2.75 -- height of the root when standing
+local SEAT = 1.98 -- height of the root on an office chair
 
 local hex = Color3.fromHex
-local RED, DARK, STEEL = hex("#E4003B"), hex("#1A1D21"), hex("#A9AFB7")
-local SOFTSHELL, ZIP = hex("#262B31"), hex("#4A515A")
-local RUNE = hex("#5CF2E3")
+local RED, DARK, STEEL, WHITE = hex("#E4003B"), hex("#1A1D21"), hex("#A9AFB7"), hex("#F4F5F7")
+local SOFTSHELL, ZIP = hex("#363D47"), hex("#7D858F")
+local RUNE, GOLD = hex("#5CF2E3"), hex("#E8B23A")
+local LEATHER, LEATHER_DARK = hex("#6B4A2B"), hex("#3A2516")
+
+local SIDES: { [string]: number } = { L = -1, R = 1 }
 
 type Look = {
 	skin: Color3,
 	hair: Color3?,
-	hairStyle: string?, -- short | bun | long
+	hairStyle: string?, -- short | bun | long | ponytail | curly | spiky | bald
+	beard: boolean?,
+	glasses: boolean?,
 	shirt: Color3,
+	under: Color3?, -- shirt under the jacket
 	trousers: Color3,
 	headset: boolean?,
 	staff: boolean?, -- wears the work jacket
+	prop: string?, -- cup | tablet
+	radio: boolean?,
 	goblin: boolean?,
 	scale: number?,
 }
 local LOOKS: { [string]: Look } = {
 	FrontDesk = {
-		skin = hex("#8D5A3B"),
-		hair = hex("#1F1613"),
+		skin = hex("#9A6544"),
+		hair = hex("#241915"),
 		hairStyle = "bun",
 		shirt = SOFTSHELL,
-		trousers = DARK,
+		under = WHITE,
+		trousers = hex("#23272E"),
 		staff = true,
+		prop = "tablet",
+		scale = 0.97,
 	},
 	ComSolLead = {
-		skin = hex("#F1C9A5"),
-		hair = hex("#8A8F96"),
+		skin = hex("#EFC3A0"),
+		hair = hex("#8C9097"),
 		hairStyle = "short",
+		beard = true,
+		glasses = true,
 		shirt = SOFTSHELL,
-		trousers = hex("#2F3B52"),
+		under = hex("#C9D3DD"),
+		trousers = hex("#34425C"),
 		headset = true,
 		staff = true,
+		radio = true,
+		scale = 1.03,
 	},
 	Colleague1 = {
-		skin = hex("#D9A066"),
-		hair = hex("#3A2418"),
+		skin = hex("#E0AE80"),
+		hair = hex("#5A3420"),
 		hairStyle = "long",
 		shirt = SOFTSHELL,
-		trousers = hex("#4A4F57"),
+		under = RED,
+		trousers = hex("#4A515C"),
 		staff = true,
+		prop = "cup",
+		scale = 0.96,
 	},
 	Colleague2 = {
-		skin = hex("#5C3A28"),
-		hair = hex("#15110F"),
-		hairStyle = "short",
+		skin = hex("#6B4632"),
+		hair = hex("#17120F"),
+		hairStyle = "curly",
 		shirt = SOFTSHELL,
-		trousers = hex("#2F3B52"),
+		under = WHITE,
+		trousers = hex("#34425C"),
 		staff = true,
+		prop = "cup",
+		scale = 1.02,
 	},
 	Dispatcher = {
-		skin = hex("#F6D7BD"),
-		hair = hex("#B5652A"),
-		hairStyle = "bun",
-		shirt = hex("#24507A"),
+		skin = hex("#F4D3B8"),
+		hair = hex("#B4612A"),
+		hairStyle = "ponytail",
+		shirt = hex("#2B5F92"),
+		under = WHITE,
 		trousers = DARK,
 		headset = true,
+		radio = true,
 	},
 	GoblinHero = {
-		skin = hex("#5FA83C"),
-		shirt = hex("#6B4A2B"),
-		trousers = hex("#3B3F33"),
+		skin = hex("#6BB544"),
+		hair = hex("#2B2230"),
+		shirt = LEATHER,
+		trousers = hex("#43463A"),
 		goblin = true,
-		scale = 0.78,
+		scale = 0.8,
+	},
+	-- background colleagues, without a name tag
+	Desk1 = {
+		skin = hex("#F0C8A8"),
+		hair = hex("#D8AE62"),
+		hairStyle = "bun",
+		shirt = hex("#5E7F73"),
+		under = WHITE,
+		trousers = hex("#2B3038"),
+	},
+	Desk2 = {
+		skin = hex("#C98E63"),
+		hair = hex("#1D1816"),
+		hairStyle = "spiky",
+		beard = true,
+		shirt = SOFTSHELL,
+		under = hex("#8FA6BF"),
+		trousers = hex("#34425C"),
+		staff = true,
+		headset = true,
+	},
+	Desk3 = {
+		skin = hex("#8A5A3C"),
+		hair = hex("#20160F"),
+		hairStyle = "ponytail",
+		glasses = true,
+		shirt = hex("#8C3B4A"),
+		under = WHITE,
+		trousers = hex("#3C424B"),
+	},
+	Walk1 = {
+		skin = hex("#EBC09A"),
+		hair = hex("#6E4A2C"),
+		hairStyle = "short",
+		shirt = SOFTSHELL,
+		under = WHITE,
+		trousers = hex("#4A515C"),
+		staff = true,
+		prop = "cup",
+		scale = 1.04,
+	},
+	Walk2 = {
+		skin = hex("#F2D0B4"),
+		hair = hex("#A23B22"),
+		hairStyle = "long",
+		shirt = SOFTSHELL,
+		under = hex("#E9D9A8"),
+		trousers = hex("#23272E"),
+		staff = true,
+		prop = "tablet",
+		scale = 0.95,
+	},
+	Walk3 = {
+		skin = hex("#D9A67C"),
+		hair = hex("#55585E"),
+		hairStyle = "bald",
+		beard = true,
+		shirt = SOFTSHELL,
+		under = RED,
+		trousers = hex("#3E4338"),
+		staff = true,
+		radio = true,
 	},
 }
 
+-- Ways of the walkers in metres from the EF1 door. They go to the end and back, and use no doors.
+local WALKS: { { id: string, points: { Vector2 } } } = {
+	{ id = "Walk1", points = { Vector2.new(9, 2), Vector2.new(33, 2) } },
+	{ id = "Walk2", points = { Vector2.new(19.4, -6.4), Vector2.new(9.4, -6.4) } },
+	{ id = "Walk3", points = { Vector2.new(37.5, -4.2), Vector2.new(37.5, 1.5) } },
+}
+
+type Joint = { motor: Motor6D, base: CFrame, now: Vector3 }
+type Pose = { [string]: Vector3 } -- joint name -> angles
+type Walk = { points: { Vector3 }, goal: number, at: Vector3, rest: number }
 type Person = {
+	id: string,
 	root: Part,
 	home: CFrame,
-	yaw: number, -- turned away from the marker direction, radians
-	torso: Motor6D,
-	torsoAt: CFrame,
-	head: Motor6D,
-	headAt: CFrame,
-	left: Motor6D,
-	leftAt: CFrame,
-	right: Motor6D,
-	rightAt: CFrame,
+	k: number,
+	yaw: number, -- turned away from the marker direction
+	joints: { [string]: Joint },
+	eyes: { BasePart }, -- the lids: seen only while the eyes are shut
+	smile: { BasePart },
+	mouth: BasePart,
+	mouthMesh: SpecialMesh,
+	blinkAt: number,
+	shut: boolean,
+	talking: boolean,
 	phase: number,
-	goblin: boolean,
+	mode: string, -- stand | desk | walk | hero
+	prop: string?,
+	walk: Walk?,
+	glow: PointLight?,
+	runes: { BasePart },
+	waited: number,
 }
 
 local folder: Folder
-local people: { [Instance]: Person } = {}
+local people: { [any]: Person } = {}
 local started = false
+local speaker: string? = nil -- whose dialog is open
+
+-- Shapes --------------------------------------------------------------------------------------
 
 local function newPart(parent: Instance, name: string, size: Vector3, color: Color3): Part
 	local part = Instance.new("Part")
@@ -128,229 +245,444 @@ local function newPart(parent: Instance, name: string, size: Vector3, color: Col
 	return part
 end
 
--- A part that is stuck to `base`; `at` is relative to the centre of the base.
-local function stick(base: BasePart, name: string, size: Vector3, at: CFrame, color: Color3): Part
-	local part = newPart(base.Parent :: Instance, name, size, color)
-	local weld = Instance.new("Weld")
-	weld.Part0 = base
-	weld.Part1 = part
-	weld.C0 = at
-	weld.Parent = part
+local function weld(base: BasePart, part: Part, at: CFrame): Part
+	local new = Instance.new("Weld")
+	new.Part0 = base
+	new.Part1 = part
+	new.C0 = at
+	new.Parent = part
+	-- only the bigger shapes throw a shadow
+	part.CastShadow = part.Size.X * part.Size.Y * part.Size.Z > 0.12
 	return part
 end
 
-local function joint(base: BasePart, part: BasePart, at: CFrame, pivot: CFrame): Motor6D
-	local motor = Instance.new("Motor6D")
-	motor.Part0 = base
-	motor.Part1 = part
-	motor.C0 = at
-	motor.C1 = pivot
-	motor.Parent = part
-	return motor
+-- Every shape is stuck to `base`; `at` is relative to its centre.
+local function box(base: BasePart, name: string, size: Vector3, at: CFrame, color: Color3): Part
+	return weld(base, newPart(base.Parent :: Instance, name, size, color), at)
 end
 
-local function face(head: Part, k: number, goblin: boolean)
-	local front = -head.Size.Z / 2
-	local function dot(
-		name: string,
-		x: number,
-		y: number,
-		w: number,
-		h: number,
-		color: Color3,
-		turn: number?
-	): Part
-		return stick(
+-- An egg of any proportions.
+local function round(part: Part): SpecialMesh
+	local mesh = Instance.new("SpecialMesh")
+	mesh.MeshType = Enum.MeshType.Sphere
+	mesh.Parent = part
+	return mesh
+end
+local function egg(base: BasePart, name: string, size: Vector3, at: CFrame, color: Color3): Part
+	local part = box(base, name, size, at, color)
+	round(part)
+	return part
+end
+local function ball(base: BasePart, name: string, width: number, at: CFrame, color: Color3): Part
+	local part = box(base, name, Vector3.one * width, at, color)
+	part.Shape = Enum.PartType.Ball
+	return part
+end
+
+-- A cylinder that stands upright along the Y axis of `at`.
+local function rod(
+	base: BasePart,
+	name: string,
+	width: number,
+	height: number,
+	at: CFrame,
+	color: Color3
+): Part
+	local part =
+		box(base, name, Vector3.new(height, width, width), at * CFrame.Angles(0, 0, math.pi / 2), color)
+	part.Shape = Enum.PartType.Cylinder
+	return part
+end
+-- A thin cylinder from one point to another.
+local function strap(base: BasePart, name: string, width: number, from: Vector3, to: Vector3, color: Color3)
+	local along = CFrame.lookAt(from:Lerp(to, 0.5), to) * CFrame.Angles(math.pi / 2, 0, 0)
+	return rod(base, name, width, (to - from).Magnitude, along, color)
+end
+
+local function at3(x: number, y: number, z: number): CFrame
+	return CFrame.new(x, y, z)
+end
+local V = Vector3.new
+
+-- Head ----------------------------------------------------------------------------------------
+
+local HEAD = V(1.12, 1.24, 1.14)
+
+-- z of the front of the head at a point of the face, for a head of the normal size
+local function skinAt(x: number, y: number): number
+	local rest = 1 - (x / (HEAD.X / 2)) ^ 2 - (y / (HEAD.Y / 2)) ^ 2
+	return -HEAD.Z / 2 * math.sqrt(math.max(rest, 0))
+end
+
+type Face = { lids: { BasePart }, smile: { BasePart }, mouth: BasePart, mesh: SpecialMesh }
+
+local function face(head: Part, k: number, look: Look): Face
+	local goblin = look.goblin == true
+	local lids: { BasePart }, smile: { BasePart } = {}, {}
+	local brow = look.hair or look.skin:Lerp(DARK, 0.5)
+	local function on(x: number, y: number, out: number, turn: number?): CFrame
+		return at3(x * k, y * k, (skinAt(x, y) - out) * k) * CFrame.Angles(0, 0, turn or 0)
+	end
+	local grow = if goblin then 1.35 else 1
+	for _, side in { -1, 1 } do
+		local x, y = side * 0.215, 0.03
+		egg(
 			head,
-			name,
-			Vector3.new(w * k, h * k, 0.08 * k),
-			CFrame.new(x * k, y * k, front - 0.02 * k) * CFrame.Angles(0, 0, turn or 0),
-			color
+			"EyeWhite",
+			V(0.23, 0.27, 0.1) * k * grow,
+			on(x, y, -0.02),
+			if goblin then hex("#FFE98C") else WHITE
+		)
+		egg(
+			head,
+			"Iris",
+			V(0.135, 0.16, 0.06) * k * grow,
+			on(x * 0.96, y, 0.025),
+			if goblin then hex("#C4541E") else hex("#4B3A2C")
+		)
+		egg(head, "Pupil", V(0.075, 0.095, 0.05) * k * grow, on(x * 0.96, y, 0.042), DARK)
+		ball(head, "Sparkle", 0.036 * k * grow, on(x * 0.96 + 0.025, y + 0.04, 0.062), WHITE)
+		local lid =
+			egg(head, "Lid", V(0.255, 0.29, 0.13) * k * grow, on(x, y, 0.012), look.skin:Lerp(DARK, 0.06))
+		lid.Transparency = 1
+		lid.CastShadow = false
+		local lash = egg(head, "Lash", V(0.24, 0.05, 0.05) * k * grow, on(x, y - 0.03, 0.075), DARK)
+		lash.Transparency = 1
+		table.insert(lids, lid)
+		table.insert(lids, lash)
+		egg(
+			head,
+			"LidLine",
+			V(0.25, 0.055, 0.1) * k * grow,
+			on(x, y + 0.13 * grow, 0.015, side * -0.12),
+			look.skin:Lerp(DARK, 0.45)
+		)
+		local tilt = if goblin then side * 0.38 else side * -0.1
+		egg(
+			head,
+			"Brow",
+			V(0.27, if goblin then 0.11 else 0.075, 0.1) * k,
+			on(side * 0.225, if goblin then 0.27 else 0.24, 0.015, tilt),
+			brow
+		)
+		if not goblin then
+			egg(head, "Ear", V(0.13, 0.28, 0.2) * k, at3(side * 0.55 * k, 0, 0.03 * k), look.skin)
+			egg(
+				head,
+				"Cheek",
+				V(0.19, 0.12, 0.05) * k,
+				on(side * 0.33, -0.14, -0.005),
+				look.skin:Lerp(RED, 0.16)
+			)
+		end
+		table.insert(
+			smile,
+			egg(
+				head,
+				"Smile",
+				V(0.13, 0.04, 0.05) * k,
+				on(side * 0.115, -0.265, if look.beard then 0.075 else 0.012, side * 0.45),
+				hex("#5A2A25")
+			)
 		)
 	end
-	local eye = if goblin then 0.26 else 0.17
-	for _, side in { -1, 1 } do
-		if goblin then
-			dot("EyeGlow", side * 0.3, 0.12, 0.34, 0.3, hex("#FFE27A"))
-		end
-		local pupil = dot("Eye", side * 0.3, 0.12, eye * 0.7, eye, DARK)
-		pupil.Size += Vector3.new(0, 0, 0.04 * k)
-		dot("Smile", side * 0.24, -0.27, 0.2, 0.08, DARK, side * 0.6)
-		if goblin then
-			dot("Brow", side * 0.3, 0.34, 0.4, 0.09, hex("#2F5C1E"), side * -0.15)
-		end
+	if not goblin then
+		egg(head, "Nose", V(0.15, 0.2, 0.18) * k, on(0, -0.09, 0.03), look.skin:Lerp(RED, 0.07))
 	end
-	dot("Smile", 0, -0.32, 0.34, 0.08, DARK)
+	local out = if look.beard then 0.075 else 0.012
+	table.insert(smile, egg(head, "Smile", V(0.17, 0.04, 0.05) * k, on(0, -0.292, out), hex("#5A2A25")))
+	local mouth = egg(head, "Mouth", V(0.2, 0.15, 0.06) * k, on(0, -0.29, out), hex("#4A1518"))
+	mouth.Transparency = 1
+	mouth.CastShadow = false
+	return {
+		lids = lids,
+		smile = smile,
+		mouth = mouth,
+		mesh = mouth:FindFirstChildOfClass("SpecialMesh") :: SpecialMesh,
+	}
 end
 
 local function hair(head: Part, k: number, color: Color3, style: string)
-	local function lock(name: string, size: Vector3, at: Vector3)
-		stick(head, name, size * k, CFrame.new(at * k), color)
+	local shade = color:Lerp(DARK, 0.22)
+	local function lock(size: Vector3, at: CFrame, tone: Color3?)
+		egg(head, "Hair", size * k, at3(at.X * k, at.Y * k, at.Z * k) * at.Rotation, tone or color)
 	end
-	lock("Hair", Vector3.new(1.32, 0.32, 1.32), Vector3.new(0, 0.62, 0.02))
-	lock(
-		"HairBack",
-		Vector3.new(1.32, if style == "long" then 1.5 else 0.7, 0.24),
-		Vector3.new(0, if style == "long" then 0 else 0.35, 0.6)
-	)
+	local function turned(x: number, y: number, z: number, rx: number, ry: number, rz: number): CFrame
+		return at3(x, y, z) * CFrame.Angles(rx, ry, rz)
+	end
+	if style == "bald" then
+		-- a short ring around the back
+		lock(V(1.15, 0.52, 1.17), at3(0, -0.02, 0.055), color)
+		return
+	end
+	-- the cap and the back of the head
+	lock(V(1.25, 0.86, 1.22), at3(0, 0.29, 0.13))
+	lock(V(1.18, 0.95, 0.72), at3(0, 0.04, 0.3), shade)
+	if style == "short" then
+		for _, item in { { -0.3, 0.46, 0.35 }, { -0.02, 0.53, 0.2 }, { 0.26, 0.5, 0.05 } } do
+			lock(V(0.46, 0.24, 0.42), turned(item[1], item[2], -0.3, 0.3, 0, item[3]))
+		end
+	elseif style == "spiky" then
+		for row = 0, 2 do
+			for column = -1, 1 do
+				lock(
+					V(0.26, 0.52, 0.26),
+					turned(
+						column * 0.27,
+						0.66 - row * 0.05,
+						-0.3 + row * 0.3,
+						-0.5 + row * 0.35,
+						0,
+						column * -0.4
+					)
+				)
+			end
+		end
+	elseif style == "curly" then
+		for ring = 0, 2 do
+			local count = ({ 9, 8, 4 })[ring + 1]
+			for index = 1, count do
+				local turn = index / count * math.pi * 2 + ring * 0.4
+				local wide = ({ 0.56, 0.42, 0.18 })[ring + 1]
+				local z = math.cos(turn) * wide + 0.12
+				local y = ({ 0.3, 0.55, 0.7 })[ring + 1]
+				if z < -0.3 then
+					y += 0.14 -- the forehead stays free
+				end
+				ball(
+					head,
+					"Hair",
+					0.44 * k,
+					at3(math.sin(turn) * wide * k, y * k, z * k),
+					if index % 2 == 0 then color else shade
+				)
+			end
+		end
+	else
+		-- combed to one side
+		lock(V(0.72, 0.3, 0.42), turned(-0.2, 0.47, -0.27, 0.35, 0, 0.38))
+		lock(V(0.6, 0.27, 0.4), turned(0.27, 0.48, -0.25, 0.35, 0, -0.42))
+	end
 	if style == "bun" then
-		lock("Bun", Vector3.new(0.6, 0.6, 0.6), Vector3.new(0, 0.95, 0.4))
+		ball(head, "Hair", 0.52 * k, at3(0, 0.72 * k, 0.45 * k), color)
+		lock(V(0.36, 0.14, 0.36), turned(0, 0.56, 0.36, 0.6, 0, 0), RED)
+	elseif style == "long" then
+		for _, side in { -1, 1 } do
+			lock(V(0.3, 1.25, 0.66), turned(side * 0.53, -0.12, 0.17, 0, 0, side * 0.07))
+		end
+		lock(V(1.2, 1.55, 0.56), at3(0, -0.2, 0.38), shade)
+	elseif style == "ponytail" then
+		lock(V(0.2, 0.2, 0.2), at3(0, 0.34, 0.78), RED)
+		lock(V(0.36, 0.95, 0.32), turned(0, -0.08, 0.86, -0.18, 0, 0))
 	end
+end
+
+local function beard(head: Part, k: number, color: Color3)
+	egg(head, "Beard", V(0.98, 0.52, 0.86) * k, at3(0, -0.39 * k, -0.155 * k), color)
+	for _, side in { -1, 1 } do
+		egg(
+			head,
+			"Moustache",
+			V(0.24, 0.09, 0.12) * k,
+			at3(side * 0.1 * k, -0.2 * k, -0.56 * k) * CFrame.Angles(0, 0, side * -0.25),
+			color
+		)
+	end
+end
+
+local function glasses(head: Part, k: number)
+	for _, side in { -1, 1 } do
+		local middle = at3(side * 0.225 * k, 0.03 * k, -0.62 * k) * CFrame.Angles(0, side * -0.12, 0)
+		for _, edge in { -1, 1 } do
+			box(head, "Rim", V(0.34, 0.035, 0.035) * k, middle * at3(0, edge * 0.15 * k, 0), DARK)
+			box(head, "Rim", V(0.035, 0.32, 0.035) * k, middle * at3(edge * 0.16 * k, 0, 0), DARK)
+		end
+		box(
+			head,
+			"Temple",
+			V(0.03, 0.035, 0.6) * k,
+			at3(side * 0.5 * k, 0.08 * k, -0.3 * k) * CFrame.Angles(0, side * -0.18, 0),
+			DARK
+		)
+	end
+	box(head, "Rim", V(0.12, 0.035, 0.035) * k, at3(0, 0.07 * k, -0.64 * k), DARK)
 end
 
 local function headset(head: Part, k: number)
-	stick(head, "Band", Vector3.new(1.5, 0.12, 0.22) * k, CFrame.new(0, 0.84 * k, 0), DARK)
-	for _, side in { -1, 1 } do
-		stick(
+	-- a band of short pieces over the hair
+	for index = -5, 5 do
+		local turn = index * 0.23
+		box(
 			head,
-			"BandSide",
-			Vector3.new(0.12, 0.8, 0.2) * k,
-			CFrame.new(side * 0.72 * k, 0.45 * k, 0),
-			DARK
-		)
-		stick(
-			head,
-			"EarCup",
-			Vector3.new(0.2, 0.46, 0.46) * k,
-			CFrame.new(side * 0.72 * k, 0.02 * k, 0),
+			"Band",
+			V(0.19, 0.06, 0.16) * k,
+			CFrame.Angles(0, 0, -turn) * at3(0, 0.76 * k, 0.02 * k),
 			DARK
 		)
 	end
-	stick(
-		head,
-		"Boom",
-		Vector3.new(0.08, 0.08, 0.75) * k,
-		CFrame.new(-0.7 * k, -0.24 * k, -0.42 * k) * CFrame.Angles(0, -0.25, 0),
-		DARK
-	)
-	stick(
-		head,
-		"Microphone",
-		Vector3.new(0.18, 0.14, 0.14) * k,
-		CFrame.new(-0.56 * k, -0.24 * k, -0.8 * k),
-		RED
-	)
+	for _, side in { -1, 1 } do
+		local cup = at3(side * 0.63 * k, 0.02 * k, 0.02 * k) * CFrame.Angles(0, 0, math.pi / 2)
+		rod(head, "EarCup", 0.42 * k, 0.16 * k, cup, DARK)
+		rod(head, "EarRing", 0.26 * k, 0.18 * k, cup, RED)
+		box(
+			head,
+			"BandSide",
+			V(0.06, 0.4, 0.14) * k,
+			at3(side * 0.68 * k, 0.24 * k, 0.02 * k) * CFrame.Angles(0, 0, side * 0.1),
+			DARK
+		)
+	end
+	strap(head, "Boom", 0.045 * k, V(-0.66, -0.06, -0.05) * k, V(-0.3, -0.34, -0.62) * k, DARK)
+	egg(head, "Microphone", V(0.16, 0.11, 0.11) * k, at3(-0.27 * k, -0.345 * k, -0.64 * k), DARK)
 end
 
--- Dark softshell: a zip, and a small red ring with the white word on the chest.
-local function jacket(torso: Part, k: number)
-	stick(torso, "Zip", Vector3.new(0.07, 1.9, 0.04) * k, CFrame.new(0, 0, -0.51 * k), ZIP)
+-- Body ----------------------------------------------------------------------------------------
+
+-- Rounded box: two upright cylinders with a block between them.
+local function trunk(
+	base: BasePart,
+	name: string,
+	size: Vector3,
+	at: CFrame,
+	color: Color3,
+	material: Enum.Material?
+)
+	local inner = size.X - size.Z
+	local list = { box(base, name, V(inner, size.Y, size.Z), at, color) }
+	for _, side in { -1, 1 } do
+		table.insert(list, rod(base, name, size.Z, size.Y, at * at3(side * inner / 2, 0, 0), color))
+	end
+	for _, part in list do
+		part.Material = material or Enum.Material.SmoothPlastic
+	end
+end
+
+-- The mark on the chest: a red ring from two discs, and the word next to it.
+local function chestMark(torso: Part, k: number, back: Color3)
+	local spot = at3(-0.19 * k, 1.0 * k, -0.425 * k) * CFrame.Angles(math.pi / 2, 0, 0)
+	rod(torso, "Mark", 0.15 * k, 0.03 * k, spot, RED)
+	rod(torso, "MarkInside", 0.085 * k, 0.036 * k, spot, back)
+	local plate = box(torso, "Word", V(0.42, 0.15, 0.01) * k, at3(-0.49 * k, 1.0 * k, -0.436 * k), back)
+	plate.Transparency = 1
+	plate.CastShadow = false
+	plate:SetAttribute("Logo", true)
 	local gui = Instance.new("SurfaceGui")
 	gui.Name = "Sign"
 	gui.Face = Enum.NormalId.Front
 	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-	gui.PixelsPerStud = 150
-	local ring = Instance.new("Frame")
-	ring.Name = "Mark"
-	ring.AnchorPoint = Vector2.new(0.5, 0.5)
-	ring.BackgroundTransparency = 1
-	ring.Position = UDim2.fromScale(0.59, 0.27)
-	ring.Size = UDim2.fromOffset(20, 20)
-	local round = Instance.new("UICorner")
-	round.CornerRadius = UDim.new(1, 0)
-	round.Parent = ring
-	local stroke = Instance.new("UIStroke")
-	stroke.Color = RED
-	stroke.Thickness = 6
-	stroke.Parent = ring
-	ring.Parent = gui
+	gui.PixelsPerStud = 300
+	gui.LightInfluence = 1
 	local label = Instance.new("TextLabel")
 	label.Name = "Label"
-	label.AnchorPoint = Vector2.new(0, 0.5)
 	label.BackgroundTransparency = 1
-	label.Position = UDim2.fromScale(0.655, 0.265)
-	label.Size = UDim2.fromScale(0.31, 0.14)
+	label.Size = UDim2.fromScale(1, 1)
 	label.FontFace = UIKit.fontBold
 	label.TextScaled = true
-	label.TextColor3 = UIKit.colors.white
+	label.TextColor3 = WHITE
 	label.TextXAlignment = Enum.TextXAlignment.Left
 	label.Text = JACKET_TEXT
 	label.Parent = gui
-	gui.Parent = torso
-	torso:SetAttribute("Logo", true)
+	gui.Parent = plate
 end
 
-local function goblinGear(torso: Part, head: Part, rightArm: Part, k: number, skin: Color3)
-	-- long ears that point up and out, a big nose, a chin that has seen things
-	for _, side in { -1, 1 } do
-		local ear = CFrame.new(side * 0.62 * k, 0.16 * k, 0.05 * k) * CFrame.Angles(0, 0, side * 0.35)
-		stick(head, "Ear", Vector3.new(0.7, 0.46, 0.16) * k, ear * CFrame.new(side * 0.3 * k, 0, 0), skin)
-		stick(
-			head,
-			"EarTip",
-			Vector3.new(0.5, 0.24, 0.14) * k,
-			ear * CFrame.new(side * 0.85 * k, 0.06 * k, 0),
-			skin
-		)
-	end
-	stick(head, "Nose", Vector3.new(0.28, 0.3, 0.42) * k, CFrame.new(0, -0.06 * k, -0.78 * k), hex("#4C8C2F"))
-	stick(head, "Goggles", Vector3.new(1.34, 0.2, 1.34) * k, CFrame.new(0, 0.5 * k, 0), DARK)
-	for _, side in { -1, 1 } do
-		stick(
-			head,
-			"Lens",
-			Vector3.new(0.36, 0.3, 0.12) * k,
-			CFrame.new(side * 0.28 * k, 0.52 * k, -0.7 * k),
-			RUNE
-		)
-	end
-	-- a hero has a cape
-	stick(
+-- Softshell: high collar, zipper with a puller, pocket, seams.
+local function jacket(torso: Part, k: number, color: Color3)
+	local seam = color:Lerp(DARK, 0.45)
+	box(torso, "Zip", V(0.045, 1.42, 0.03) * k, at3(0, 0.62 * k, -0.425 * k), ZIP)
+	box(torso, "ZipPuller", V(0.05, 0.12, 0.03) * k, at3(0, 1.22 * k, -0.495 * k), STEEL)
+	trunk(torso, "Hem", V(1.82, 0.13, 0.9) * k, at3(0, -0.02 * k, 0), seam, Enum.Material.Fabric)
+	box(
 		torso,
-		"Cape",
-		Vector3.new(1.9, 2.9, 0.1) * k,
-		CFrame.new(0, -0.5 * k, 0.72 * k) * CFrame.Angles(-0.14, 0, 0),
-		RED
+		"Pocket",
+		V(0.3, 0.03, 0.03) * k,
+		at3(0.42 * k, 0.98 * k, -0.425 * k) * CFrame.Angles(0, 0, -0.25),
+		ZIP
 	)
-	stick(torso, "CapeCollar", Vector3.new(1.9, 0.24, 1.2) * k, CFrame.new(0, 0.95 * k, 0.05 * k), RED)
-	-- tool belt
-	stick(torso, "Belt", Vector3.new(2.1, 0.34, 1.12) * k, CFrame.new(0, -0.85 * k, 0), hex("#3A2516"))
-	stick(torso, "Buckle", Vector3.new(0.4, 0.4, 0.1) * k, CFrame.new(0, -0.85 * k, -0.6 * k), hex("#FFC83D"))
-	for index, x in { -0.75, 0.5, 0.85 } do
-		stick(
+	for _, side in { -1, 1 } do
+		box(
 			torso,
-			"Pouch",
-			Vector3.new(0.3, 0.46, 0.24) * k,
-			CFrame.new(x * k, -0.98 * k, -0.62 * k),
-			hex("#7A5230")
+			"Pocket",
+			V(0.03, 0.36, 0.03) * k,
+			at3(side * 0.5 * k, 0.36 * k, -0.425 * k) * CFrame.Angles(0, 0, side * 0.2),
+			seam
 		)
-		stick(
+		-- the open collar, two halves around the neck
+		box(
 			torso,
-			"Tool",
-			Vector3.new(0.1, 0.4, 0.1) * k,
-			CFrame.new(x * k, -0.62 * k, -0.62 * k),
-			if index == 2 then RED else STEEL
+			"Collar",
+			V(0.09, 0.34, 0.56) * k,
+			at3(side * 0.33 * k, 1.66 * k, -0.02 * k) * CFrame.Angles(0, side * 0.18, side * -0.16),
+			color
+		)
+		box(
+			torso,
+			"Collar",
+			V(0.27, 0.3, 0.08) * k,
+			at3(side * 0.21 * k, 1.61 * k, -0.33 * k) * CFrame.Angles(0.12, side * -0.55, side * 0.18),
+			color
 		)
 	end
-	-- the rune screwdriver, held up high
-	local hand = CFrame.new(0, -1.05 * k, 0) * CFrame.Angles(math.pi / 2, 0, 0)
-	stick(rightArm, "Handle", Vector3.new(0.28, 0.75, 0.28) * k, hand * CFrame.new(0, 0.1 * k, 0), RED)
-	local shaft =
-		stick(rightArm, "RuneShaft", Vector3.new(0.14, 1.3, 0.14) * k, hand * CFrame.new(0, 1.1 * k, 0), RUNE)
-	shaft.Material = Enum.Material.Neon
-	for rune = 0, 2 do
-		local ring = stick(
-			rightArm,
-			"Rune",
-			Vector3.new(0.26, 0.06, 0.26) * k,
-			hand * CFrame.new(0, (0.7 + rune * 0.38) * k, 0) * CFrame.Angles(0, math.pi / 4, 0),
-			RUNE
-		)
-		ring.Material = Enum.Material.Neon
+	box(torso, "Collar", V(0.62, 0.36, 0.09) * k, at3(0, 1.67 * k, 0.27 * k), color)
+end
+
+local function lanyard(torso: Part, k: number)
+	local low = V(0.03, 0.6, -0.455) * k
+	for _, side in { -1, 1 } do
+		local top, chest = V(side * 0.2, 1.52, -0.38) * k, V(side * 0.12 + 0.02, 1.2, -0.49) * k
+		strap(torso, "Lanyard", 0.04 * k, top, chest, RED)
+		strap(torso, "Lanyard", 0.04 * k, chest, low, RED)
 	end
-	local glow = Instance.new("PointLight")
-	glow.Color = RUNE
-	glow.Range = 9
-	glow.Brightness = 1.2
-	glow.Shadows = false
-	glow.Parent = shaft
+	box(torso, "Chip", V(0.24, 0.33, 0.025) * k, at3(0.03 * k, 0.43 * k, -0.465 * k), WHITE)
+	box(torso, "ChipLine", V(0.24, 0.07, 0.03) * k, at3(0.03 * k, 0.55 * k, -0.465 * k), RED)
+	box(torso, "ChipText", V(0.14, 0.025, 0.03) * k, at3(0.03 * k, 0.38 * k, -0.465 * k), STEEL)
+end
+
+local function radio(torso: Part, k: number)
+	box(torso, "Radio", V(0.12, 0.36, 0.22) * k, at3(0.95 * k, 0.06 * k, -0.05 * k), DARK)
+	rod(torso, "Antenna", 0.04 * k, 0.32 * k, at3(0.95 * k, 0.36 * k, 0.02 * k), DARK)
+	local led =
+		box(torso, "RadioLight", V(0.13, 0.04, 0.04) * k, at3(0.95 * k, 0.18 * k, -0.12 * k), hex("#3BE07A"))
+	led.Material = Enum.Material.Neon
+end
+
+-- In the hand of a bent arm "up" is -Z of the forearm.
+local function cup(forearm: Part, k: number)
+	local hold = at3(-0.02 * k, -1.02 * k, -0.2 * k) * CFrame.Angles(-math.pi / 2, 0, 0)
+	rod(forearm, "Cup", 0.34 * k, 0.4 * k, hold, WHITE)
+	rod(forearm, "CupBand", 0.345 * k, 0.1 * k, hold, RED)
+	rod(forearm, "Coffee", 0.28 * k, 0.02 * k, hold * at3(0, 0.196 * k, 0), hex("#4A2A18"))
+	rod(
+		forearm,
+		"CupHandle",
+		0.2 * k,
+		0.05 * k,
+		hold * at3(0.2 * k, 0, 0) * CFrame.Angles(math.pi / 2, 0, 0),
+		WHITE
+	)
+end
+
+local function tablet(forearm: Part, k: number)
+	local hold = at3(0.22 * k, -1.12 * k, -0.2 * k) * CFrame.Angles(0.35, 0, 0)
+	box(forearm, "Tablet", V(0.9, 0.62, 0.05) * k, hold, DARK)
+	local screen =
+		box(forearm, "TabletScreen", V(0.82, 0.54, 0.055) * k, hold * at3(0, 0, -0.002 * k), hex("#BFE3F7"))
+	screen.Material = Enum.Material.Neon
+	for row = 0, 2 do
+		box(
+			forearm,
+			"TabletLine",
+			V(0.5 - row * 0.1, 0.05, 0.06) * k,
+			hold * at3((-0.08 - row * 0.05) * k, (0.14 - row * 0.14) * k, -0.003 * k),
+			if row == 0 then RED else hex("#5B7C93")
+		)
+	end
 end
 
 local function nameTag(head: Part, role: string)
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "Role"
 	gui.Size = UDim2.fromOffset(180, 30)
-	gui.StudsOffsetWorldSpace = Vector3.new(0, 1.9, 0)
+	gui.StudsOffsetWorldSpace = Vector3.new(0, 1.5, 0)
 	gui.MaxDistance = 45
 	gui.LightInfluence = 0
 	local pill = UIKit.panel({
@@ -374,161 +706,669 @@ local function nameTag(head: Part, role: string)
 	gui.Parent = head
 end
 
--- The marker may float a little: put the feet on the floor below it.
-local function floorBelow(marker: BasePart): CFrame
-	local params = RaycastParams.new()
-	params.RespectCanCollide = true
-	params.FilterType = Enum.RaycastFilterType.Exclude
-	params.FilterDescendantsInstances = { folder, marker }
-	local hit = workspace:Raycast(marker.Position + Vector3.new(0, 1, 0), Vector3.new(0, -5, 0), params)
-	local position = if hit then hit.Position else marker.Position
-	local look = marker.CFrame.LookVector * Vector3.new(1, 0, 1)
-	if look.Magnitude < 0.1 then
-		look = Vector3.zAxis
+-- The goblin ----------------------------------------------------------------------------------
+
+local function goblinHead(head: Part, k: number, look: Look)
+	local skin, dark = look.skin, look.skin:Lerp(DARK, 0.25)
+	for _, side in { -1, 1 } do
+		-- long ears, three pieces that get thinner
+		local ear = at3(side * 0.5 * k, 0.1 * k, 0.05 * k) * CFrame.Angles(0, side * -0.25, side * 0.32)
+		egg(head, "Ear", V(0.72, 0.42, 0.18) * k, ear * at3(side * 0.24 * k, 0, 0), skin)
+		egg(head, "Ear", V(0.8, 0.27, 0.13) * k, ear * at3(side * 0.62 * k, 0.05 * k, 0), skin)
+		egg(head, "Ear", V(0.5, 0.13, 0.09) * k, ear * at3(side * 0.98 * k, 0.1 * k, 0), skin)
+		egg(
+			head,
+			"EarInside",
+			V(0.62, 0.2, 0.1) * k,
+			ear * at3(side * 0.34 * k, 0, -0.06 * k),
+			hex("#C98A6A")
+		)
+		egg(head, "Cheek", V(0.36, 0.28, 0.26) * k, at3(side * 0.3 * k, -0.17 * k, -0.42 * k), skin)
+		egg(head, "Tusk", V(0.08, 0.17, 0.08) * k, at3(side * 0.17 * k, -0.25 * k, -0.55 * k), WHITE)
 	end
-	return CFrame.lookAt(position, position + look)
+	rod(
+		head,
+		"EarRing",
+		0.17 * k,
+		0.05 * k,
+		at3(1.12 * k, 0.24 * k, -0.02 * k) * CFrame.Angles(math.pi / 2, 0, 0),
+		GOLD
+	)
+	egg(
+		head,
+		"Nose",
+		V(0.26, 0.26, 0.52) * k,
+		at3(0, -0.07 * k, -0.68 * k) * CFrame.Angles(-0.25, 0, 0),
+		dark
+	)
+	egg(head, "Chin", V(0.46, 0.26, 0.34) * k, at3(0, -0.52 * k, -0.3 * k), skin)
+	-- hair of a hero, blown back by a wind that is not there
+	for index = 0, 5 do
+		local tuft = at3(0, (0.56 - index * 0.055) * k, (-0.28 + index * 0.17) * k)
+			* CFrame.Angles(0.75 + index * 0.13, 0, 0)
+		egg(
+			head,
+			"Mane",
+			V(0.3, 0.74 - index * 0.03, 0.26) * k,
+			tuft * at3(0, 0.16 * k, 0),
+			look.hair or DARK
+		)
+	end
+	-- goggles on the forehead
+	rod(
+		head,
+		"Goggles",
+		1.12 * k,
+		0.12 * k,
+		at3(0, 0.36 * k, 0.03 * k) * CFrame.Angles(-0.12, 0, 0),
+		LEATHER_DARK
+	)
+	for _, side in { -1, 1 } do
+		local lens = at3(side * 0.22 * k, 0.41 * k, -0.5 * k) * CFrame.Angles(math.pi / 2 - 0.35, 0, 0)
+		rod(head, "GogglesRim", 0.36 * k, 0.17 * k, lens, GOLD)
+		local glass = rod(head, "Lens", 0.26 * k, 0.19 * k, lens, RUNE)
+		glass.Material = Enum.Material.Neon
+	end
 end
 
-local function build(marker: Instance)
-	local id = marker:GetAttribute("Id")
-	local look = if type(id) == "string" then LOOKS[id] else nil
-	if type(id) ~= "string" or look == nil or not marker:IsA("BasePart") then
-		warn("[eurofunk] Npc: unknown marker", id, marker:GetFullName())
-		return
+local function goblinArmour(torso: Part, k: number)
+	-- leather chest with a red scarf and golden studs
+	egg(torso, "ChestPlate", V(1.5, 1.05, 0.55) * k, at3(0, 0.95 * k, -0.22 * k), LEATHER:Lerp(DARK, 0.15))
+	strap(torso, "Strap", 0.13 * k, V(-0.72, 1.4, -0.36) * k, V(0.7, 0.3, -0.45) * k, LEATHER_DARK)
+	rod(
+		torso,
+		"Emblem",
+		0.42 * k,
+		0.08 * k,
+		at3(0, 0.98 * k, -0.52 * k) * CFrame.Angles(math.pi / 2, 0, 0),
+		GOLD
+	)
+	rod(
+		torso,
+		"Emblem",
+		0.3 * k,
+		0.1 * k,
+		at3(0, 0.98 * k, -0.52 * k) * CFrame.Angles(math.pi / 2, 0, 0),
+		RED
+	)
+	rod(
+		torso,
+		"Emblem",
+		0.15 * k,
+		0.12 * k,
+		at3(0, 0.98 * k, -0.52 * k) * CFrame.Angles(math.pi / 2, 0, 0),
+		LEATHER_DARK
+	)
+	egg(torso, "Scarf", V(1.3, 0.4, 1.05) * k, at3(0, 1.5 * k, -0.02 * k), RED)
+	egg(torso, "ScarfKnot", V(0.3, 0.24, 0.2) * k, at3(0.3 * k, 1.42 * k, -0.48 * k), RED:Lerp(DARK, 0.15))
+	trunk(torso, "Belt", V(1.86, 0.28, 0.94) * k, at3(0, 0.05 * k, 0), LEATHER_DARK)
+	box(torso, "Buckle", V(0.42, 0.36, 0.08) * k, at3(0, 0.05 * k, -0.48 * k), GOLD)
+	box(torso, "Buckle", V(0.24, 0.18, 0.1) * k, at3(0, 0.05 * k, -0.48 * k), LEATHER_DARK)
+	for index, x in { -0.68, -0.4, 0.42, 0.7 } do
+		egg(torso, "Pouch", V(0.28, 0.38, 0.26) * k, at3(x * k, -0.08 * k, -0.46 * k), LEATHER)
+		rod(
+			torso,
+			"Tool",
+			0.07 * k,
+			0.34 * k,
+			at3(x * k, 0.2 * k, -0.5 * k),
+			({ STEEL, RED, GOLD, STEEL })[index]
+		)
 	end
+	for _, side in { -1, 1 } do
+		-- shoulder plates with a golden edge
+		egg(
+			torso,
+			"ShoulderEdge",
+			V(0.94, 0.62, 1.0) * k,
+			at3(side * 0.95 * k, 1.36 * k, 0) * CFrame.Angles(0, 0, side * -0.4),
+			GOLD
+		)
+		egg(
+			torso,
+			"Shoulder",
+			V(0.9, 0.66, 0.94) * k,
+			at3(side * 0.95 * k, 1.42 * k, 0) * CFrame.Angles(0, 0, side * -0.4),
+			hex("#7C848E")
+		)
+		egg(
+			torso,
+			"ShoulderSpike",
+			V(0.2, 0.44, 0.2) * k,
+			at3(side * 1.06 * k, 1.8 * k, 0) * CFrame.Angles(0, 0, side * -0.4),
+			GOLD
+		)
+	end
+end
+
+local function cape(part: Part, k: number)
+	-- folds next to each other, wider towards the floor
+	for index = -3, 3 do
+		local tone = if index % 2 == 0 then RED else RED:Lerp(DARK, 0.22)
+		egg(
+			part,
+			"Cape",
+			V(0.46, 3.3 - math.abs(index) * 0.1, 0.2) * k,
+			at3(index * 0.29 * k, -1.5 * k, (0.06 + math.abs(index % 2) * 0.05) * k)
+				* CFrame.Angles(0, 0, index * 0.05),
+			tone
+		)
+	end
+end
+
+-- Handle, neon blade and three rune rings; returns what glows.
+local function runeScrewdriver(forearm: Part, k: number): ({ BasePart }, PointLight)
+	local hand = at3(0, -1.08 * k, -0.06 * k) * CFrame.Angles(-0.3, 0, 0)
+	rod(forearm, "Handle", 0.34 * k, 0.72 * k, hand * at3(0, 0.05 * k, 0), RED)
+	for ring = -1, 1 do
+		rod(forearm, "Grip", 0.37 * k, 0.06 * k, hand * at3(0, (0.05 + ring * 0.2) * k, 0), DARK)
+	end
+	ball(forearm, "Pommel", 0.36 * k, hand * at3(0, 0.46 * k, 0), GOLD)
+	rod(forearm, "Guard", 0.5 * k, 0.12 * k, hand * at3(0, -0.38 * k, 0), GOLD)
+	local glowing: { BasePart } = {}
+	local shaft = rod(forearm, "RuneShaft", 0.15 * k, 1.6 * k, hand * at3(0, -1.2 * k, 0), RUNE)
+	table.insert(glowing, shaft)
+	table.insert(glowing, box(forearm, "Blade", V(0.32, 0.4, 0.08) * k, hand * at3(0, -2.12 * k, 0), RUNE))
+	for rune = 0, 2 do
+		local spot = hand * at3(0, -(0.72 + rune * 0.45) * k, 0)
+		table.insert(glowing, rod(forearm, "Rune", 0.34 * k, 0.06 * k, spot, hex("#C9FFF8")))
+	end
+	for _, part in glowing do
+		part.Material = Enum.Material.Neon
+		part.CastShadow = false
+	end
+	local glow = Instance.new("PointLight")
+	glow.Color = RUNE
+	glow.Range = 7
+	glow.Brightness = 1.4
+	glow.Shadows = false
+	glow.Parent = shaft
+	return glowing, glow
+end
+
+-- Putting a person together ---------------------------------------------------------------------
+
+local function build(id: string, look: Look, home: CFrame, mode: string): Person
 	local k = look.scale or 1
 	local goblin = look.goblin == true
 	local model = Instance.new("Model")
 	model.Name = id
-	local home = floorBelow(marker)
+	local fabric = Enum.Material.Fabric
 
-	-- the root sits at the hips, only it is anchored
-	local hips = 2.1 * k
-	local root = newPart(model, "Root", Vector3.new(1.9, 0.4, 0.95) * k, look.trousers)
+	local root = newPart(model, "Root", V(1.5, 0.75, 0.86) * k, look.trousers)
+	round(root)
+	root.Material = fabric
 	root.Anchored = true
-	home *= CFrame.new(0, hips, 0)
 	root.CFrame = home
-	for _, side in { -1, 1 } do
-		stick(
-			root,
-			"Leg",
-			Vector3.new(0.86, 1.75, 0.86) * k,
-			CFrame.new(side * 0.5 * k, -1.0 * k, 0),
-			look.trousers
-		)
-		stick(
-			root,
-			"Shoe",
-			Vector3.new(0.9, 0.34, 1.2) * k,
-			CFrame.new(side * 0.5 * k, -1.93 * k, -0.14 * k),
-			if goblin then hex("#3A2516") else DARK
-		)
+
+	local joints: { [string]: Joint } = {}
+	-- the part of a joint is a ball in the joint itself, everything else of the limb is stuck to it
+	local function joint(name: string, base: BasePart, at: CFrame, width: number, color: Color3): Part
+		local part = newPart(model, name, Vector3.one * width * k, color)
+		part.Shape = Enum.PartType.Ball
+		local motor = Instance.new("Motor6D")
+		motor.Part0 = base
+		motor.Part1 = part
+		motor.C0 = at
+		motor.Parent = part
+		joints[name] = { motor = motor, base = at, now = Vector3.zero }
+		return part
 	end
 
-	local torso = newPart(model, "Torso", Vector3.new(2, 2, 1) * k, look.shirt)
-	local torsoAt = CFrame.new(0, 0.2 * k, 0)
-	local torsoJoint = joint(root, torso, torsoAt, CFrame.new(0, -1 * k, 0))
-	local head =
-		newPart(model, "Head", Vector3.new(1.25, 1.25, 1.2) * k * (if goblin then 1.2 else 1), look.skin)
-	local headAt = CFrame.new(0, 1.05 * k, 0) * CFrame.Angles(if goblin then 0.1 else 0, 0, 0) -- chin up
-	local headJoint = joint(torso, head, headAt, CFrame.new(0, -head.Size.Y / 2, 0))
+	local torso = joint("Torso", root, at3(0, 0.2 * k, 0), 0.8, look.shirt)
+	local cloth = if goblin then Enum.Material.Leather else fabric
+	trunk(torso, "Body", V(1.76, 1.36, 0.84) * k, at3(0, 0.62 * k, 0), look.shirt, cloth)
+	egg(torso, "Chest", V(1.98, 0.86, 0.93) * k, at3(0, 1.2 * k, 0), look.shirt).Material = cloth
+	rod(torso, "Neck", 0.44 * k, 0.5 * k, at3(0, 1.72 * k, 0), look.skin)
 
-	local function arm(side: number, at: CFrame): (Part, Motor6D)
-		local limb = newPart(model, "Arm", Vector3.new(0.72, 1.9, 0.8) * k, look.skin)
-		local long = look.staff == true -- the jacket ends at the wrist
-		stick(
-			limb,
-			"Sleeve",
-			Vector3.new(0.8, if long then 1.6 else 0.8, 0.88) * k,
-			CFrame.new(0, (if long then 0.2 else 0.6) * k, 0),
-			look.shirt
+	for name, side in SIDES do
+		local sleeve = if goblin then look.skin else look.shirt
+		local arm = joint("Arm" .. name, torso, at3(side * 0.88 * k, 1.2 * k, 0), 0.55, look.shirt)
+		rod(arm, "Sleeve", 0.52 * k, 0.86 * k, at3(0, -0.45 * k, 0), sleeve).Material = if goblin
+			then Enum.Material.SmoothPlastic
+			else fabric
+		local fore = joint("Fore" .. name, arm, at3(0, -0.9 * k, 0), 0.5, sleeve)
+		local lower = rod(fore, "Sleeve", 0.45 * k, 0.72 * k, at3(0, -0.36 * k, 0), sleeve)
+		lower.Material = if goblin then Enum.Material.SmoothPlastic else fabric
+		rod(
+			fore,
+			"Cuff",
+			0.49 * k,
+			0.14 * k,
+			at3(0, -0.74 * k, 0),
+			if goblin then GOLD else look.shirt:Lerp(DARK, 0.4)
 		)
-		return limb, joint(torso, limb, at, CFrame.new(-side * 0.1 * k, 0.8 * k, 0))
+		if goblin then
+			rod(fore, "Gauntlet", 0.54 * k, 0.42 * k, at3(0, -0.5 * k, 0), LEATHER_DARK)
+		end
+		egg(fore, "Hand", V(0.36, 0.46, 0.42) * k, at3(0, -0.98 * k, 0), look.skin)
+		egg(
+			fore,
+			"Thumb",
+			V(0.15, 0.27, 0.16) * k,
+			at3(side * -0.17 * k, -0.93 * k, -0.13 * k) * CFrame.Angles(0.4, 0, side * -0.3),
+			look.skin
+		)
+
+		local shoe = if goblin then LEATHER_DARK else DARK
+		local leg = joint("Leg" .. name, root, at3(side * 0.37 * k, -0.1 * k, 0), 0.72, look.trousers)
+		rod(leg, "Trousers", 0.66 * k, 1.1 * k, at3(0, -0.57 * k, 0), look.trousers).Material = fabric
+		local shin = joint("Shin" .. name, leg, at3(0, -1.15 * k, 0), 0.6, look.trousers)
+		rod(shin, "Trousers", 0.55 * k, 1.02 * k, at3(0, -0.52 * k, 0), look.trousers).Material = fabric
+		egg(shin, "Shoe", V(0.6, 0.52, 1.12) * k, at3(0, -1.26 * k, -0.17 * k), shoe)
+		egg(shin, "Sole", V(0.62, 0.2, 1.16) * k, at3(0, -1.4 * k, -0.17 * k), if goblin then GOLD else WHITE)
+		if goblin then
+			rod(shin, "Boot", 0.66 * k, 0.62 * k, at3(0, -0.88 * k, 0), LEATHER_DARK)
+			rod(shin, "BootEdge", 0.7 * k, 0.1 * k, at3(0, -0.58 * k, 0), GOLD)
+		end
 	end
-	local leftAt = CFrame.new(-1.3 * k, 0.8 * k, 0)
-	local rightAt = CFrame.new(1.3 * k, 0.8 * k, 0)
+
+	-- the head turns around the neck, so its joint sits below its middle
+	local headScale = if goblin then 1.22 else 1
+	local head = newPart(model, "Head", HEAD * k * headScale, look.skin)
+	round(head)
+	local neck = at3(0, 1.8 * k, 0)
+	local motor = Instance.new("Motor6D")
+	motor.Part0 = torso
+	motor.Part1 = head
+	motor.C0 = neck
+	motor.C1 = at3(0, -0.5 * k * headScale, 0)
+	motor.Parent = head
+	joints.Head = { motor = motor, base = neck, now = Vector3.zero }
+
+	local features = face(head, k * headScale, look)
+	local runes: { BasePart } = {}
+	local glow: PointLight? = nil
 	if goblin then
-		leftAt *= CFrame.Angles(0.35, 0, -0.45) -- one arm proudly out
-		rightAt *= CFrame.Angles(2.2, 0, 0.2) -- the other one raises the screwdriver
-	end
-	local _, leftJoint = arm(-1, leftAt)
-	local rightArm, rightJoint = arm(1, rightAt)
-
-	face(head, k * (if goblin then 1.2 else 1), goblin)
-	if look.hair then
-		hair(head, k, look.hair, look.hairStyle or "short")
-	end
-	if look.headset then
-		headset(head, k)
-	end
-	if goblin then
-		goblinGear(torso, head, rightArm, k, look.skin)
+		goblinHead(head, k * headScale, look)
+		goblinArmour(torso, k)
+		cape(joint("Cape", torso, at3(0, 1.45 * k, 0.5 * k), 0.3, RED), k)
+		runes, glow = runeScrewdriver(joints.ForeR.motor.Part1 :: Part, k)
 	else
-		stick(
-			torso,
-			"Collar",
-			Vector3.new(1, 0.2, 1.06) * k,
-			CFrame.new(0, 0.95 * k, 0),
-			if look.staff then ZIP else UIKit.colors.white
-		)
-		stick(torso, "Belt", Vector3.new(2.04, 0.2, 1.04) * k, CFrame.new(0, -0.95 * k, 0), DARK)
+		if look.hair then
+			hair(head, k, look.hair, look.hairStyle or "short")
+			if look.beard then
+				beard(head, k, look.hair:Lerp(DARK, 0.1))
+			end
+		end
+		rod(torso, "Shirt", 0.6 * k, 0.2 * k, at3(0, 1.56 * k, -0.02 * k), look.under or WHITE)
+		if look.staff then
+			jacket(torso, k, look.shirt)
+			chestMark(torso, k, look.shirt)
+		else
+			-- a shirt with a collar and buttons
+			for _, side in { -1, 1 } do
+				box(
+					torso,
+					"Collar",
+					V(0.3, 0.13, 0.1) * k,
+					at3(side * 0.17 * k, 1.56 * k, -0.36 * k) * CFrame.Angles(0.5, side * -0.3, side * 0.5),
+					look.under or WHITE
+				)
+			end
+			for index = 0, 3 do
+				ball(torso, "Button", 0.055 * k, at3(0, (0.2 + index * 0.24) * k, -0.425 * k), WHITE)
+			end
+			trunk(torso, "Belt", V(1.8, 0.16, 0.88) * k, at3(0, -0.04 * k, 0), DARK)
+		end
+		lanyard(torso, k)
+		if look.glasses then
+			glasses(head, k)
+		end
+		if look.headset then
+			headset(head, k)
+		end
+		if look.radio then
+			radio(torso, k)
+		end
+		if look.prop == "cup" then
+			cup(joints.ForeR.motor.Part1 :: Part, k)
+		elseif look.prop == "tablet" then
+			tablet(joints.ForeL.motor.Part1 :: Part, k)
+		end
 	end
-	if look.staff then
-		jacket(torso, k)
+	if Npc.roles[id] then
+		nameTag(head, Npc.roles[id])
 	end
-	nameTag(head, Npc.roles[id] or id)
 
-	-- an unseen block, so nobody walks through; it stays still while the body turns
-	local blocker = newPart(model, "Blocker", Vector3.new(1.8, 5 * k, 1.4), DARK)
-	blocker.Transparency = 1
-	blocker.CastShadow = false
-	blocker.Anchored = true
-	blocker.CanCollide = true
-	blocker.CFrame = home * CFrame.new(0, 0.4 * k, 0)
+	if mode == "stand" or mode == "hero" then
+		-- an unseen block, so nobody walks through; it stays still while the body turns
+		local blocker = newPart(model, "Blocker", V(1.8, 5 * k, 1.4), DARK)
+		blocker.Transparency = 1
+		blocker.CastShadow = false
+		blocker.Anchored = true
+		blocker.CanCollide = true
+		blocker.CFrame = home * at3(0, (2.5 - HIPS) * k, 0)
+	end
 
 	model.PrimaryPart = root
 	model.Parent = folder
-	people[marker] = {
+	return {
+		id = id,
 		root = root,
 		home = home,
+		k = k,
 		yaw = 0,
-		torso = torsoJoint,
-		torsoAt = torsoAt,
-		head = headJoint,
-		headAt = headAt,
-		left = leftJoint,
-		leftAt = leftAt,
-		right = rightJoint,
-		rightAt = rightAt,
+		joints = joints,
+		eyes = features.lids,
+		smile = features.smile,
+		mouth = features.mouth,
+		mouthMesh = features.mesh,
+		blinkAt = 0,
+		shut = false,
+		talking = false,
 		phase = math.random() * 6,
-		goblin = goblin,
+		mode = mode,
+		prop = look.prop,
+		walk = nil,
+		glow = glow,
+		runes = runes,
+		waited = 0,
 	}
 end
 
-local function animate(person: Person, clock: number, delta: number, viewer: Vector3?, calm: boolean)
-	local wanted = 0
-	if viewer then
-		local to = person.home:PointToObjectSpace(viewer)
-		if Vector2.new(to.X, to.Z).Magnitude < FACE_DISTANCE then
-			wanted = math.atan2(-to.X, -to.Z)
-		end
+-- Movement ------------------------------------------------------------------------------------
+
+local ZERO = Vector3.zero
+
+local function standing(pose: Pose, person: Person, t: number)
+	local shift = math.sin(t * 0.45)
+	pose.Torso = V(0.01 * math.sin(t * 0.6), 0.03 * math.sin(t * 0.31), 0.014 * shift)
+	pose.ArmL, pose.ForeL = V(0.05 + 0.03 * math.sin(t * 0.8), 0, -0.11), V(0.22, 0, 0)
+	pose.ArmR, pose.ForeR = V(0.05 + 0.03 * math.sin(t * 0.8 + 1), 0, 0.11), V(0.22, 0, 0)
+	pose.LegL, pose.LegR = V(0.02, 0.12, -0.05), V(0.02, -0.12, 0.05)
+	pose.ShinL, pose.ShinR = V(-0.03, 0, 0), V(-0.03, 0, 0)
+	if person.prop == "cup" then
+		-- holds the cup, and now and then takes a sip
+		local sip = math.clamp((math.sin(t * 0.42) - 0.86) / 0.08, 0, 1)
+		pose.ArmR = V(0.3 + 1.2 * sip, 0.12 + 0.6 * sip, 0.12 - 0.08 * sip)
+		pose.ForeR = V(1.32 + 0.5 * sip, 0, 0)
+		pose.Head = V(0.16 * sip, 0, 0)
+	elseif person.prop == "tablet" then
+		pose.ArmL, pose.ForeL = V(0.38, 0, -0.1), V(1.35, 0, 0.35)
+		-- a finger moves over the screen
+		local tap = math.max(math.sin(t * 0.7), 0)
+		pose.ArmR = V(0.42 * tap + 0.05, 0, 0.11 - 0.06 * tap)
+		pose.ForeR = V(0.22 + 1.3 * tap + 0.06 * math.sin(t * 5) * tap, 0, -0.6 * tap)
+		pose.Head = V(-0.16 * tap, 0.1 * tap, 0)
 	end
-	-- the short way round
-	local turn = (wanted - person.yaw + math.pi) % (2 * math.pi) - math.pi
-	if math.abs(turn) > 0.002 then
-		person.yaw += turn * (if calm then 1 else math.min(delta * TURN_SPEED, 1))
-		person.root.CFrame = person.home * CFrame.Angles(0, person.yaw, 0)
+end
+
+local function atDesk(pose: Pose, _person: Person, t: number)
+	-- types in bursts, reads in between
+	local busy = math.clamp(math.sin(t * 0.55) * 4 + 1.5, 0, 1)
+	pose.Torso = V(-0.07 - 0.02 * math.sin(t * 0.35), 0, 0)
+	for name, side in SIDES do
+		local key = math.sin(t * 15 + side * 1.3) * math.sin(t * 6.1 + side) * busy
+		pose["Arm" .. name] = V(0.66 + 0.02 * key, 0, side * 0.1)
+		pose["Fore" .. name] = V(0.96 + 0.07 * key, 0, side * -0.28)
+		pose["Leg" .. name] = V(1.3, 0, side * 0.08)
+		pose["Shin" .. name] = V(-1.22, 0, 0)
 	end
-	if calm then
+	pose.Head = V(-0.12 - 0.05 * busy, 0.26 * math.clamp(math.sin(t * 0.33) * 3, -1, 1), 0)
+end
+
+local function walking(pose: Pose, person: Person, t: number)
+	local phase = t * WALK_SPEED * 1.45
+	local swing = math.sin(phase)
+	for name, side in SIDES do
+		local leg = swing * side
+		pose["Leg" .. name] = V(0.48 * leg, 0, 0)
+		pose["Shin" .. name] = V(-0.12 - 0.62 * math.max(math.cos(phase) * side, 0), 0, 0)
+		pose["Arm" .. name] = V(-0.4 * leg, 0, side * 0.1)
+		pose["Fore" .. name] = V(0.4, 0, 0)
+	end
+	pose.Torso = V(-0.05, 0.07 * swing, 0)
+	if person.prop == "cup" then
+		pose.ArmR, pose.ForeR = V(0.3, 0, 0.1), V(1.3, 0, -0.2)
+	elseif person.prop == "tablet" then
+		pose.ArmL, pose.ForeL = V(0.38, 0, -0.1), V(1.35, 0, 0.35)
+		pose.Head = V(-0.25, 0.1, 0)
+	end
+end
+
+local function heroic(pose: Pose, _person: Person, t: number)
+	local breath = math.sin(t * 1.5)
+	pose.Torso = V(0.07 + 0.015 * breath, -0.08, 0)
+	pose.Head = V(0.08, 0.06 * math.sin(t * 0.4), 0)
+	-- left fist on the hip, right hand up with the screwdriver
+	pose.ArmL, pose.ForeL = V(-0.35, 0, -0.85), V(0.5, 0, 1.55)
+	pose.ArmR = V(1.75 + 0.05 * math.sin(t * 0.9), 0, 0.42)
+	pose.ForeR = V(0.95 + 0.04 * breath, 0, 0)
+	pose.LegL, pose.LegR = V(0.05, 0.3, -0.2), V(-0.02, -0.3, 0.2)
+	pose.ShinL, pose.ShinR = V(-0.05, 0, 0.06), V(-0.05, 0, -0.06)
+	pose.Cape = V(-0.13 - 0.05 * math.sin(t * 1.1), 0, 0.04 * math.sin(t * 0.7))
+end
+
+-- Hands that explain something, on top of the normal pose.
+local function gesture(pose: Pose, person: Person, t: number)
+	local beat = math.sin(t * 3.1) * 0.5 + math.sin(t * 1.7) * 0.5
+	local lift = 0.5 + 0.5 * math.sin(t * 0.9)
+	pose.Head = (pose.Head or ZERO)
+		+ V(0.05 * math.sin(t * 4.2), 0.04 * math.sin(t * 1.3), 0.03 * math.sin(t * 2.1))
+	if person.mode == "hero" then
+		pose.ArmR += V(0.12 * beat, 0, 0)
+		pose.ArmL, pose.ForeL = V(0.45 + 0.2 * beat, 0, -0.45), V(1.1 + 0.25 * beat, 0, -0.3)
 		return
 	end
-	local t = clock + person.phase
-	local breath = math.sin(t * 1.8)
-	person.torso.C0 = person.torsoAt * CFrame.new(0, breath * 0.03, 0)
-	person.head.C0 = person.headAt * CFrame.Angles(breath * 0.02, math.sin(t * 0.5) * 0.12, 0)
-	person.left.C0 = person.leftAt * CFrame.Angles(math.sin(t * 1.1) * 0.06, 0, -0.03 - breath * 0.015)
-	local swing = if person.goblin then math.sin(t * 2.2) * 0.12 else math.sin(t * 1.1 + 2) * 0.06
-	person.right.C0 = person.rightAt * CFrame.Angles(swing, 0, 0.03 + breath * 0.015)
+	if person.prop ~= "tablet" then
+		pose.ArmL = V(0.3 + 0.25 * lift + 0.12 * beat, 0, -0.2)
+		pose.ForeL = V(1.15 + 0.3 * beat, 0, -0.25)
+	end
+	if person.prop ~= "cup" then
+		pose.ArmR = V(0.3 + 0.25 * (1 - lift) - 0.12 * beat, 0, 0.2)
+		pose.ForeR = V(1.15 - 0.3 * beat, 0, 0.25)
+	end
+end
+
+local function setHidden(parts: { BasePart }, hidden: boolean)
+	for _, part in parts do
+		part.Transparency = if hidden then 1 else 0
+	end
+end
+
+local function animateFace(person: Person, clock: number, calm: boolean)
+	local shut = false
+	if not calm then
+		if clock > person.blinkAt + 0.13 then
+			person.blinkAt = clock + 1.8 + math.random() * 3.6
+		end
+		shut = clock >= person.blinkAt
+	end
+	if shut ~= person.shut then
+		person.shut = shut
+		setHidden(person.eyes, not shut)
+	end
+	local talking = speaker == person.id and not calm
+	if talking ~= person.talking then
+		person.talking = talking
+		setHidden(person.smile, talking)
+		person.mouth.Transparency = if talking then 0 else 1
+	end
+	if talking then
+		local open = math.abs(math.sin(clock * 11) * math.sin(clock * 4.3 + 1))
+		person.mouthMesh.Scale = V(1.15 - 0.35 * open, 0.3 + 0.9 * open, 1)
+	end
+end
+
+-- Moves a walker. Returns true while it is really walking.
+local function stroll(person: Person, walk: Walk, delta: number, viewer: Vector3?): boolean
+	local goal = walk.points[walk.goal]
+	local to = goal - walk.at
+	if to.Magnitude < 0.1 then
+		walk.rest += delta
+		if walk.rest > WALK_PAUSE then
+			walk.rest = 0
+			walk.goal = walk.goal % #walk.points + 1
+		end
+		return false
+	end
+	if viewer then
+		local away = (viewer - walk.at) * Vector3.new(1, 0, 1)
+		if away.Magnitude < POLITE and away:Dot(to.Unit) > -0.5 then
+			return false -- after you
+		end
+	end
+	walk.at += to.Unit * math.min(WALK_SPEED * delta, to.Magnitude)
+	person.home = CFrame.lookAt(walk.at, walk.at + to.Unit)
+	return true
+end
+
+local function shortest(angle: number): number
+	return (angle + math.pi) % (2 * math.pi) - math.pi
+end
+
+local function animate(person: Person, clock: number, delta: number, viewer: Vector3?, calm: boolean)
+	local t = if calm then 0 else clock + person.phase
+	local pose: Pose = {}
+	local moved = false
+	if person.walk and not calm then
+		local before = person.home
+		moved = stroll(person, person.walk, delta, viewer)
+		-- the body follows the way in a soft turn
+		local turn = select(2, before:ToObjectSpace(person.home):ToOrientation())
+		person.yaw = shortest(person.yaw - turn)
+	end
+	if moved then
+		walking(pose, person, t)
+	elseif person.mode == "desk" then
+		atDesk(pose, person, t)
+	elseif person.mode == "hero" then
+		heroic(pose, person, t)
+	else
+		standing(pose, person, t)
+	end
+	local talking = speaker == person.id
+	if talking and not calm then
+		gesture(pose, person, t)
+	end
+
+	-- the head follows the player; the body helps when the neck is at its end, or in a talk
+	local wantedYaw, look = 0, ZERO
+	local near = false
+	if viewer and not moved then
+		local to = person.home:PointToObjectSpace(viewer)
+		local flat = Vector2.new(to.X, to.Z).Magnitude
+		if flat < FACE_DISTANCE and flat > 0.5 then
+			local side = math.atan2(-to.X, -to.Z)
+			local up = math.atan2(to.Y + (2.2 - 2.4 * person.k), flat)
+			if person.mode == "desk" then
+				near = flat < 7 and math.abs(side) < 1.9
+			else
+				near = true
+				local rest = shortest(side - person.yaw)
+				wantedYaw = if talking or math.abs(rest) > HEAD_TURN * 0.8 then side else person.yaw
+			end
+			local turned = shortest(side - person.yaw)
+			look = V(math.clamp(up, -HEAD_NOD, HEAD_NOD), math.clamp(turned, -HEAD_TURN, HEAD_TURN), 0)
+		end
+	end
+	if near then
+		local own = pose.Head or ZERO
+		pose.Head = V(look.X + own.X * 0.6, look.Y, own.Z)
+	end
+
+	local soft = if calm then 1 else 1 - math.exp(-delta * 5)
+	person.yaw = shortest(person.yaw + shortest(wantedYaw - person.yaw) * soft)
+	local bob = 0
+	if moved then
+		bob = math.abs(math.cos(t * WALK_SPEED * 1.45)) * 0.07
+	end
+	person.root.CFrame = person.home * CFrame.Angles(0, person.yaw, 0) * CFrame.new(0, bob, 0)
+
+	local quick = if calm then 1 else 1 - math.exp(-delta * (if moved then 14 else 9))
+	local breath = if calm then 0 else math.sin(t * 1.7) * 0.022 * person.k
+	for name, joint in person.joints do
+		joint.now += ((pose[name] or ZERO) - joint.now) * quick
+		local at = joint.base * CFrame.Angles(joint.now.X, joint.now.Y, joint.now.Z)
+		if name == "Torso" then
+			at += V(0, breath, 0)
+		elseif name == "ArmL" or name == "ArmR" then
+			at += V(0, breath * 0.8, 0) -- the shoulders rise a little more
+		end
+		joint.motor.C0 = at
+	end
+	animateFace(person, clock, calm)
+	if person.glow then
+		local pulse = if calm then 0.5 else 0.5 + 0.5 * math.sin(t * 2.4)
+		person.glow.Brightness = 1 + 0.9 * pulse
+		for index, rune in person.runes do
+			local own = if calm then 0.5 else 0.5 + 0.5 * math.sin(t * 2.4 - index * 0.9)
+			rune.Color = RUNE:Lerp(WHITE, 0.55 * own)
+		end
+	end
+end
+
+-- Placing -------------------------------------------------------------------------------------
+
+-- The marker may float a little: put the feet on the floor below it.
+local function floorBelow(position: Vector3, ignore: { Instance }): Vector3
+	local params = RaycastParams.new()
+	params.RespectCanCollide = true
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = ignore
+	local hit = workspace:Raycast(position + Vector3.new(0, 1, 0), Vector3.new(0, -5, 0), params)
+	return if hit then hit.Position else position
+end
+
+local function addMarker(marker: Instance)
+	local id = marker:GetAttribute("Id")
+	local look = if type(id) == "string" and Npc.roles[id] then LOOKS[id] else nil
+	if type(id) ~= "string" or look == nil or not marker:IsA("BasePart") then
+		warn("[eurofunk] Npc: unknown marker", id, marker:GetFullName())
+		return
+	end
+	local position = floorBelow(marker.Position, { folder, marker })
+	local direction = marker.CFrame.LookVector * Vector3.new(1, 0, 1)
+	if direction.Magnitude < 0.1 then
+		direction = Vector3.zAxis
+	end
+	local home = CFrame.lookAt(position, position + direction) * at3(0, HIPS * (look.scale or 1), 0)
+	people[marker] = build(id, look, home, if look.goblin then "hero" else "stand")
+end
+
+-- Colleagues sit at the desks of Com-Sol, but never at the one with your laptop.
+local function addDeskPeople(place: Instance)
+	local number = 0
+	for _, desk in place:GetDescendants() do
+		if desk.Name ~= "OfficeDesk" or not desk:IsA("Model") or desk:FindFirstChild("Laptop", true) then
+			continue
+		end
+		local chair, screen = desk:FindFirstChild("OfficeChair"), desk:FindFirstChild("Screen", true)
+		local look = LOOKS["Desk" .. number + 1]
+		if chair and chair:IsA("Model") and screen and look then
+			number += 1
+			local seat = chair:GetBoundingBox().Position
+			-- the middle of all screens is where the desk looks to
+			local sum, count = Vector3.zero, 0
+			for _, inst in desk:GetDescendants() do
+				if inst.Name == "Screen" and inst:IsA("BasePart") then
+					sum += inst.Position
+					count += 1
+				end
+			end
+			local floor = floorBelow(Vector3.new(seat.X, 0.5, seat.Z), { folder, desk })
+			local target = sum / count
+			local from = Vector3.new(seat.X, floor.Y + SEAT, seat.Z)
+			local home = CFrame.lookAt(from, Vector3.new(target.X, from.Y, target.Z)) * at3(0, 0, -0.1)
+			people[desk] = build("Desk" .. number, look, home, "desk")
+		end
+	end
+end
+
+local function addWalkers()
+	for _, row in WALKS do
+		local look = LOOKS[row.id]
+		local height = HIPS * (look.scale or 1)
+		local points: { Vector3 } = {}
+		for _, point in row.points do
+			table.insert(points, Vector3.new(point.X * METRE, height, point.Y * METRE))
+		end
+		local home = CFrame.lookAt(points[1], points[2])
+		local person = build(row.id, look, home, "walk")
+		person.walk = { points = points, goal = 2, at = points[1], rest = 0 }
+		people[row.id] = person
+	end
 end
 
 function Npc.start()
@@ -540,29 +1380,41 @@ function Npc.start()
 	folder.Name = "Npcs"
 	folder.Parent = workspace
 
+	Bus.on("Dialog", function(id)
+		speaker = if id == "Flurfunk" then "Colleague2" elseif type(id) == "string" then id else nil
+		task.wait(0.3)
+		if not UIKit.isBusy() then
+			speaker = nil -- the talk did not begin
+		end
+	end)
+	Bus.on("UiBusy", function(on)
+		if on ~= true then
+			speaker = nil
+		end
+	end)
+
 	task.spawn(function()
 		if not game:IsLoaded() then
 			game.Loaded:Wait()
 		end
 		local function add(marker: Instance)
 			if people[marker] == nil and marker:IsDescendantOf(workspace) then
-				build(marker)
+				addMarker(marker)
 			end
 		end
 		CollectionService:GetInstanceAddedSignal("NPC"):Connect(add)
 		for _, marker in CollectionService:GetTagged("NPC") do
 			add(marker)
 		end
+		local map = workspace:FindFirstChild("Map")
+		local place = map and map:FindFirstChild("EF1")
+		if place then
+			addDeskPeople(place)
+			addWalkers()
+		end
 	end)
 
-	local waited = 0
 	RunService.Heartbeat:Connect(function(delta)
-		waited += delta
-		if waited < STEP then
-			return
-		end
-		local passed = waited
-		waited = 0
 		local camera = workspace.CurrentCamera
 		if camera == nil then
 			return
@@ -573,8 +1425,11 @@ function Npc.start()
 		local calm = UIKit.reducedMotion()
 		local clock = os.clock()
 		for _, person in people do
-			if (person.home.Position - eye).Magnitude < MOVE_DISTANCE then
-				animate(person, clock, passed, viewer, calm)
+			local away = (person.home.Position - eye).Magnitude
+			person.waited += delta
+			if away < SMOOTH_DISTANCE or (away < MOVE_DISTANCE and person.waited >= FAR_STEP) then
+				animate(person, clock, math.min(person.waited, 0.2), viewer, calm)
+				person.waited = 0
 			end
 		end
 	end)

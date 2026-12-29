@@ -1,4 +1,4 @@
--- lune run build/check_musterstadt.luau   checks Musterstadt.rbxmx and Van.rbxmx against docs/CONTRACT.md
+-- lune run build/check_musterstadt.luau   checks Musterstadt.rbxm and Van.rbxm against docs/CONTRACT.md
 local fs = require("@lune/fs")
 local process = require("@lune/process")
 local roblox = require("@lune/roblox")
@@ -22,15 +22,16 @@ local function tagged(root, tag, key, id)
 	return n, hit
 end
 
-local m = load("assets/maps/Musterstadt.rbxmx")
+local m = load("assets/maps/Musterstadt.rbxm")
 local count = #parts(m)
 ok(m.Name == "Musterstadt", "root name")
-ok(count < 1500, "Musterstadt parts " .. count)
+ok(count <= 7000, "Musterstadt parts " .. count)
 for tag, spec in {
 	Waypoint = { "Id", { "BuildDesk", "ServerRack", "DeviceShelf", "TestPhone", "VanMusterstadt" } },
 	Interact = { "Action", { "BuildDesk", "ServerRack", "Devices", "TestPhone", "ReturnHome" } },
 	Spawn = { "Id", { "Musterstadt" } }, NPC = { "Id", { "Dispatcher" } }, Port = { "Id", { "Radio", "Phone" } },
 	Ambience = { "Id", { "ControlRoom", "ServerRoom", "Kitchen", "Outside", "Lobby" } }, LockedDoor = { "Room", { "Storage" } },
+	VanSpot = { "Id", { "Musterstadt" } }, CatSpot = { "Id", { "OldOak" } },
 } do
 	for _, id in spec[2] do
 		local n, a = tagged(m, tag, spec[1], id)
@@ -42,8 +43,23 @@ for tag, spec in {
 	ok(total == #spec[2], `{tag}: {total} tagged, expected {#spec[2]}`)
 end
 for _, d in m:GetDescendants() do
-	if d:HasTag("Door") then ok(d:IsA("Model") and d:FindFirstChild("Leaf") ~= nil, d.Name .. " needs a Leaf") end
+	if d:HasTag("Door") then
+		ok(d:IsA("Model") and d:FindFirstChild("Leaf") ~= nil, d.Name .. " needs a Leaf")
+		ok(d:GetAttribute("Access") == (if d.Name == "EntranceDoor" then "Entrance" else "Inside"), d.Name .. " has a wrong Access")
+		local reader = d:FindFirstChild("Reader")
+		ok(reader ~= nil and reader:FindFirstChild("ReaderLight") ~= nil, d.Name .. " needs a Reader with ReaderLight")
+	end
 end
+local lights, blinks = 0, 0
+for _, d in m:GetDescendants() do
+	if d:IsA("Light") then lights += 1 end
+	if d.Name == "LedBlink" then
+		blinks += 1
+		ok(type(d:GetAttribute("Rate")) == "number", "LedBlink without Rate")
+	end
+end
+ok(lights <= 60, "lights " .. lights)
+ok(blinks > 0, "no LedBlink parts")
 ok(tagged(m, "Door") == 3, "expected 3 working doors: entrance, control room, server room")
 for _, n in { "BuildDesk", "Radio", "Phone", "VideoWall", "Ceiling", "TestPhone" } do ok(m:FindFirstChild(n, true) ~= nil, "missing " .. n) end
 local desk = m:FindFirstChild("BuildDesk")
@@ -54,7 +70,7 @@ for _, id in ids do
 	ok(c ~= nil and c.ClassName == "Model" and #parts(c) > 0, "BuildDesk." .. id)
 end
 local deskCount = #parts(desk)
-ok(deskCount < 150, "desk parts " .. deskCount)
+ok(deskCount < 850, "desk parts " .. deskCount)
 
 local rack = m:FindFirstChild("ServerRackModel", true)
 ok(rack ~= nil and rack.ClassName == "Model", "ServerRackModel must be a Model")
@@ -71,9 +87,14 @@ local X0, X1, Z0, Z1 = -21, 16, -16, 19 -- the invisible border of the map
 local NX, NZ = math.floor((X1 - X0) / CELL), math.floor((Z1 - Z0) / CELL)
 local HEIGHTS = { 0.5, 0.775, 1.05, 1.325, 1.6 } -- each covers +-REACH
 local function toCell(p) return math.floor((p.X - 2000) / S / CELL - X0 / CELL), math.floor(p.Z / S / CELL - Z0 / CELL) end
+-- the parked van blocks the way too (run build/maps/vans.luau first)
+local van = load("assets/maps/Vans.rbxm"):FindFirstChild("VanMusterstadt")
+ok(van ~= nil, "Vans.rbxm has no VanMusterstadt")
+local solids = parts(m)
+for _, d in if van then parts(van) else {} do table.insert(solids, d) end
 local function flood(openDoors)
 	local blocked, r = {}, REACH * S
-	for _, d in parts(m) do
+	for _, d in solids do
 		local leaf = d.Name == "Leaf" and d.Parent:HasTag("Door")
 		if not d.CanCollide or (leaf and openDoors) then continue end
 		local c, h = d.CFrame, d.Size / 2
@@ -138,14 +159,11 @@ end
 local pit = m:FindFirstChild("PitFloor", true)
 ok(pit ~= nil and not reached(seen, pit), "the open floor tile can be walked into")
 
-local v = load("assets/maps/Van.rbxmx")
-ok(v.Name == "Van" and v.PrimaryPart ~= nil and v.PrimaryPart.Name == "Base", "Van.Base must be the PrimaryPart")
+local v = load("assets/maps/Van.rbxm")
+ok(v.PrimaryPart ~= nil, "Van needs a PrimaryPart")
 local pivot = v.PrimaryPart.CFrame * v.PrimaryPart.PivotOffset
 ok(math.abs(pivot.Position.Y) < 0.01, "van pivot must be on the ground")
-for _, n in { "SideLeft", "SideRight", "RearName" } do
-	local s = v:FindFirstChild(n)
-	ok(s ~= nil and s:GetAttribute("Logo") == true, n .. " with Logo")
-end
+ok(v:FindFirstChild("Branding") ~= nil, "Van has no Branding")
 
 local banned = { "112", "110", "144", "133", "122" }
 for _, root in { m, v } do
@@ -159,6 +177,6 @@ for _, root in { m, v } do
 		end
 	end
 end
-print(`Musterstadt {count} parts, desk {deskCount}, van {#parts(v)}; {passed} checks passed, {#fails} failed`)
+print(`Musterstadt {count} parts, desk {deskCount}, lights {lights}, blinking LEDs {blinks}, van {#parts(v)}; {passed} checks passed, {#fails} failed`)
 for _, f in fails do print("FAIL " .. f) end
 if #fails > 0 then process.exit(1) end
