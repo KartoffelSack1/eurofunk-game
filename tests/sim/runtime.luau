@@ -3321,7 +3321,7 @@ local function newDataModel(side: string): any
 			build(kid, o)
 		end
 	end
-	build(serde.decode("json", fs.readFile("default.project.json")).tree, dm.game)
+	build(serde.decode("json", fs.readFile((require("@lune/process") :: any).env.PROJECT or "default.project.json")).tree, dm.game)
 	if side == "server" then
 		dm.workspace._props.Terrain = Sim.make("Terrain", dm, "Terrain", dm.workspace)
 	end

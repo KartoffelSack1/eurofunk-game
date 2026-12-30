@@ -5802,6 +5802,9 @@ end
 
 function Setup.run()
 	refused = {}
+	local lite = workspace:FindFirstChild("StJohann") and workspace.StJohann:FindFirstChild("Lite")
+	if lite then lite:Destroy() end   -- the simple town of game version 8
+	print("Working. This takes some minutes, please wait for FINISHED.")
 	Setup.terrain()
 	local _, missing = Setup.meshes()
 	Setup.trees()

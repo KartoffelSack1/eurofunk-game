@@ -4,10 +4,11 @@
 
 Made for a gaming PC. Scale: 1 stud = 0.28 m. Same frame as the game map: 0, 0, 0 is the floor centre of the EF1 front door, X = along the street, Y = up, Z = towards the street.
 
-## Already in the game: the light version
+## State
 
-`build/maps/stjohann.luau` builds the town from normal parts (`Workspace.StJohann.Lite`): real places, sizes and colours of about 780 houses, EF2, EF8, trees, streets, river and mountains, from `lite.json` (made by `lite.py` from the same map data). Nothing to import. The ground comes from `Setup.terrain()` at server start.
-The steps below are only for the detailed version. Delete `Workspace.StJohann.Lite` before step 5.
+The game file has no town of its own since version 9: before the import there is only the simple outside of EF1. The blocky town of version 8 (`build/maps/stjohann.luau`, `lite.json`, `assets/maps/StJohann.rbxm`) is not used any more, the user did not like it.
+Guide for the user: `/mnt/project-files/eurofunk-game/v9/`. Test without Studio: `lune run tests/sim/imported.luau` runs the real `Setup.run()` on stand-ins, then the robots play with `PROJECT=out/imported/project.json`.
+After the import the user sends `StJohann.rbxm` (step 8): save it as `assets/surroundings/StJohannImported.rbxm`, put it into `default.project.json` as `Workspace.StJohann` and leave `Outside` out of `Workspace.Map.EF1`.
 
 ## Steps
 
@@ -23,7 +24,7 @@ The steps below are only for the detailed version. Delete `Workspace.StJohann.Li
    - Invert Negative Faces: **off**
 
    Wait until all five are done. The models may lie in a wrong place. That is fine, the script moves them.
-5. Open the command bar (**View > Command Bar**). Paste this line and press Enter:
+5. Open the command bar (**Window > Script > Command Bar**, or the Script tab). Paste this line and press Enter:
 
    `require(game.ServerStorage.StJohann.Setup).run()`
 

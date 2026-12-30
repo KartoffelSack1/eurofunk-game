@@ -1163,7 +1163,7 @@ do
 	npc("FrontDesk", -0.4, -6.5, 180) npc("ComSolLead", 23.5, 6.1, -10) npc("Colleague1", 12.35, -3.2, 170) npc("Colleague2", 12.35, -1.4, 10) npc("GoblinHero", 36.35, -5.2, -135)
 	kit.anchor("Spawn", { Id = "EF1" }, cf(-3.6, 0.1, 3.6, -45), a)
 	for i, q in { { 2.16, 0.32, -10.61 }, { 34.08, 1.05, 1.5 }, { 9.1, 0.37, 6.98 }, { -9.2, 0.25, -9.1 } } do kit.anchor("LostSpot", { Id = "EF1" .. i }, cf(q[1], q[2], q[3]), a, { 0.5, 0.5, 0.5 }) end -- places of lost things
-	local s = kit.part({ class = "SpawnLocation", name = "SpawnLocation", size = { 1.6, 0.03, 1.6 }, cf = cf(-3.6, 0, 3.6, -45), color = hex("#B4B6B8"), material = "Pavement", collide = false, shadow = false, parent = a })
+	local s = kit.part({ class = "SpawnLocation", name = "SpawnLocation", size = { 1.6, 0.03, 1.6 }, cf = cf(-3.6, 0, 3.6, -45), color = hex("#B4B6B8"), material = "Pavement", transparency = 1, collide = false, shadow = false, parent = a }) -- invisible: the pavement of the real outside is not grey
 	s.Neutral = true s.Duration = 0
 	local function amb(id, x1, z1, x2, z2, y) kit.anchor("Ambience", { Id = id }, cf((x1 + x2) / 2, (y or 3.2) / 2, (z1 + z2) / 2), a, { x2 - x1, y or 3.2, z2 - z1 }) end
 	amb("Lobby", -11, -11.6, 10, 2.9) amb("Office", 10.1, 1.1, 34.5, 8.9) amb("Office", 8.2, -7.4, 20.4, -5.4) amb("Kitchen", 10.1, -5.4, 13, 1.1) amb("Garage", 34.6, -8, 50, 8.9) amb("Outside", -15, 2.9, 5.4, 12.6, 6)
