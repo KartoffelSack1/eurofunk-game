@@ -2,9 +2,12 @@
 -- Pure game rules: state + action -> new state + effects. Never mutates, never errors on junk.
 local Company = require("./Company")
 local Departments = require("./Departments")
+local DayEvents = require("./DayEvents")
 local Economy = require("./Economy")
+local LostThings = require("./LostThings")
 local Places = require("./Places")
 local Projects = require("./Projects")
+local Snacks = require("./Snacks")
 local Steps = require("./Steps")
 local Types = require("./Types")
 
@@ -17,7 +20,7 @@ type Effect = Types.Effect
 type Handler = (state: State, action: Action, now: number, effects: { Effect }) -> boolean
 
 local Game = {}
-Game.VERSION = 5
+Game.VERSION = 6
 
 local CALL_PLACE = "OldOak"
 local CALL_UNIT = "Fire"
@@ -59,6 +62,8 @@ function Game.new(): State
 		boostUntil = 0,
 		savedAt = 0,
 		incomeRest = 0,
+		snack = nil,
+		lost = {},
 		settings = { music = 0.5, sfx = 0.8, reducedMotion = false },
 	}
 end
@@ -176,6 +181,10 @@ function handlers.ClockIn(state, _action, _now, effects)
 	state.clockedIn = true
 	state.minutes = Economy.DAY_START
 	state.dayEarned = 0
+	local event = DayEvents.today(state)
+	if event then
+		emit(effects, { type = "NewDay", day = state.day, event = event.id })
+	end
 	leave(state, "ClockIn", effects)
 	return true
 end
@@ -191,7 +200,8 @@ end
 
 -- What clocking out pays now. The Golden Headset of First Level Support doubles it.
 function Game.dayBonus(state: State): number
-	local bonus = Economy.DAY_BONUS + math.floor(state.dayEarned * Economy.DAY_SHARE)
+	local share = Economy.DAY_BONUS + state.dayEarned * Economy.DAY_SHARE
+	local bonus = math.floor(share * DayEvents.factor(state, "dayEnd"))
 	return if Departments.isPassed(state, "FirstLevel") then bonus * 2 else bonus
 end
 
@@ -523,6 +533,11 @@ end
 
 -- Department tasks ---------------------------------------------------------------------------
 
+-- The small extras on top: surprise of the day, snack and lost things.
+local function extras(state: State): number
+	return DayEvents.factor(state, "pay") * Snacks.factor(state, "pay") * LostThings.factor(state)
+end
+
 -- What every task pays at the moment, as a factor. Also used by the screens.
 function Game.bonus(state: State, taskId: string?): number
 	local tools = 0
@@ -536,7 +551,7 @@ function Game.bonus(state: State, taskId: string?): number
 		streak = state.streak,
 		sites = Company.perk(state.sites, "Tasks"),
 		rush = taskId ~= nil and Departments.rush(state) == taskId,
-	})
+	}) * extras(state)
 end
 
 -- Passive income, euros per second. now = unix time, only for the CEO boost.
@@ -549,10 +564,13 @@ end
 
 -- What one task pays now. The work of a CEO is worth at least some seconds of income.
 function Game.pays(state: State, base: number, level: number, stars: number, taskId: string?): number
-	local pay = Economy.taskPay(base, level, stars, Game.bonus(state, taskId))
+	-- some days like one level more than the others
+	local day = if Departments.task(taskId) then DayEvents.factor(state, "level" .. level) else 1
+	local pay = Economy.taskPay(base, level, stars, Game.bonus(state, taskId) * day)
 	if Departments.rank(state) >= 4 then
 		local least = Economy.taskPay(100, level, stars, 1) / 100
-		pay = math.max(pay, math.floor(Game.income(state) * Company.TASK_SECONDS * least))
+		pay =
+			math.max(pay, math.floor(Game.income(state) * Company.TASK_SECONDS * least * extras(state) * day))
 	end
 	return pay
 end
@@ -608,6 +626,20 @@ function handlers.CancelTask(state)
 	return true
 end
 
+local function xpNow(state: State, xp: number): number
+	return math.floor(xp * DayEvents.factor(state, "xp") * Snacks.factor(state, "xp"))
+end
+
+-- One finished task: the snack gets smaller.
+local function digest(state: State, effects: { Effect })
+	local eaten = state.snack
+	local left, last = Snacks.after(eaten)
+	state.snack = left
+	if eaten and last then
+		emit(effects, { type = "SnackDone", id = eaten.id })
+	end
+end
+
 function handlers.FinishTask(state, action, now, effects)
 	local running = state.task
 	if
@@ -632,15 +664,15 @@ function handlers.FinishTask(state, action, now, effects)
 		return false
 	end
 	state.task = nil
-	-- the Backup Line of Com-Sol forgives the first mistake
-	local mistakes = if Departments.tools(state).ComSol
-		then math.max(action.mistakes - 1, 0)
-		else action.mistakes
+	-- The Backup Line of Com-Sol forgives the first mistake, a snack the next one. Never both the same.
+	local caught = if Departments.tools(state).ComSol then 1 else 0
+	local mistakes = math.max(action.mistakes - caught - Snacks.forgives(state), 0)
 
 	if exam then
 		spend(state, Economy.EXAM_MINUTES)
 		if mistakes > exam.fail then
 			state.streak = 0
+			digest(state, effects)
 			emit(effects, { type = "TaskFailed", task = exam.id, mistakes = mistakes, allowed = exam.fail })
 			return true
 		end
@@ -651,8 +683,10 @@ function handlers.FinishTask(state, action, now, effects)
 			else not Departments.isPassed(state, dept.id)
 		local stars = Economy.taskStars(mistakes, exam.fail // 3, exam.fail * 2 // 3)
 		local pay = Game.pays(state, exam.pay, 1, stars, nil)
+		local xp = xpNow(state, if first then Economy.EXAM_XP else Economy.TASK_XP)
+		digest(state, effects)
 		state.dayEarned += pay
-		reward(state, pay, if first then Economy.EXAM_XP else Economy.TASK_XP, "Exam", effects)
+		reward(state, pay, xp, "Exam", effects)
 		emit(effects, {
 			type = "TaskDone",
 			task = exam.id,
@@ -660,7 +694,7 @@ function handlers.FinishTask(state, action, now, effects)
 			stars = stars,
 			mistakes = mistakes,
 			money = pay,
-			xp = if first then Economy.EXAM_XP else Economy.TASK_XP,
+			xp = xp,
 			best = first,
 			streak = state.streak,
 			rush = false,
@@ -709,7 +743,8 @@ function handlers.FinishTask(state, action, now, effects)
 	state.dayEarned += pay
 	spend(state, task.minutes)
 	-- the Magnetic Screwdriver of Production doubles the XP
-	local xp = Economy.TASK_XP * running.level * (if tools.Production then 2 else 1)
+	local xp = xpNow(state, Economy.TASK_XP * running.level * (if tools.Production then 2 else 1))
+	digest(state, effects)
 	reward(state, pay, xp, "Task", effects)
 	if Departments.rank(state) >= 4 then
 		state.boostUntil = now + Company.BOOST_SECONDS
@@ -729,6 +764,100 @@ function handlers.FinishTask(state, action, now, effects)
 		rush = rush,
 	})
 	return true
+end
+
+-- Snacks and lost things ---------------------------------------------------------------------
+
+-- What the best open task pays now with 3 stars, without a snack. level = nil: the best level of the player.
+local function bestTask(state: State, level: number?): number
+	local plain = table.clone(state)
+	plain.snack = nil
+	local best = Economy.deskFitPay(1, state.laptop)
+	for _, dept in Departments.list do
+		if Departments.isOpen(state, dept.id) then
+			for _, job in dept.tasks do
+				local at = level or Departments.level(state, job.id)
+				best = math.max(best, Game.pays(plain, job.pay, at, 3, nil))
+			end
+		end
+	end
+	return best
+end
+
+function Game.snackPrice(state: State, id: string): number
+	local snack = Snacks.get(id)
+	local share = if snack then snack.price * DayEvents.factor(state, "snack") else 0
+	return math.max(math.floor(bestTask(state) * share), 1)
+end
+
+-- Why a snack cannot be eaten now, or nil. Money is not a reason here.
+export type SnackRefusal = "Closed" | "Full" | "SoldOut" | "NoCake"
+function Game.snackRefusal(state: State, id: any): SnackRefusal?
+	local snack = Snacks.get(id)
+	local event = DayEvents.today(state)
+	if snack == nil or state.step ~= "Done" or state.trip or state.task then
+		return "Closed"
+	elseif state.snack then
+		return "Full"
+	elseif event and event.soldOut == snack.id then
+		return "SoldOut"
+	elseif snack.rare and state.day % Snacks.CAKE_DAYS ~= 0 and not (event and event.cake) then
+		return "NoCake"
+	end
+	return nil
+end
+
+function handlers.EatSnack(state, action, _now, effects)
+	local snack = Snacks.get(action.id)
+	if snack == nil or Game.snackRefusal(state, snack.id) then
+		return false
+	end
+	local price = Game.snackPrice(state, snack.id)
+	if state.money < price then
+		emit(effects, { type = "NotEnough", need = price })
+		return false
+	end
+	state.money -= price
+	state.snack = { id = snack.id, left = snack.tasks }
+	emit(effects, { type = "SnackEaten", id = snack.id, left = snack.tasks, price = price })
+	return true
+end
+
+-- Each find pays about as much as one good task of level 1.
+function Game.lostPay(state: State): number
+	return math.floor(bestTask(state, 1) * DayEvents.factor(state, "lost"))
+end
+
+function handlers.PickLost(state, action, _now, effects)
+	local thing = LostThings.get(action.id)
+	if
+		thing == nil
+		or state.lost[thing.id]
+		or state.step ~= "Done"
+		or state.trip
+		or state.task
+		or state.place ~= thing.place
+	then
+		return false
+	end
+	local pay = Game.lostPay(state)
+	state.lost = table.clone(state.lost)
+	state.lost[thing.id] = true
+	reward(state, pay, Economy.TASK_XP, "Lost", effects)
+	emit(effects, {
+		type = "LostFound",
+		id = thing.id,
+		money = pay,
+		count = LostThings.count(state),
+		floor = LostThings.onFloor(state, thing.place) >= LostThings.PER_FLOOR,
+		all = LostThings.hasGlove(state),
+	})
+	return true
+end
+
+-- Studs per second, with coffee from the shop, the snack and the day.
+function Game.walkSpeed(state: State): number
+	return Economy.walkSpeed(state.upgrades) * Snacks.factor(state, "walk") * DayEvents.factor(state, "walk")
 end
 
 -- The lift between the floors. Whoever leaves the laptop open pays the Jause here too.
@@ -1052,6 +1181,17 @@ function Game.restore(saved: any): State
 		local stars = if type(raw.projects) == "table" then raw.projects[project.id] else nil
 		if isWhole(stars, 1, 3) then
 			state.projects[project.id] = stars
+		end
+	end
+	-- version 6: snacks and lost things. Start empty too.
+	local eaten: any = if type(raw.snack) == "table" then raw.snack else {}
+	local snack = Snacks.get(eaten.id)
+	if snack and isWhole(eaten.left, 1, snack.tasks) then
+		state.snack = { id = snack.id, left = eaten.left }
+	end
+	for _, thing in LostThings.list do
+		if type(raw.lost) == "table" and raw.lost[thing.id] == true then
+			state.lost[thing.id] = true
 		end
 	end
 	state.sites = wholeOr(raw.sites, 0, #Company.sites, 0)

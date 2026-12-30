@@ -81,6 +81,9 @@ SoundMap.keys = {
 	fly = { layer("falling", 1.5, 0.16, 0, 0.9), pop(9, 0.25, 0), pop(14, 0.25, 0.4) }, -- an arc over the globe
 	rocket = { layer("falling", 0.7, 0.3, 0, 1.6), layer("explosion", 1.7, 0.12, 0.4, 0.9) }, -- fireworks, far away
 	warm = { pop(-12, 0.4, 0), pop(-5, 0.35, 0.25), pop(0, 0.35, 0.5) }, -- slow and low, the handover
+	bite = { layer("footsteps", 1.7, 0.4, 0, 0.12), layer("land", 2.2, 0.25, 0.03, 0.2) }, -- crunch
+	jingle = { pop(16, 0.1, 0), pop(21, 0.08, 0.12), pop(24, 0.06, 0.24) }, -- a lost thing is near, very quiet
+	liftsong = { pop(7, 0.25, 0), pop(11, 0.25, 0.25), pop(14, 0.25, 0.5) }, -- lift song no. 1
 	cheer = { pop(3, 0.45, 0), pop(8, 0.45, 0.06), pop(14, 0.45, 0.14) },
 } :: { [string]: { Layer } }
 

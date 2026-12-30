@@ -41,6 +41,14 @@ local list: { Place } = {
 		x = 22000,
 	},
 	{
+		id = "EF2First",
+		building = "EF2",
+		floor = "First floor",
+		name = "Store and test lab",
+		info = "High shelves, Kaffeeküche, desks on test",
+		x = 28000,
+	},
+	{
 		id = "EF2Top",
 		building = "EF2",
 		floor = "Top floor",
@@ -56,6 +64,14 @@ local list: { Place } = {
 		info = "Internal IT, Playground, gym",
 		x = 20000,
 	},
+	{
+		id = "EF8Top",
+		building = "EF8",
+		floor = "Top floor",
+		name = "Cafeteria",
+		info = "Lunch, Testbox Products, quiet corner",
+		x = 26000,
+	},
 }
 Places.list = list
 
@@ -68,19 +84,29 @@ function Places.get(id: any): Place?
 	return if type(id) == "string" then byId[id] else nil
 end
 
--- A floor opens together with the first department on it. The ground floor is always open.
+-- Floors to eat and to look around, nobody works there
+local NO_DEPARTMENT: { [string]: boolean } = { EF2First = true, EF8Top = true }
+
+-- A floor opens together with the first department on it, a floor without one with the first department of its building.
+-- The ground floor of EF1 is always open.
 function Places.isOpen(state: Types.State, id: any): boolean
 	if id == "EF1" then
 		return true
 	end
-	if Places.get(id) == nil then
+	local place = Places.get(id)
+	if place == nil then
 		return false
 	end
 	if id == "EF1Top" then
 		return Departments.allPassed(state)
 	end
 	for _, dept in Departments.list do
-		if dept.place == id and Departments.isOpen(state, dept.id) then
+		local there = dept.place == id
+		if NO_DEPARTMENT[place.id] then
+			local other = byId[dept.place]
+			there = other ~= nil and other.building == place.building
+		end
+		if there and Departments.isOpen(state, dept.id) then
 			return true
 		end
 	end

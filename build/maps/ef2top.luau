@@ -112,6 +112,7 @@ S.station("ServerTetris", cf(-25.3, 0, 17.6, 90), { w = 6, h = 3.4, y = 2, view 
 S.station("PacketGate", cf(-16, 0, 21.3, 180), { w = 6.4, h = 3.4, y = 2, view = 5.6, eye = 1.8, stand = 3.3 })
 do
 	kit.anchor("Spawn", { Id = "EF2Top" }, cf(0, 0.1, 2.2, 180), G.Anchors)
+	for i, q in { { 8.3, 0.25, 14 }, { -9.2, 0.25, 8.5 }, { 16.3, 0.49, 20.93 }, { -17.95, 0.47, 11.3 } } do kit.anchor("LostSpot", { Id = "EF2Top" .. i }, cf(q[1], q[2], q[3]), G.Anchors, { 0.5, 0.5, 0.5 }) end -- places of lost things
 	S.way("Lift", 0, 1.5) S.interact("Lift", 0.98, 1.25, 0.25)
 	S.way("MSol", 11.4, 10.3) S.interact("Talk:MSolLead", 12.4, 1.3, 9.1) S.npc("MSolLead", 12.7, 8.7, 140)
 	S.npc("MSolMate1", 17.4, 8.1, 20) S.npc("MSolMate2", 20.6, 13.6, 120)

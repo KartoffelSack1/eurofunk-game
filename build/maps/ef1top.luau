@@ -93,6 +93,8 @@ S.station("WorldRoutes", cf(20.75, 0, -7.2), { w = 6.4, h = 3.6, y = 2.05, view 
 local GLOBE = { 16.6, 14.4 }
 do
 	kit.anchor("Spawn", { Id = "EF1Top" }, cf(0, 0.1, 2.2, 180), G.Anchors)
+	S.way("Snack", -12.7, 10.7) S.interact("Snack", -12, 1.3, 10.7)
+	for i, q in { { -21.3, 0.25, -4.4 }, { 22.5, 0.25, 6.3 }, { -25.7, 0.24, 17.4 }, { 14.1, 0.25, 1.1 } } do kit.anchor("LostSpot", { Id = "EF1Top" .. i }, cf(q[1], q[2], q[3]), G.Anchors, { 0.5, 0.5, 0.5 }) end -- places of lost things
 	S.way("Lift", 0, 1.5) S.interact("Lift", 0.98, 1.25, 0.25)
 	S.way("Board", 0.5, 10.7) S.interact("Talk:BoardLead", 0.5, 1.3, 11.7) S.npc("BoardLead", 0.5, 13.45, 0)
 	S.npc("BoardMate1", -2.0, 14.2, 20) S.npc("BoardMate2", -10.15, 10.4, 90)

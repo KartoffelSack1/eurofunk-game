@@ -245,6 +245,13 @@ for _, f in found do
 	ok(best <= limit, string.format("%s %s: nearest walkable point %.2f m, limit %.1f m", f.tag, f.id, best, limit))
 end
 
+do -- places of lost things
+	local cells = {}
+	for _, q in queue do table.insert(cells, { (X0 + q[1] * STEP) * S + OX, (Z0 + q[2] * STEP) * S }) end
+	if spec.candidates then spec.candidates(all, parts, cells) end
+	require("./lostspots").check(ok, spec.name, all, parts, cells)
+end
+
 print(`{spec.name} {#parts} parts, {#found} anchors, {lights} lights ({shadowLights} with shadows), {math.round(count * STEP * STEP)} m2 walkable; {passed} checks passed, {#fails} failed`)
 for _, f in fails do print("FAIL " .. f) end
 if #fails > 0 then process.exit(1) end

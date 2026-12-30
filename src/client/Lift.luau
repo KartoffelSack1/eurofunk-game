@@ -19,16 +19,20 @@ local STRINGS = {
 	leave = "Stay",
 	here = "You are here",
 	goal = "Your goal",
-	goalHere = "Your goal is here",
+	goalHere = "Goal is here",
 	plate = "Max. 8 people, or 1 server rack and 1 person who pushes.",
 	already = "You are already here. That was the fastest ride of the day.",
 	refused = "The lift changed its mind. Please try again.",
 	slow = "No answer from the lift. Please try again.",
 	broken = "The lift needs a break. Please try again.",
 }
-local WIDTH = 920
-local HEADER, FOOTER, GAP = 104, 56, 8
-local ROW_MIN, ROW_MAX = 54, 88
+local WIDTH = 1000
+local HEADER, FOOTER, GAP = 104, 56, 6
+local ROOF = 46 -- the sign on the roof of a building
+local ROW_MIN, ROW_MAX = 104, 148
+-- the buildings stand side by side; each one has its colour
+local BUILDINGS: { [string]: Color3 } =
+	{ EF1 = Color3.fromHex("#E4003B"), EF2 = Color3.fromHex("#4F8FD0"), EF8 = Color3.fromHex("#F0832B") }
 local RIDE = 0.8 -- seconds behind closed doors, at least
 local DOOR = 0.4
 local PATIENCE = 5 -- seconds without an answer
@@ -315,46 +319,48 @@ function Lift.start()
 
 	-- Panel --------------------------------------------------------------------------------------
 	local function chipWidth(text: string): number
-		return math.floor(#text * 6.8 + 38)
+		return math.floor(#text * 7.9 + 42)
 	end
-	local function drawRow(holder: Frame, floor: Shop.Floor, y: number, height: number)
-		local wide = WIDTH - 64
+	-- One floor of a building: key, floor and name, below that what is there or why it is closed
+	local function drawFloor(holder: Frame, floor: Shop.Floor, y: number, wide: number, height: number)
+		local accent = BUILDINGS[floor.place.building] or colors.grey
 		local row = UIKit.button({
 			Name = "Floor" .. floor.number,
 			BackgroundColor3 = colors.card,
 			BackgroundTransparency = if floor.open then 0 else 0.45,
-			Position = UDim2.fromOffset(8, y),
+			Position = UDim2.fromOffset(0, y),
 			Size = UDim2.fromOffset(wide, height),
 			kind = "ghost",
-			radius = 12,
+			radius = 10,
 			Parent = holder,
 		}, function()
 			choose(floor.number)
 		end)
 		rowOf[floor.number] = row
-		local middle = height / 2
-		if floor.goal then
-			box(row, 0, 10, 5, height - 20, colors.red, { r = 3, z = 2 })
+		if floor.goal or floor.here then
+			box(row, 2, 2, wide - 4, height - 4, colors.white, {
+				t = 1,
+				r = 9,
+				z = 2,
+				stroke = if floor.goal then colors.red else colors.white,
+				sw = 2,
+			})
 		end
 		-- the round key
-		local ring = math.min(height - 10, 56)
-		local rim = box(row, 50, middle, ring, ring, hex("#F2F4F6"), {
+		local rim = box(row, 38, 42, 52, 52, hex("#F2F4F6"), {
 			c = true,
 			rr = 0.5,
 			to = hex("#747B84"),
 			z = 2,
 			name = "Rim",
 		})
-		box(
-			rim,
-			ring / 2,
-			ring / 2,
-			ring - 6,
-			ring - 6,
-			if floor.goal then colors.red elseif floor.here then colors.white else hex("#3A414A"),
-			{ c = true, rr = 0.5, name = "Glow" }
-		)
-		local face = box(rim, ring / 2, ring / 2, ring - 12, ring - 12, hex("#D7DBE0"), {
+		local glow = if floor.goal
+			then colors.red
+			elseif floor.here then colors.white
+			elseif floor.open then accent
+			else hex("#3A414A")
+		box(rim, 26, 26, 46, 46, glow, { c = true, rr = 0.5, name = "Glow" })
+		local face = box(rim, 26, 26, 38, 38, hex("#D7DBE0"), {
 			c = true,
 			rr = 0.5,
 			to = hex("#A3AAB2"),
@@ -364,55 +370,40 @@ function Lift.start()
 			Size = UDim2.fromScale(1, 1),
 			Text = tostring(floor.number),
 			TextColor3 = INK,
-			TextSize = 30,
+			TextSize = 28,
 			TextWrapped = false,
 			TextXAlignment = Enum.TextXAlignment.Center,
 			heavy = true,
 			Parent = face,
 		})
-		local bright = if floor.open then colors.white else colors.muted
-		local soft = if floor.open then colors.muted else colors.grey
-		local function text(x: number, top: boolean, w: number, words: string, big: boolean, right: boolean?)
+		local function text(x: number, top: number, tall: number, size: number, words: string, color: Color3)
 			return UIKit.label({
-				AnchorPoint = Vector2.new(0, if top then 1 else 0),
-				Position = UDim2.fromOffset(x, middle + (if top then 4 else 3)),
-				Size = UDim2.fromOffset(w, if big then 30 else 22),
+				Position = UDim2.fromOffset(x, top),
+				Size = UDim2.fromOffset(wide - x - 10, tall),
 				Text = words,
-				TextColor3 = if big then bright else soft,
-				TextSize = if big then 25 else 19,
-				TextWrapped = false,
-				TextTruncate = Enum.TextTruncate.AtEnd,
-				TextXAlignment = if right then Enum.TextXAlignment.Right else Enum.TextXAlignment.Left,
-				bold = big,
+				TextColor3 = color,
+				TextSize = size,
+				TextYAlignment = Enum.TextYAlignment.Top,
 				Parent = row,
 			})
 		end
-		text(94, true, 112, floor.place.building, true)
-		text(94, false, 112, floor.place.floor, false)
-		box(row, 212, 12, 1, height - 24, colors.line, {})
-		text(232, true, 330, floor.place.name, true)
-		text(232, false, 330, floor.place.info, false)
+		text(74, 10, 22, 18, floor.place.floor, if floor.open then colors.muted else colors.grey)
+		local name = text(74, 30, 48, 21, floor.place.name, if floor.open then colors.white else colors.muted)
+		name.FontFace = UIKit.fontBold
+		name.LineHeight = 0.95
 
-		local edge = wide - 16
 		local reason = floor.reason
 		if reason then
 			UIKit.icon("lock", {
-				AnchorPoint = Vector2.new(1, 0.5),
-				Position = UDim2.fromOffset(edge, middle),
-				Size = UDim2.fromOffset(20, 20),
+				AnchorPoint = Vector2.new(1, 0),
+				Position = UDim2.fromOffset(wide - 12, 12),
+				Size = UDim2.fromOffset(18, 18),
 				color = colors.grey,
 				Parent = row,
 			})
-			UIKit.label({
-				AnchorPoint = Vector2.new(1, 0.5),
-				Position = UDim2.fromOffset(edge - 32, middle),
-				Size = UDim2.fromOffset(230, 46),
-				Text = reason,
-				TextColor3 = colors.muted,
-				TextSize = 19,
-				TextXAlignment = Enum.TextXAlignment.Right,
-				Parent = row,
-			})
+			local why = text(14, height - 28, 24, 18, reason, colors.muted)
+			why.TextWrapped = false
+			why.TextTruncate = Enum.TextTruncate.AtEnd
 			return
 		end
 		local status = if floor.goal and floor.here
@@ -420,47 +411,50 @@ function Lift.start()
 			elseif floor.goal then STRINGS.goal
 			elseif floor.here then STRINGS.here
 			else nil
-		local chipsAt = if status then middle + 16 else middle
 		if status then
-			local w = #status * 7.6 + (if floor.goal then 52 else 32)
+			local w = #status * 7 + (if floor.goal then 42 else 22)
 			local pill = box(
 				row,
-				edge - w,
-				middle - 27,
+				wide - 10 - w,
+				9,
 				w,
-				26,
+				23,
 				if floor.goal then colors.red else colors.white,
-				{ r = 13, z = 2, name = "Status" }
+				{ r = 11, z = 3, name = "Status" }
 			)
 			if floor.goal then
 				UIKit.icon("pin", {
-					Position = UDim2.fromOffset(12, 5),
-					Size = UDim2.fromOffset(16, 16),
+					Position = UDim2.fromOffset(9, 4),
+					Size = UDim2.fromOffset(15, 15),
 					Parent = pill,
 				})
 			end
 			UIKit.label({
-				Position = UDim2.fromOffset(if floor.goal then 34 else 0, 0),
-				Size = UDim2.new(1, if floor.goal then -42 else 0, 1, 0),
+				Position = UDim2.fromOffset(if floor.goal then 27 else 0, 0),
+				Size = UDim2.new(1, if floor.goal then -34 else 0, 1, 0),
 				Text = status,
 				TextColor3 = if floor.goal then colors.white else INK,
-				TextSize = 19,
+				TextSize = 17,
 				TextWrapped = false,
 				TextXAlignment = Enum.TextXAlignment.Center,
 				bold = true,
 				Parent = pill,
 			})
 		end
+		if #floor.depts == 0 then
+			local info = text(14, height - 28, 24, 18, floor.place.info, colors.muted)
+			info.TextWrapped = false
+			info.TextTruncate = Enum.TextTruncate.AtEnd
+			return
+		end
 		-- the departments on this floor: a tick when the exam is done
-		local right = edge
-		for index = #floor.depts, 1, -1 do
-			local dept = floor.depts[index]
+		local left = 12
+		for _, dept in floor.depts do
 			local w = chipWidth(dept.name)
-			right -= w
-			if right < 570 then
+			if left + w > wide - 8 then
 				break
 			end
-			local chip = box(row, right, chipsAt - 12, w, 24, colors.raised, { r = 12, z = 2 })
+			local chip = box(row, left, height - 33, w, 24, colors.raised, { r = 12, z = 2 })
 			local mark = if dept.passed then "check" elseif dept.current then "arrow" else "lock"
 			UIKit.icon(mark, {
 				Position = UDim2.fromOffset(9, 6),
@@ -479,7 +473,7 @@ function Lift.start()
 				TextWrapped = false,
 				Parent = chip,
 			})
-			right -= 6
+			left += w + 6
 		end
 	end
 
@@ -488,10 +482,21 @@ function Lift.start()
 			panel:Destroy()
 		end
 		table.clear(rowOf)
-		local count = math.max(#floors, 1)
-		local free = screenHeight - 24 - HEADER - FOOTER - 8
+		-- the houses in the order of the list, their floors from below
+		local houses: { { name: string, floors: { Shop.Floor } } } = {}
+		local count = 1
+		for _, floor in floors do
+			local house = houses[#houses]
+			if house == nil or house.name ~= floor.place.building then
+				house = { name = floor.place.building, floors = {} }
+				table.insert(houses, house)
+			end
+			table.insert(house.floors, floor)
+			count = math.max(count, #house.floors)
+		end
+		local free = screenHeight - 24 - HEADER - FOOTER - ROOF - 26
 		local height = math.clamp(math.floor(free / count) - GAP, ROW_MIN, ROW_MAX)
-		local listHeight = count * (height + GAP) + GAP
+		local listHeight = count * (height + GAP) + ROOF + 26
 		local tall = HEADER + listHeight + FOOTER
 		local root = UIKit.panel({
 			Name = "Panel",
@@ -576,10 +581,53 @@ function Lift.start()
 			sw = 2,
 			name = "Directory",
 		})
-		-- the highest floor on top, as in the house
-		for index = 1, #floors do
-			local floor = floors[#floors - index + 1]
-			drawRow(glass, floor, GAP + (index - 1) * (height + GAP), height)
+		-- evening sky behind the houses, a street under them
+		local inner = WIDTH - 48
+		box(glass, 2, 2, inner - 4, listHeight - 4, hex("#1B2430"), { r = 16, to = hex("#0E1115") })
+		local stars = Random.new(12)
+		for _ = 1, 34 do
+			local size = stars:NextInteger(1, 3)
+			box(
+				glass,
+				stars:NextNumber(20, inner - 20),
+				stars:NextNumber(10, listHeight * 0.5),
+				size,
+				size,
+				colors.white,
+				{ rr = 0.5, t = stars:NextNumber(0.3, 0.75) }
+			)
+		end
+		box(glass, 16, listHeight - 14, inner - 32, 4, hex("#3A414A"), { r = 2 })
+		local wide = (inner - 32 - (#houses - 1) * 14) / math.max(#houses, 1)
+		for index, house in houses do
+			local accent = BUILDINGS[house.name] or colors.grey
+			local tallHouse = #house.floors * (height + GAP) - GAP
+			local x, top = 16 + (index - 1) * (wide + 14), listHeight - 16 - tallHouse
+			local holder =
+				box(glass, x, top, wide, tallHouse, colors.white, { t = 1, z = 3, name = house.name })
+			-- the highest floor on top
+			for level, floor in house.floors do
+				drawFloor(holder, floor, (#house.floors - level) * (height + GAP), wide, height)
+			end
+			-- roof with the name of the house
+			box(glass, x, top - 9, wide, 5, accent, { r = 2, z = 3 })
+			local shield = box(glass, x + 12, top - ROOF + 5, 72, 32, accent, { r = 7, z = 4 })
+			box(glass, x + 24, top - 12, 4, 8, accent, { z = 3 })
+			box(glass, x + 68, top - 12, 4, 8, accent, { z = 3 })
+			UIKit.label({
+				Size = UDim2.fromScale(1, 1),
+				Text = house.name,
+				TextColor3 = colors.white,
+				TextSize = 24,
+				TextWrapped = false,
+				TextXAlignment = Enum.TextXAlignment.Center,
+				heavy = true,
+				Parent = shield,
+			})
+			-- an aerial with a red light, as on every house of a radio company
+			box(glass, x + wide - 24, top - 34, 3, 26, hex("#7E858E"), { z = 3 })
+			box(glass, x + wide - 22.5, top - 27, 18, 2, hex("#7E858E"), { c = true, z = 3 })
+			box(glass, x + wide - 22.5, top - 35, 7, 7, LED, { c = true, rr = 0.5, z = 4 })
 		end
 		local plate = UIKit.label({
 			Name = "Plate",

@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TextService = game:GetService("TextService")
 
 local Bus = require(script.Parent.Bus)
+local SnackArt = require(script.Parent.SnackArt)
 local Store = require(script.Parent.Store)
 local UIKit = require(script.Parent.UIKit)
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -15,6 +16,7 @@ local Departments = require(Shared:WaitForChild("Departments"))
 local Game = require(Shared:WaitForChild("Game"))
 local Goals = require(Shared:WaitForChild("Goals"))
 local Shop = require(Shared:WaitForChild("Shop"))
+local Snacks = require(Shared:WaitForChild("Snacks"))
 local Steps = require(Shared:WaitForChild("Steps"))
 local Text = require(Shared:WaitForChild("Text"))
 local Types = require(Shared:WaitForChild("Types"))
@@ -56,6 +58,7 @@ local PHONE_SIZE = 72
 local COINS = 9
 local LAPTOP_HEIGHT = 40
 local BOOST_WIDTH, BOOST_HEIGHT = 200, 44
+local SNACK_WIDTH, SNACK_HEIGHT = 200, 52
 local RANK_WIDTH = 150 -- of the rank name in the money card
 local FIRE = Color3.fromHex("#FF9A3D")
 local EVENING = 1020 -- minutes, 17:00
@@ -348,6 +351,19 @@ function Hud.start()
 	})
 	local boostTrack = UIKit.box(boost, 12, BOOST_HEIGHT - 10, BOOST_WIDTH - 24, 4, colors.line, { r = 2 })
 	local boostFill = UIKit.box(boostTrack, 0, 0, 0, 0, colors.yellow, { r = 2 })
+	-- The snack: picture, what it does, one dot for each task that it still lasts
+	local snackChip = UIKit.panel({
+		Name = "SnackChip",
+		AnchorPoint = Vector2.new(1, 0),
+		BackgroundTransparency = 0.04,
+		Size = UDim2.fromOffset(SNACK_WIDTH, SNACK_HEIGHT),
+		Visible = false,
+		radius = 14,
+		stroke = colors.white,
+		strokeAlpha = 0.88,
+		shadow = 10,
+		Parent = gui,
+	})
 	local laptopOpen = false
 	local lockedRun, lockedShown = 0, false
 	local place: () -> () = function() end -- puts the things under the money card in their place
@@ -371,6 +387,42 @@ function Hud.start()
 			boostClock.Text = string.format("%d:%02d", left // 60, left % 60)
 			boostFill.Size = UDim2.fromScale(math.clamp(left / Company.BOOST_SECONDS, 0, 1), 1)
 			boostClock.TextColor3 = if left < 30 then colors.white else colors.yellow
+		end
+	end
+	local shownSnack = ""
+	local function drawSnack(state: Types.State)
+		local snack, eaten = Snacks.current(state), state.snack
+		local key = if snack and eaten then `{snack.id} {eaten.left}` else ""
+		if key == shownSnack then
+			return
+		end
+		shownSnack = key
+		snackChip.Visible = snack ~= nil
+		place()
+		for _, name in { "Snack", "What", "Left" } do
+			local old = snackChip:FindFirstChild(name)
+			if old then
+				old:Destroy()
+			end
+		end
+		if snack == nil or eaten == nil then
+			return
+		end
+		SnackArt.draw(snackChip, snack.id, 30, SNACK_HEIGHT / 2, 42)
+		UIKit.label({
+			Name = "What",
+			Position = UDim2.fromOffset(60, 4),
+			Size = UDim2.fromOffset(SNACK_WIDTH - 66, 26),
+			Text = `{snack.short} {snack.tag}`,
+			TextSize = 18,
+			TextWrapped = false,
+			bold = true,
+			Parent = snackChip,
+		})
+		local dots = UIKit.box(snackChip, 62, 34, 100, 9, colors.white, { t = 1, name = "Left" })
+		for i = 1, snack.tasks do
+			local paint = if i <= eaten.left then colors.yellow else colors.line
+			UIKit.box(dots, (i - 1) * 15, 0, 9, 9, paint, { rr = 0.5 })
 		end
 	end
 	local function showLocked()
@@ -833,6 +885,7 @@ function Hud.start()
 		shownLevel = now
 		drawClock(state)
 		drawExtra(state)
+		drawSnack(state)
 		laptopOpen = state.laptopOpen == true
 		drawChip()
 		local buys = Shop.affordable(state)
@@ -921,6 +974,8 @@ function Hud.start()
 		local y = margin + money.Size.Y.Offset + 8
 		boost.Position = UDim2.new(1, -margin, 0, y)
 		y += if boost.Visible then BOOST_HEIGHT + 8 else 0
+		snackChip.Position = UDim2.new(1, -margin, 0, y)
+		y += if snackChip.Visible then SNACK_HEIGHT + 8 else 0
 		chip.Position = UDim2.new(1, -margin, 0, y)
 		gain.Position = UDim2.new(1, -margin - 8, 0, if chip.Visible then y + LAPTOP_HEIGHT + 4 else y)
 	end

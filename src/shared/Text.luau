@@ -5,7 +5,15 @@ local Types = require("./Types")
 
 export type StepText = { title: string, hint: string }
 export type Lines = { string }
-export type NpcId = "FrontDesk" | "ComSolLead" | "Colleague1" | "Colleague2" | "GoblinHero" | "Dispatcher"
+export type NpcId =
+	"FrontDesk"
+	| "ComSolLead"
+	| "Colleague1"
+	| "Colleague2"
+	| "GoblinHero"
+	| "Dispatcher"
+	| "Cook8"
+	| "Storekeeper"
 export type MapPlace = "OldOak" | "Bakery" | "Pond" | "TownHall"
 
 -- Key = attribute `Prompt` of an Interact anchor, the same string as its `Action`.
@@ -32,6 +40,9 @@ local prompts: { [string]: string } = {
 	HandoverLocked = "Look at the old cap",
 	["Task:ExamFinal"] = "Take the final exam",
 	ExamAgain = "Take the final exam again",
+	Snack = "Get a snack",
+	["Talk:Cook8"] = "Talk to the cook",
+	["Talk:Storekeeper"] = "Ask the storekeeper",
 }
 
 local steps: { [Types.StepId]: StepText } = {
@@ -140,6 +151,52 @@ local dialog: { [NpcId]: { Lines } } = {
 			"And stay calm. Calm is the best tool in this room.",
 		},
 	},
+	Cook8 = {
+		{
+			"Mahlzeit! One snack at a time. A second one only makes you sleepy.",
+			"The Leberkässemmel makes your work worth more. Nobody knows why. We do not ask.",
+			"Eat before the hard tasks, not before the easy ones. That is my whole diploma.",
+		},
+		{
+			"Somebody ordered the salad yesterday. We rang a small bell.",
+			"The Kaspressknödel forgives one mistake. My mother forgives none.",
+			"And the cake? It comes when it wants. Every fifth day, mostly.",
+		},
+		{
+			"The soup of the day is the soup of yesterday, with more experience.",
+			"Double XP hides in the Strudel. It is probably the raisins.",
+			"You have some mustard there. No, there. Perfect, now it is gone.",
+		},
+	},
+	-- The second line is replaced by a real hint while something is missing.
+	Storekeeper = {
+		{
+			"Servus. Everything here has a place. Outside of this room, nothing has a place.",
+			"People lose things in the whole house. Thirty-two things. I have a list.",
+			"Bring them back and everybody works better. Me too, but slower.",
+		},
+		{
+			"You need a screw? Which one? We have eleven thousand. They all have names.",
+			"I hear small things jingle when it is quiet. Follow the glitter.",
+			"And please close the drawer. Not that hard. Now it is open again.",
+		},
+		{
+			"A shelf is a promise. I say that every inventory day. Nobody claps.",
+			"If it turns and glitters, it is ours. If it runs away, it is not.",
+			"The shelf for the finds is in your phone. Mine is full.",
+		},
+	},
+}
+
+-- Name tags of people without a department
+local roles: { [string]: string } = {
+	Cook8 = "Cook of EF8",
+	Storekeeper = "Storekeeper",
+}
+local storekeeper: { [string]: string } = {
+	near = "I heard something jingle: %s, close to %s.",
+	floor = "I heard something jingle: %s. Look at the shelves and in the corners.",
+	nothing = "You found all 32! My list is empty. I feel strange. Is this a holiday?",
 }
 
 -- Used instead of `dialog` when the step is Done.
@@ -424,6 +481,8 @@ return {
 	steps = steps,
 	dialog = dialog,
 	dialogDone = dialogDone,
+	roles = roles,
+	storekeeper = storekeeper,
 	flurfunk = flurfunk,
 	signs = signs,
 	lockedDoors = lockedDoors,

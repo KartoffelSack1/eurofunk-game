@@ -1,15 +1,18 @@
 --[[ How long does the way to CEO and around the world take? A greedy player plays with the real rules of Game.luau.
-    lune run tests/balance.luau [seconds per task, default 75] [share of rounds with 3 stars, default 0.6]
+    lune run tests/balance.luau [seconds per task, default 75] [share of rounds with 3 stars, default 0.6] [extras]
+extras = the player also eats a Leberkässemmel whenever possible and finds a lost thing every third round.
 Prints a table. Fails only when a step is far outside of what we want. ]]
 local process = require("@lune/process")
 local Company = require("../src/shared/Company")
 local Departments = require("../src/shared/Departments")
 local Economy = require("../src/shared/Economy")
 local Game = require("../src/shared/Game")
+local LostThings = require("../src/shared/LostThings")
 local Projects = require("../src/shared/Projects")
 
 local ROUND = tonumber(process.args[1]) or 75
 local PERFECT = tonumber(process.args[2]) or 0.6
+local EXTRAS = process.args[3] == "extras"
 local WALK = 15 -- between two rounds
 local now, seed = 1e6, 7
 local start = now
@@ -97,6 +100,14 @@ local function play(id: string, level: number, parts: number)
 	if s.place ~= home then
 		send({ type = "TravelTo", place = home })
 		wait(12)
+	end
+	if EXTRAS then
+		send({ type = "EatSnack", id = "Semmel" })
+		for _, thing in if rounds % 3 == 0 then LostThings.list else {} do
+			if send({ type = "PickLost", id = thing.id }) then
+				break
+			end
+		end
 	end
 	if not send({ type = "StartTask", task = id, level = level }) then
 		error(`cannot start {id} {level}: {Game.taskRefusal(s, id, level)}`)

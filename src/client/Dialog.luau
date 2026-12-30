@@ -10,7 +10,10 @@ local Departments = require(Shared:WaitForChild("Departments"))
 local Steps = require(Shared:WaitForChild("Steps"))
 local Text = require(Shared:WaitForChild("Text"))
 local Types = require(Shared:WaitForChild("Types"))
+local LostThings = require(Shared:WaitForChild("LostThings"))
+local Places = require(Shared:WaitForChild("Places"))
 local Bus = require(script.Parent:WaitForChild("Bus"))
+local LostSpots = require(script.Parent:WaitForChild("LostSpots"))
 local Npc = require(script.Parent:WaitForChild("Npc"))
 local Store = require(script.Parent:WaitForChild("Store"))
 local UIKit = require(script.Parent:WaitForChild("UIKit"))
@@ -51,12 +54,13 @@ local function roleOf(id: string): string
 			return role
 		end
 	end
-	return Npc.roles[id] or ""
+	return Text.roles[id] or Npc.roles[id] or ""
 end
 
 local ACTION = "DialogNext"
 local INTRO: { [string]: string } = { FrontDesk = "MeetFrontDesk", ComSolLead = "GoComSol" }
 
+local STOREKEEPER = "Storekeeper"
 local FORM_DESK = "FrontDesk" -- keeps the pile with the refund forms
 
 type Lines = { string }
@@ -71,6 +75,30 @@ local function refundLines(): Lines
 	local form = Text.refundForm
 	formAsked += 1
 	return { form.title .. ".", form.statuses[(formAsked - 1) % #form.statuses + 1], form.contact }
+end
+
+-- The storekeeper knows where a missing thing lies: first on this floor, then on the others that are open.
+local function storekeeperLine(state: Types.State): string
+	local pick: LostThings.Thing? = nil
+	local missing = 0
+	for _, thing in LostThings.list do
+		if not state.lost[thing.id] then
+			missing += 1
+			local open = thing.place == state.place or Places.isOpen(state, thing.place)
+			if open and (pick == nil or (thing.place == state.place and pick.place ~= state.place)) then
+				pick = thing
+			end
+		end
+	end
+	if missing == 0 then
+		return Text.storekeeper.nothing
+	end
+	local thing = pick or LostThings.list[1]
+	local floor = LostThings.floor(thing.place) :: LostThings.Floor
+	local where = LostSpots.where(thing.id)
+	return if where
+		then string.format(Text.storekeeper.near, floor.name, where)
+		else string.format(Text.storekeeper.floor, floor.name)
 end
 
 -- First meeting: the first conversation. After that the others take turns.
@@ -108,7 +136,12 @@ local function pickLines(id: string, state: Types.State): Lines?
 	end
 	local visit = visits[id] or 0
 	visits[id] = visit + 1
-	return choices[visit % #choices + 1]
+	local lines = choices[visit % #choices + 1]
+	if id == STOREKEEPER then
+		lines = table.clone(lines)
+		lines[2] = storekeeperLine(state)
+	end
+	return lines
 end
 
 function Dialog.start()

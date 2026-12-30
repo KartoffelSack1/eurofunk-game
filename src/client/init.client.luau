@@ -22,6 +22,9 @@ local MODULES = {
 	"Globe",
 	"Handover",
 	"Moments",
+	"SnackBar",
+	"LostAndFound",
+	"Morning",
 }
 local HELPERS = {
 	"Npc",
@@ -34,6 +37,10 @@ local HELPERS = {
 	"FullScreen",
 	"Figure",
 	"GlobeKit",
+	"SnackArt",
+	"LostArt",
+	"LostSpots",
+	"PhoneLost",
 } -- used by the modules above
 local SLOW = 10 -- seconds before a module that is still starting is reported and passed over
 local WAITING_TEXT = "Connecting to eurofunk ..."

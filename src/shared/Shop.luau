@@ -2,10 +2,13 @@
 -- What the phone, the HUD and the lift show, as plain numbers and words. No Roblox in here.
 local Company = require("./Company")
 local Departments = require("./Departments")
+local DayEvents = require("./DayEvents")
 local Economy = require("./Economy")
 local Game = require("./Game")
+local LostThings = require("./LostThings")
 local Places = require("./Places")
 local Projects = require("./Projects")
+local Snacks = require("./Snacks")
 local Types = require("./Types")
 
 type State = Types.State
@@ -106,7 +109,7 @@ function Shop.affordable(state: State): number
 end
 
 export type Factor = { id: string, name: string, icon: string, factor: number }
--- The factors that multiply to Game.bonus(state), in the order of the shop.
+-- The factors that multiply to Game.bonus(state), in the order of the shop. The last four are often 1.
 function Shop.factors(state: State): { Factor }
 	local tools = 0
 	for _ in Departments.tools(state) do
@@ -128,6 +131,10 @@ function Shop.factors(state: State): { Factor }
 		},
 		{ id = "Tools", name = "Tools", icon = "tool", factor = only("tools", tools) },
 		{ id = "Streak", name = "Streak", icon = "flame", factor = only("streak", state.streak) },
+		{ id = "Places", name = "Places", icon = "globe", factor = 1 + Company.perk(state.sites, "Tasks") },
+		{ id = "Lost", name = "Finds", icon = "pin", factor = LostThings.factor(state) },
+		{ id = "Snack", name = "Snack", icon = "cup", factor = Snacks.factor(state, "pay") },
+		{ id = "Day", name = "Today", icon = "calendar", factor = DayEvents.factor(state, "pay") },
 	}
 end
 
@@ -312,6 +319,9 @@ function Shop.floors(state: State): { Floor }
 				then "Opens after your first day."
 				elseif current and current.id == before.id then `Opens after the exam in {before.name}.`
 				else "Opens when you work there."
+		end
+		if #depts == 0 and place.id ~= "EF1Top" then
+			reason = `Opens when you work in {place.building}.`
 		end
 		local open = Places.isOpen(state, place.id)
 		floors[number] = {

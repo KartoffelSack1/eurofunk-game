@@ -58,6 +58,7 @@ S.station("FrameFit", cf(23.12, 0, 13, -90), { w = 6.4, h = 3.6, y = 2.05, view 
 S.station("LiftTest", cf(10, 0, 5.8), { w = 6, h = 3.6, y = 2.05, view = 5.6, eye = 1.8, stand = 3.3 })
 do
 	kit.anchor("Spawn", { Id = "EF2Ground" }, cf(0, 0.1, 2.2, 180), G.Anchors)
+	for i, q in { { -4.7, 0.25, 4.6 }, { 21.4, 0.25, 28.4 }, { 8.35, 0.76, 27.31 }, { -13.15, 0.69, 6.16 } } do kit.anchor("LostSpot", { Id = "EF2Ground" .. i }, cf(q[1], q[2], q[3]), G.Anchors, { 0.5, 0.5, 0.5 }) end -- places of lost things
 	S.way("Lift", 0, 1.5) S.interact("Lift", 0.98, 1.25, 0.25)
 	S.way("Production", 1.6, 8.6) S.interact("Talk:ProductionLead", 2.5, 1.3, 9.1) S.npc("ProductionLead", 3.0, 9.7, 30)
 	S.npc("ProductionMate1", -9.6, 17.2, 200) S.npc("ProductionMate2", 9.6, 17.9, 170)

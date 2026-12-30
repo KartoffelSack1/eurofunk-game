@@ -8,6 +8,7 @@ local Bus = require(script.Parent.Bus)
 local Store = require(script.Parent.Store)
 local UIKit = require(script.Parent.UIKit)
 local PhoneCareer = require(script.Parent.PhoneCareer)
+local PhoneLost = require(script.Parent.PhoneLost)
 local PhoneShop = require(script.Parent.PhoneShop)
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Departments = require(Shared:WaitForChild("Departments"))
@@ -23,10 +24,12 @@ local STRINGS = {
 		Upgrades = "Upgrades",
 		Career = "Career",
 		Benefits = "Benefits",
+		Lost = "Finds",
 		Settings = "Settings",
 		PutAway = "Put away",
 	} :: { [string]: string },
 	benefitsHeading = "Benefits & forms",
+	lostHeading = "Lost and Found",
 	day = "Day %d",
 	clockedIn = "Day %d, clocked in",
 	clockedOut = "Day %d, clocked out",
@@ -66,6 +69,7 @@ local APPS: { App } = {
 	{ id = "Upgrades", icon = "laptop", top = HEX("#5AB0FF"), low = HEX("#1F5FBF") },
 	{ id = "Career", icon = "career", top = HEX("#FFC94D"), low = HEX("#D98512") },
 	{ id = "Benefits", icon = "dumbbell", top = HEX("#58DE9D"), low = HEX("#1C8F5C") },
+	{ id = "Lost", icon = "pin", top = HEX("#B07CE8"), low = HEX("#6A3FA8") },
 	{ id = "Settings", icon = "sliders", top = HEX("#9BA5B2"), low = HEX("#59626E") },
 }
 -- Name -> department id. The ones without an id come later.
@@ -298,7 +302,7 @@ function Phone.start()
 		TextYAlignment = Enum.TextYAlignment.Top,
 		Parent = widget,
 	})
-	local ICON = 76
+	local ICON, COLUMNS = 66, 4
 	local grid = table.clone(APPS)
 	table.insert(grid, { id = "PutAway", icon = "phone", top = HEX("#3E4654"), low = HEX("#1D222B") })
 	type Badge = (text: string?) -> ()
@@ -336,12 +340,12 @@ function Phone.start()
 		end
 	end
 	for index, app in grid do
-		local column, line = (index - 1) % 3, (index - 1) // 3
-		local gap = (innerW - 2 * PAD - 3 * ICON) / 3
+		local column, line = (index - 1) % COLUMNS, (index - 1) // COLUMNS
+		local gap = (innerW - 2 * PAD - COLUMNS * ICON) / COLUMNS
 		local button = UIKit.button({
 			Name = app.id,
 			BackgroundTransparency = 1,
-			Position = UDim2.fromOffset(PAD + gap / 2 + column * (ICON + gap), 320 + line * 124),
+			Position = UDim2.fromOffset(PAD + gap / 2 + column * (ICON + gap), 334 + line * 124),
 			Size = UDim2.fromOffset(ICON, ICON),
 			radius = 20,
 			Parent = home,
@@ -356,7 +360,7 @@ function Phone.start()
 		UIKit.label({
 			AnchorPoint = Vector2.new(0.5, 0),
 			Position = UDim2.new(0.5, 0, 1, 6),
-			Size = UDim2.fromOffset(112, 24),
+			Size = UDim2.fromOffset(88, 24),
 			Text = STRINGS.apps[app.id],
 			TextSize = 20,
 			TextWrapped = false,
@@ -554,6 +558,7 @@ function Phone.start()
 	-- Upgrades and the career -------------------------------------------------------------------
 	local rowPixels = innerW - 2 * PAD - 8
 	local shopView = PhoneShop.build(pages.Upgrades, rowPixels)
+	local renderLost = PhoneLost.build(pages.Lost, rowPixels)
 	local renderCareer = PhoneCareer.build(pages.Tasks, rowPixels)
 
 	-- Career: the same line, from the first department to the big chair ------------------------
@@ -949,7 +954,10 @@ function Phone.start()
 	local current: string? = nil
 	local draw: () -> ()
 	local function showPage(id: string)
-		heading.Text = if id == "Benefits" then STRINGS.benefitsHeading else STRINGS.apps[id]
+		heading.Text = if id == "Benefits"
+			then STRINGS.benefitsHeading
+			elseif id == "Lost" then STRINGS.lostHeading
+			else STRINGS.apps[id]
 		for name, page in pages do
 			page.scroll.Visible = name == id
 			dockIcons[name].mark.Visible = name == id
@@ -1134,6 +1142,8 @@ function Phone.start()
 			shopView.render(state)
 		elseif current == "Career" then
 			renderPath(state)
+		elseif current == "Lost" then
+			renderLost(state)
 		elseif current == "Settings" then
 			renderSettings(state.settings)
 		end

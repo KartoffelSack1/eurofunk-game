@@ -121,6 +121,9 @@ local USEFUL: { [string]: (State) -> boolean } = {
 	Projects = onTop,
 	Globe = onTop,
 	Handover = onTop,
+	Snack = function(state)
+		return state.step == "Done" and state.trip == nil
+	end,
 }
 
 -- Prompts that stand close to another one get their own key; with the same key only one would show.
@@ -152,6 +155,9 @@ local useTimeClock: () -> ()
 local forCeo: (anchor: Instance, event: string, note: string) -> ()
 
 local RUN: { [string]: (anchor: Instance) -> () } = {
+	Snack = function()
+		Bus.fire("OpenSnack")
+	end,
 	Projects = function()
 		Bus.fire("OpenProjects")
 	end,
@@ -240,6 +246,10 @@ local function learnAction(action: string)
 		end
 		RUN.Lift = function()
 			Bus.fire("OpenLift")
+		end
+	elseif npc and Text.roles[npc] then -- people without a department
+		USEFUL[action] = function(state)
+			return state.step == "Done" and state.trip == nil
 		end
 	elseif npc then
 		for _, dept in Departments.list do
@@ -1049,6 +1059,9 @@ function World.start()
 		return
 	end
 	started = true
+	for id, role in Text.roles do
+		Npc.roles[id] = Npc.roles[id] or role
+	end
 	Npc.start()
 	Life.start()
 	task.spawn(setup)

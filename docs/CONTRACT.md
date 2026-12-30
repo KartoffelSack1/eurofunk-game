@@ -109,7 +109,7 @@ One script `build/maps/<place>.luau` -> `assets/maps/<Place>.rbxm`, model name =
 `NPC` Id = lead id and `<Dept>Mate1`, `<Dept>Mate2`; `Ambience`; doors as in EF1 (`Access` Department with `Id` = department id, Inside, `LockedDoor`).
 Each task has a **station**: a Model tagged `Station`, attribute `Id` = task id, with an invisible Part `View` (camera position and look direction, -Z forward, FOV 50) and, if the task is played in 3D, an invisible Part `Board` (the play surface, Front face to the camera; the task module builds its movable things there itself).
 
-Built so far: `EF1First`, `EF2Top`, `EF8First`, `EF2Ground` (`build/maps/<name>.luau`, check `build/check_<name>.luau`). They stand at x = 14000 to 22000 studs, because the real outside reaches 9000 studs around EF1. New floors take walls, doors, lamps, anchors and stations from `build/lib/shell.luau` and studio, server and fire station things from `build/lib/studio.luau`; `S.save(path, studs)` shifts the whole floor at the end.
+Built so far: `EF1First`, `EF2Top`, `EF8First`, `EF2Ground`, `EF1Top`, `EF8Top` (Cafeteria, Testbox, meeting rooms), `EF2First` (Lager, test lab, packing, Kaffeeküche) (`build/maps/<name>.luau`, check `build/check_<name>.luau`). They stand at x = 14000 to 28000 studs, because the real outside reaches 9000 studs around EF1. New floors take walls, doors, lamps, anchors and stations from `build/lib/shell.luau` and studio, server and fire station things from `build/lib/studio.luau`; `S.save(path, studs)` shifts the whole floor at the end.
 Extra anchor: tag `StationSpot`, Id `ITSol1` to `ITSol3`, 7 x 5 m of free floor for the stations of the next department. An `NPC` whose Id ends with `Lead` and has no role yet is ignored until its department is in `Departments.list`.
 People: `npcRoles` gives the name tag; a lead or mate without an own look in `Npc.luau` gets a spare one. Background people sit at every `OfficeDesk` of a floor (`DESKS`), walkers follow `WALKS`. No task module may need free space behind a board except WallBuilder (0.6 m).
 
@@ -133,3 +133,15 @@ Data: `shared/Projects.luau` (final exam `ExamFinal`, projects of tier 1 and 2; 
 - Robot: `tests/sim/company.luau`; pictures: `build/ui/extra/company.luau`.
 - State: `projects`, `sites` (count), `legacy`, `handovers`, `runEarned`, `boostUntil`, `savedAt`.
 - Top floor `EF1Top`: x = 24000, script `build/maps/ef1top.luau`. Waypoints `Board`, `SignIt`, `WorldRoutes`, `BigPitch`, `ExamBoard`, `ExamFinal`, `Projects`, `Globe`, `Handover`, `Lift`. Interact: `Projects` (Bus `OpenProjects`), `Globe` (Bus `OpenGlobe`), `Handover` (Bus `OpenHandover`), `Task:ExamFinal`, `Task:ExamBoard` and the tasks. The globe is a Model `CompanyGlobe` in the big office with a Part `Ball` (its size and place are used by `src/client/Globe.luau`).
+
+## Small extras: snacks, lost things, surprise of the day
+Pure rules in `shared/Snacks.luau`, `shared/LostThings.luau`, `shared/DayEvents.luau`, tests `tests/extras.luau`, robot `tests/sim/extras.luau`, pictures `build/ui/extra/extras.luau`. All only in free play (step `Done`), never needed to win.
+- State: `snack = {id, left}?`, `lost[id] = true`. The event is not saved, it follows from `state.day` (`DayEvents.today(state)`, from day 2, nil in the story).
+- Actions: `EatSnack{id}` (`Game.snackPrice`, `Game.snackRefusal`: Closed, Full, SoldOut, NoCake), `PickLost{id}` (only on the floor of the thing, pays `Game.lostPay`).
+- Effects: `SnackEaten{id, left, price}`, `SnackDone{id}`, `LostFound{id, money, count, floor, all}` (after a `Reward` with reason "Lost"), `NewDay{day, event}` with ClockIn from day 2.
+- `Game.bonus` = shop factors x `DayEvents` pay x snack pay x `LostThings.factor`; events for one task level act in `Game.pays`. `Shop.factors` shows all of them. Walking: `Game.walkSpeed(state)`.
+- Mistakes: the Backup Line catches the first one, `Snacks.forgives` the next. `TaskHost` shows both in the header.
+- A snack gets smaller with every finished or failed task and exam. The cake is there every fifth day and with the event `Birthday`.
+- Events: one line in `DayEvents.list`; the text of the effect is made from `factors`. `signs` hang paper signs at anchors (`Morning.luau`).
+- Map: `Interact` Action `Snack` (Bus `OpenSnack`); invisible parts tagged `LostSpot`, `Id` = `<Place>1` to `4`, the thing floats in the middle. The part is a 0.5 m cube, its lower face lies on the floor or shelf. `build/lib/lostspots.luau` checks: in reach (7 studs), in sight, not in a closed room, 12 studs from prompts, not in front of a station. Optional attribute `Where` ("the coffee machine") for the hint of the storekeeper, else the nearest named waypoint within 60 studs. NPC ids `Cook8`, `Storekeeper` (roles in `Text.roles`).
+- Client: `SnackBar`, `LostAndFound`, `Morning`, `PhoneLost`; helpers `SnackArt`, `LostArt` (one list of shapes gives the picture and the 3D thing), `LostSpots`. Sounds: `bite`, `jingle`, `liftsong`.

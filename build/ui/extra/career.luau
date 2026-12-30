@@ -72,8 +72,8 @@ return function(api: any)
 			api.key("P")
 		end
 	)
-	-- the lift: two floors, then seven invented ones
-	api.group({ "lift", "lift-locked", "lift-doors", "lift-ride", "lift-seven" }, function()
+	-- the lift: at the start, then with all floors open
+	api.group({ "lift", "lift-locked", "lift-doors", "lift-ride", "lift-8" }, function()
 		api.career({ place = "EF1" })
 		api.fire("OpenLift")
 		api.run(1)
@@ -87,29 +87,12 @@ return function(api: any)
 		api.save("lift-refused", "ef1-lobby")
 		api.me:key("Q")
 		api.run(0.5)
-		local places: any
-		api.Sim.as(api.client, function()
-			places = api.Sim.require(api.client.game:GetService("ReplicatedStorage").Shared.Places)
-		end)
-		for i, name in { "First Level Support", "IT Core", "Production", "Projects", "Management" } do
-			table.insert(places.list, {
-				id = "Fake" .. i,
-				building = if i < 3 then "EF8" else "EF1",
-				floor = "First floor",
-				name = name,
-				info = "Only here for the picture",
-				x = 9000 * i,
-			})
-		end
+		local passed = { ComSol = true, MSol = true, ITSol = true, FirstLevel = true, ITCore = true, Production = true }
+		api.career({ place = "EF2First", passed = passed, met = passed })
 		api.fire("OpenLift")
-		api.run(0.6)
-		api.me:key("Five")
-		api.run(0.5)
-		api.save("lift-seven", "ef1-lobby")
+		api.run(1)
+		api.save("lift-8", "ef2first-lobby")
 		api.me:key("Q")
-		for _ = 1, 5 do
-			table.remove(places.list)
-		end
 		api.run(0.5)
 	end)
 end

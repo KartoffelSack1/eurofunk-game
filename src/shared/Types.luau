@@ -20,7 +20,16 @@ export type CableId = "Uplink" | "Desk" | "Radio" | "Phone" | "VideoWall"
 export type DeviceId = "Radio" | "Phone"
 export type UnitId = "Fire" | "Ambulance" | "Police"
 -- The floors of shared/Places.luau, and the customer
-export type Place = "EF1" | "Musterstadt" | "EF2Top" | "EF1First" | "EF8First" | "EF2Ground" | "EF1Top"
+export type Place =
+	"EF1"
+	| "Musterstadt"
+	| "EF2Top"
+	| "EF1First"
+	| "EF8First"
+	| "EF2Ground"
+	| "EF1Top"
+	| "EF8Top"
+	| "EF2First"
 export type TaskRecord = {
 	level: number, -- highest unlocked level 1..3
 	stars: number, -- best result 1..3
@@ -39,6 +48,7 @@ export type Trip = {
 	startedAt: number,
 	stars: number, -- 0 until finished, then 1..3
 }
+export type Snack = { id: string, left: number } -- left = finished tasks that it still lasts
 export type Settings = { music: number, sfx: number, reducedMotion: boolean }
 export type State = {
 	version: number,
@@ -74,6 +84,8 @@ export type State = {
 	boostUntil: number, -- unix time, end of the CEO boost
 	savedAt: number, -- unix time of the last income, for the money while away
 	incomeRest: number, -- part of a euro that passive income has not paid yet
+	snack: Snack?, -- eaten and still working, see Snacks.luau
+	lost: { [string]: boolean }, -- found lost things, ids of LostThings.luau
 	settings: Settings,
 }
 -- type is one of the action names listed in docs/CONTRACT.md

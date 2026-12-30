@@ -469,6 +469,7 @@ export type Briefing = {
 	stars: number, -- best result, 0 = never played
 	urgent: string?,
 	streak: string?,
+	snack: string?,
 	refusal: string?, -- a friendly reason why it cannot start
 }
 
@@ -486,6 +487,9 @@ function Cards.briefing(
 		Position = UDim2.new(1, -40, 0, 28),
 		Size = UDim2.fromOffset(460, 36),
 	}, 10, Enum.HorizontalAlignment.Right)
+	if data.snack and not (data.streak and data.urgent) then -- three do not fit
+		tag(tags, data.snack, Color3.fromHex("#FF9A3D"), "cup")
+	end
 	if data.streak then
 		tag(tags, data.streak, colors.green, "career")
 	end

@@ -85,6 +85,7 @@ S.station("CoolServers", cf(16.2, 0, 6.76), { w = 6.4, h = 3.6, y = 2.05, view =
 S.station("LaptopPit", cf(21.14, 0, 17.5, -90), { w = 6, h = 3.4, y = 2, view = 5.4, eye = 1.8, stand = 3.1 })
 do
 	kit.anchor("Spawn", { Id = "EF8First" }, cf(0, 0.1, 2.2, 180), G.Anchors)
+	for i, q in { { 5.3, 0.25, -7.7 }, { 2.1, 0.71, 20.9 }, { -21.7, 0.25, 18.4 }, { 12.8, 0.25, 21.7 } } do kit.anchor("LostSpot", { Id = "EF8First" .. i }, cf(q[1], q[2], q[3]), G.Anchors, { 0.5, 0.5, 0.5 }) end -- places of lost things
 	S.way("Lift", 0, 1.5) S.interact("Lift", 0.98, 1.25, 0.25)
 	S.way("ITCore", -0.9, 11.1) S.interact("Talk:ITCoreLead", -1.7, 1.3, 11.1) S.npc("ITCoreLead", -3.1, 11.1, -90)
 	S.npc("ITCoreMate1", 6.4, 17.9, 160) S.npc("ITCoreMate2", 20.9, 11.5, 35)

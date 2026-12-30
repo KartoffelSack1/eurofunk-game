@@ -99,6 +99,7 @@ S.station("ClearLine", cf(1.2, 0, 6.65), { w = 4.4, h = 2.6, y = 2, view = 4.4, 
 S.station("RemoteRescue", cf(9.2, 0, 6.65), { w = 5.6, h = 3.2, y = 1.95, view = 5, eye = 1.8, stand = 3 })
 do
 	kit.anchor("Spawn", { Id = "EF1First" }, cf(0, 0.1, 2.2, 180), G.Anchors)
+	for i, q in { { -18.6, 0.25, 7.4 }, { 7.5, 0.25, -1 }, { -8.29, 0.54, 13.4 }, { 12.75, 0.25, 18.82 } } do kit.anchor("LostSpot", { Id = "EF1First" .. i }, cf(q[1], q[2], q[3]), G.Anchors, { 0.5, 0.5, 0.5 }) end -- places of lost things
 	S.way("Lift", 0, 1.5) S.interact("Lift", 0.98, 1.25, 0.25)
 	S.way("FirstLevel", -4.2, 8.4) S.interact("Talk:FirstLevelLead", -3.2, 1.3, 9.0) S.npc("FirstLevelLead", -2.9, 9.7, 30)
 	S.npc("FirstLevelMate1", 13.2, 8.3, -150) S.npc("FirstLevelMate2", 5.4, 11.3, 160)

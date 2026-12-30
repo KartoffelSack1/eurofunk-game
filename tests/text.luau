@@ -90,8 +90,20 @@ local PROMPTS = {
 	"HandoverLocked",
 	"Task:ExamFinal",
 	"ExamAgain",
+	"Snack",
+	"Talk:Cook8",
+	"Talk:Storekeeper",
 }
-local NPCS = { "FrontDesk", "ComSolLead", "Colleague1", "Colleague2", "GoblinHero", "Dispatcher" }
+local NPCS = {
+	"FrontDesk",
+	"ComSolLead",
+	"Colleague1",
+	"Colleague2",
+	"GoblinHero",
+	"Dispatcher",
+	"Cook8",
+	"Storekeeper",
+}
 local PARTS = { "Frame", "RackBody", "Backbone", "Top", "Touchscreen", "Monitors", "LightBar" }
 local CABLES = { "Uplink", "Desk", "Radio", "Phone", "VideoWall" }
 
@@ -117,6 +129,11 @@ local function checkDialog(dialog: any, npcs: { string }, where: string)
 	end
 end
 checkDialog(Text.dialog, NPCS, "dialog")
+checkMap(Text.roles, { "Cook8", "Storekeeper" }, "roles", 24)
+checkKeys(Text.storekeeper, { "near", "floor", "nothing" }, "storekeeper")
+for key, line in Text.storekeeper do
+	checkText(line, `storekeeper.{key}`, 90)
+end
 checkDialog(Text.dialogDone, { "FrontDesk", "ComSolLead" }, "dialogDone")
 
 checkList(Text.flurfunk, "flurfunk", 30, 110)

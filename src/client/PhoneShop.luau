@@ -134,9 +134,16 @@ function PhoneShop.build(page: Page, width: number): View
 	type Cell = { frame: Frame, value: TextLabel, name: TextLabel, icon: Frame }
 	local cells: { Cell } = {}
 	local wide = (width - 24) / 4
-	for i = 1, 4 do
-		local cell =
-			box(summary, 12 + (i - 1) * wide + 2, 86, wide - 4, 44, colors.black, { r = 10, t = 0.72 })
+	for i = 1, 8 do -- the second row holds the extras and is there only when one of them does something
+		local cell = box(
+			summary,
+			12 + (i - 1) % 4 * wide + 2,
+			86 + (i - 1) // 4 * 48,
+			wide - 4,
+			44,
+			colors.black,
+			{ r = 10, t = 0.72 }
+		)
 		cells[i] = {
 			frame = cell,
 			icon = box(cell, 7, 6, 14, 14, colors.white, { t = 1 }),
@@ -518,8 +525,18 @@ function PhoneShop.build(page: Page, width: number): View
 		if key ~= bonusKey then
 			bonusKey = key
 			local all = 1
+			local extras = false
+			for i, one in factors do
+				extras = extras or (i > 4 and one.factor ~= 1)
+			end
+			local tall = if extras then 188 else 140
+			if summary.Size.Y.Offset ~= tall then
+				summary.Size = UDim2.fromOffset(width, tall)
+				page.refresh()
+			end
 			for i, one in factors do
 				local cell = cells[i]
+				cell.frame.Visible = i <= 4 or extras
 				all *= one.factor
 				if #cell.icon:GetChildren() == 0 then
 					UIKit.icon(

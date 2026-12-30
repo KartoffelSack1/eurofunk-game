@@ -8,7 +8,7 @@ local function check(ok: boolean, message: string)
 end
 
 local contract =
-	"click step door locked correct wrong done coin upgrade promotion phone plug van meow cheer beep buzz clock stamp fly rocket warm"
+	"click step door locked correct wrong done coin upgrade promotion phone plug van meow cheer beep buzz clock stamp fly rocket warm bite jingle liftsong"
 local count = 0
 for key in string.gmatch(contract, "%a+") do
 	count += 1

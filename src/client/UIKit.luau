@@ -1324,7 +1324,7 @@ end
 type Face = {
 	skin: string,
 	hair: string?,
-	style: string?, -- short | bun | long | curly | cap | braid | beanie | helmet
+	style: string?, -- short | bun | long | curly | cap | braid | beanie | helmet | bald
 	shirt: string,
 	back: string,
 	headset: boolean?,
@@ -1350,6 +1350,10 @@ type Face = {
 	braces: string?,
 	bow: string?, -- bow tie
 	chef: boolean?, -- white hat and apron with the red mark
+	kitchen: string?, -- cloth apron and headscarf
+	wide: boolean?, -- very big glasses (with `glasses`)
+	moustache: boolean?,
+	pencil: boolean?, -- behind the ear
 }
 local FACES: { [string]: Face } = {
 	FrontDesk = {
@@ -1556,6 +1560,29 @@ local FACES: { [string]: Face } = {
 		chef = true,
 		held = "ladle",
 	},
+	Cook8 = {
+		skin = "#F2C9A8",
+		hair = "#8E3B22",
+		style = "curly",
+		shirt = "#FFF3DF",
+		back = "#F6D08A",
+		glasses = true,
+		wide = true,
+		rims = "#F2A900",
+		kitchen = "#F0832B",
+		held = "ladle",
+	},
+	Storekeeper = {
+		skin = "#E6BC98",
+		hair = "#9AA0A7",
+		style = "bald",
+		shirt = "#DCE5EE",
+		back = "#A9BCD0",
+		moustache = true,
+		pencil = true,
+		vest = "#3B5673",
+		bow = "#F5C024",
+	},
 	Trudi = {
 		skin = "#F2C29B",
 		hair = "#E3E6EA",
@@ -1760,6 +1787,11 @@ function UIKit.portrait(id: string, props: Props): (Frame, (talking: boolean) ->
 				z = 4,
 			})
 		end
+	elseif face.style == "bald" then
+		box(head, 60, 32, 30, 10, colors.white, { rr = 0.5, t = 0.75, z = 4, rot = -14 }) -- it shines
+		for _, side in { -1, 1 } do
+			box(head, 80 + side * 32, 62, 11, 26, hair, { c = true, rr = 0.5, z = 4 })
+		end
 	else
 		box(head, 46, 24, 68, 28, hair, { r = 14, z = 4, to = hair:Lerp(colors.white, 0.08) })
 		box(head, 44, 34, 12, if face.style == "short" then 24 else 40, hair, { r = 6, z = 4 })
@@ -1784,15 +1816,22 @@ function UIKit.portrait(id: string, props: Props): (Frame, (talking: boolean) ->
 				head,
 				80 + side * 14,
 				69,
-				22,
-				18,
+				if face.wide then 27 else 22,
+				if face.wide then 27 else 18,
 				colors.white,
-				{ c = true, t = 0.8, r = 8, z = 8, stroke = rims, sw = 2 }
+				{
+					c = true,
+					t = 0.8,
+					r = if face.wide then 13 else 8,
+					z = 8,
+					stroke = rims,
+					sw = if face.wide then 3 else 2,
+				}
 			)
 		end
 	end
 	if face.glasses then
-		box(head, 80, 68, 7, 2, rims, { c = true, z = 8 })
+		box(head, 80, if face.wide then 66 else 68, if face.wide then 5 else 7, 2, rims, { c = true, z = 8 })
 	end
 	box(
 		head,
@@ -1808,6 +1847,12 @@ function UIKit.portrait(id: string, props: Props): (Frame, (talking: boolean) ->
 		for _, side in { -1, 1 } do
 			box(head, 80 + side * 11, 84, 22, 6, hair, { c = true, r = 3, z = 9, rot = side * 10 })
 			box(head, 80 + side * 30, 80, 7, 28, hair, { c = true, r = 3, z = 4 })
+		end
+	end
+	if face.moustache then
+		for _, side in { -1, 1 } do
+			box(head, 80 + side * 10, 85, 23, 9, hair, { c = true, rr = 0.5, z = 9, rot = side * 12 })
+			box(head, 80 + side * 21, 85, 11, 6, hair, { c = true, rr = 0.5, z = 9, rot = side * -34 })
 		end
 	end
 	-- a smile: a dark oval whose upper part is covered by skin
@@ -1876,6 +1921,11 @@ function UIKit.portrait(id: string, props: Props): (Frame, (talking: boolean) ->
 		box(head, 119, 35, 10, 5, colors.yellow, { c = true, r = 2, z = 10, rot = 24 })
 		box(head, 105, 67, 4, 18, hex("#D3D8DD"), { c = true, r = 1, z = 9, rot = 24 })
 	end
+	if face.pencil then
+		box(head, 114, 50, 7, 34, hex("#F5C024"), { c = true, r = 2, z = 9, rot = 28 })
+		box(head, 122.5, 34, 7, 6, hex("#E88CA0"), { c = true, r = 2, z = 9, rot = 28 })
+		box(head, 105, 66, 5, 5, hex("#E9C9A0"), { c = true, r = 2, z = 9, rot = 28 })
+	end
 	if face.scarf then
 		local wool = hex(face.scarf)
 		for i = -3, 3 do
@@ -1913,6 +1963,24 @@ function UIKit.portrait(id: string, props: Props): (Frame, (talking: boolean) ->
 		box(at, 48, 130, 64, 30, leather, { r = 4, z = 7, to = leather:Lerp(colors.black, 0.25) })
 		box(at, 58, 142, 44, 18, leather:Lerp(colors.black, 0.2), { r = 3, z = 8 })
 		box(at, 66, 134, 5, 14, colors.red, { r = 2, z = 9 })
+	end
+	if face.kitchen then
+		local cloth = hex(face.kitchen)
+		local soft = cloth:Lerp(colors.white, 0.3)
+		for _, side in { -1, 1 } do
+			box(at, 80 + side * 23, 124, 8, 30, cloth, { c = true, z = 6, rot = side * -13 })
+		end
+		box(at, 48, 130, 64, 30, cloth, { r = 4, z = 7, to = cloth:Lerp(colors.black, 0.2) })
+		box(at, 58, 143, 44, 17, soft, { r = 3, z = 8 })
+		-- headscarf with a knot
+		for i = -3, 3 do
+			local tone = if i % 2 == 0 then cloth else soft
+			box(head, 80 + i * 11, 26 + i * i * 1.3, 18, 13, tone, { c = true, r = 5, z = 7, rot = i * 9 })
+		end
+		for _, side in { -1, 1 } do
+			box(head, 80 + side * 9, 15, 18, 11, cloth, { c = true, rr = 0.5, z = 8, rot = side * -28 })
+		end
+		box(head, 80, 18, 8, 9, cloth:Lerp(colors.black, 0.2), { c = true, rr = 0.5, z = 9 })
 	end
 	if face.braces then
 		for _, side in { -1, 1 } do

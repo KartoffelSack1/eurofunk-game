@@ -25,6 +25,8 @@ Npc.roles = {
 	Colleague2 = "Colleague",
 	GoblinHero = "Legend of IT-Sol",
 	Dispatcher = "Dispatcher",
+	Cook8 = "Cook of EF8",
+	Storekeeper = "Storekeeper",
 } :: { [string]: string }
 
 -- The leads bring their role along with their department, the two mates get the short name of the team.
@@ -94,6 +96,11 @@ type Look = {
 	braces: Color3?,
 	bow: Color3?, -- bow tie
 	chef: boolean?, -- white hat and apron with the red mark
+	kitchen: Color3?, -- cloth apron with a big pocket and a headscarf of the same colour
+	rims: Color3?, -- big round glasses of this colour
+	moustache: boolean?, -- without a beard
+	pencil: boolean?, -- behind the ear
+	keys: boolean?, -- a big ring of keys on the belt
 }
 local LOOKS: { [string]: Look } = {
 	FrontDesk = {
@@ -657,6 +664,167 @@ local LOOKS: { [string]: Look } = {
 		hood = true,
 		headset = true,
 	},
+	Desk51 = {
+		skin = hex("#F0C8A8"),
+		hair = hex("#5A3420"),
+		hairStyle = "short",
+		shirt = hex("#EE7A24"),
+		under = WHITE,
+		trousers = hex("#34425C"),
+		hood = true,
+	},
+	Desk52 = {
+		skin = hex("#8F5F41"),
+		hair = hex("#17120F"),
+		hairStyle = "curls",
+		shirt = hex("#2C7A78"),
+		under = WHITE,
+		trousers = hex("#2B3038"),
+	},
+	Desk53 = {
+		skin = hex("#E3B48C"),
+		hair = hex("#8C9097"),
+		hairStyle = "bald",
+		shirt = SOFTSHELL,
+		under = WHITE,
+		trousers = hex("#4A515C"),
+		staff = true,
+		glasses = true,
+	},
+	Desk54 = {
+		skin = hex("#F6D7BD"),
+		hair = hex("#D8AE62"),
+		hairStyle = "braid",
+		shirt = hex("#7A5BB5"),
+		under = WHITE,
+		trousers = hex("#34425C"),
+	},
+	Desk55 = {
+		skin = hex("#C98E63"),
+		hair = hex("#241915"),
+		hairStyle = "spiky",
+		shirt = hex("#FFC531"),
+		under = WHITE,
+		trousers = hex("#3C424B"),
+		beard = true,
+	},
+	Desk56 = {
+		skin = hex("#F2CFB2"),
+		hair = hex("#A23B22"),
+		hairStyle = "ponytail",
+		shirt = SOFTSHELL,
+		under = WHITE,
+		trousers = hex("#23272E"),
+		staff = true,
+	},
+	Desk57 = {
+		skin = hex("#6E4934"),
+		hair = hex("#1A1412"),
+		hairStyle = "short",
+		shirt = hex("#8C3B4A"),
+		under = WHITE,
+		trousers = hex("#34425C"),
+		glasses = true,
+	},
+	Desk61 = {
+		skin = hex("#EBC09A"),
+		hair = hex("#6A6D73"),
+		hairStyle = "bun",
+		shirt = hex("#2C5C93"),
+		under = WHITE,
+		trousers = hex("#3C424B"),
+		glasses = true,
+	},
+	Desk62 = {
+		skin = hex("#D9A277"),
+		hair = hex("#2A1B15"),
+		hairStyle = "short",
+		shirt = hex("#E0A32E"),
+		under = WHITE,
+		trousers = hex("#34425C"),
+		beard = true,
+	},
+	Desk63 = {
+		skin = hex("#F1CBAB"),
+		hair = hex("#4A2F1E"),
+		hairStyle = "curly",
+		shirt = SOFTSHELL,
+		under = WHITE,
+		trousers = hex("#2B3038"),
+		staff = true,
+	},
+	Walk15 = {
+		skin = hex("#C98F63"),
+		hair = hex("#2A1B15"),
+		hairStyle = "pixie",
+		shirt = hex("#F0832B"),
+		under = WHITE,
+		trousers = hex("#34425C"),
+		prop = "tablet",
+		scale = 0.96,
+	},
+	Walk16 = {
+		skin = hex("#F2CDB0"),
+		hair = hex("#B5652A"),
+		hairStyle = "short",
+		shirt = SOFTSHELL,
+		under = WHITE,
+		trousers = hex("#2B3038"),
+		staff = true,
+		beard = true,
+		prop = "cup",
+		scale = 1.03,
+	},
+	Walk17 = {
+		skin = hex("#E0AE80"),
+		hair = hex("#3A2418"),
+		hairStyle = "short",
+		shirt = hex("#DDE3EA"),
+		under = WHITE,
+		trousers = hex("#22406B"),
+		overall = hex("#22406B"),
+		cap = hex("#F5C024"),
+		prop = "labeler",
+		scale = 1.01,
+	},
+	Walk18 = {
+		skin = hex("#7A4E36"),
+		hair = hex("#17120F"),
+		hairStyle = "braid",
+		shirt = hex("#F5C024"),
+		under = WHITE,
+		trousers = hex("#3C424B"),
+		gloves = hex("#4A515C"),
+		prop = "tape",
+		scale = 0.97,
+	},
+	Cook8 = {
+		skin = hex("#F2C9A8"),
+		hair = hex("#8E3B22"),
+		hairStyle = "curls",
+		shirt = hex("#FFF3DF"),
+		under = WHITE,
+		trousers = hex("#34425C"),
+		kitchen = hex("#F0832B"),
+		rims = hex("#FFC531"),
+		prop = "ladle",
+		scale = 0.95,
+	},
+	Storekeeper = {
+		skin = hex("#E6BC98"),
+		hair = hex("#9AA0A7"),
+		hairStyle = "bald",
+		moustache = true,
+		pencil = true,
+		keys = true,
+		shirt = hex("#DCE5EE"),
+		under = WHITE,
+		trousers = hex("#3E4338"),
+		vest = hex("#3B5673"),
+		bow = hex("#F5C024"),
+		prop = "tablet",
+		scale = 1,
+	},
 	Walk13 = {
 		skin = hex("#F0C8A8"),
 		hair = hex("#4A2F1E"),
@@ -758,8 +926,16 @@ local LOOKS: { [string]: Look } = {
 }
 
 -- The first desk look of a floor; the next desks take the following numbers until one is missing.
-local DESKS: { [string]: number } =
-	{ EF1 = 1, EF2Top = 4, EF1First = 8, EF8First = 21, EF2Ground = 31, EF1Top = 41 }
+local DESKS: { [string]: number } = {
+	EF1 = 1,
+	EF2Top = 4,
+	EF1First = 8,
+	EF8First = 21,
+	EF2Ground = 31,
+	EF1Top = 41,
+	EF8Top = 51,
+	EF2First = 61,
+}
 
 -- Things that are held and looked at in the same way
 local SAME_HOLD: { [string]: string } = {
@@ -788,6 +964,10 @@ local WALKS: { Way } = {
 	{ id = "Walk12", place = "EF2Ground", points = { Vector2.new(-15.8, 13.7), Vector2.new(-4.4, 13.7) } },
 	{ id = "Walk13", place = "EF1Top", points = { Vector2.new(-22.5, 4.35), Vector2.new(23, 4.35) } },
 	{ id = "Walk14", place = "EF1Top", points = { Vector2.new(-17.5, 7.4), Vector2.new(-17.5, 18) } },
+	{ id = "Walk15", place = "EF8Top", points = { Vector2.new(-19.5, 4.3), Vector2.new(18, 4.3) } },
+	{ id = "Walk16", place = "EF8Top", points = { Vector2.new(1, 7.6), Vector2.new(1, 18) } },
+	{ id = "Walk17", place = "EF2First", points = { Vector2.new(-19, 4.3), Vector2.new(19.5, 4.3) } },
+	{ id = "Walk18", place = "EF2First", points = { Vector2.new(-5.1, 7.8), Vector2.new(-5.1, 20.6) } },
 	{ id = "Walk1", points = { Vector2.new(9, 2), Vector2.new(33, 2) } },
 	{ id = "Walk2", points = { Vector2.new(19.4, -6.4), Vector2.new(9.4, -6.4) } },
 	{ id = "Walk3", points = { Vector2.new(37.5, -4.2), Vector2.new(37.5, 1.5) } },
@@ -1308,6 +1488,50 @@ local function screwdriver(head: Part, k: number)
 	rod(head, "DriverGrip", 0.13 * k, 0.5 * k, at * at3(0, 0.3 * k, 0), RED)
 	rod(head, "DriverCap", 0.14 * k, 0.1 * k, at * at3(0, 0.42 * k, 0), GOLD)
 	rod(head, "DriverBlade", 0.05 * k, 0.62 * k, at * at3(0, -0.24 * k, 0), STEEL)
+end
+
+-- Two round rings, bigger than the eyes behind them
+local function bigGlasses(head: Part, k: number, color: Color3)
+	for _, side in { -1, 1 } do
+		local middle = at3(side * 0.25 * k, 0.02 * k, -0.63 * k) * CFrame.Angles(0, side * -0.12, 0)
+		for index = 0, 11 do
+			local turn = middle * CFrame.Angles(0, 0, index * math.pi / 6)
+			box(head, "Rim", V(0.12, 0.05, 0.05) * k, turn * at3(0, 0.205 * k, 0), color)
+		end
+		box(
+			head,
+			"Temple",
+			V(0.035, 0.045, 0.6) * k,
+			at3(side * 0.53 * k, 0.08 * k, -0.32 * k) * CFrame.Angles(0, side * -0.16, 0),
+			color
+		)
+	end
+	box(head, "Rim", V(0.1, 0.045, 0.045) * k, at3(0, 0.07 * k, -0.66 * k), color)
+end
+
+-- Broad, combed to both sides and turned up at the ends
+local function moustache(head: Part, k: number, color: Color3)
+	for _, side in { -1, 1 } do
+		for index, size in { V(0.28, 0.15, 0.14), V(0.22, 0.12, 0.12), V(0.13, 0.08, 0.09) } do
+			local x, y = 0.02 + index * 0.1, -0.2 + ({ 0, -0.015, 0.05 })[index]
+			egg(
+				head,
+				"Moustache",
+				size * k,
+				at3(side * x * k, y * k, (-0.62 + index * 0.02) * k)
+					* CFrame.Angles(0, 0, side * ({ -0.3, -0.05, 0.7 })[index]),
+				if index == 3 then color:Lerp(WHITE, 0.2) else color
+			)
+		end
+	end
+end
+
+local function pencil(head: Part, k: number)
+	local at = at3(0.61 * k, 0.17 * k, -0.12 * k) * CFrame.Angles(0.35 - math.pi / 2, 0, 0)
+	rod(head, "Pencil", 0.085 * k, 0.72 * k, at, hex("#F5C024"))
+	rod(head, "PencilRubber", 0.09 * k, 0.09 * k, at * at3(0, -0.4 * k, 0), hex("#E88CA0"))
+	rod(head, "PencilWood", 0.065 * k, 0.1 * k, at * at3(0, 0.41 * k, 0), hex("#E9C9A0"))
+	rod(head, "PencilTip", 0.03 * k, 0.08 * k, at * at3(0, 0.49 * k, 0), DARK)
 end
 
 -- Body ----------------------------------------------------------------------------------------
@@ -1887,6 +2111,79 @@ local function chefClothes(torso: Part, head: Part, k: number)
 	egg(head, "Teeth", V(0.36, 0.1, 0.1) * k, at3(0, -0.245 * k, -0.545 * k), WHITE)
 end
 
+-- Cloth apron with a wide pocket (a wooden spoon and a whisk look out of it) and a scarf in the hair
+local function kitchenApron(torso: Part, head: Part, k: number, color: Color3)
+	local fabric, soft = Enum.Material.Fabric, color:Lerp(WHITE, 0.25)
+	box(torso, "Apron", V(1.18, 1.12, 0.07) * k, at3(0, 0.62 * k, -0.47 * k), color).Material = fabric
+	box(
+		torso,
+		"Apron",
+		V(1.5, 1.05, 0.06) * k,
+		at3(0, -0.42 * k, -0.53 * k) * CFrame.Angles(0.1, 0, 0),
+		color
+	).Material =
+		fabric
+	box(
+		torso,
+		"ApronHem",
+		V(1.5, 0.1, 0.07) * k,
+		at3(0, -0.88 * k, -0.585 * k) * CFrame.Angles(0.1, 0, 0),
+		WHITE
+	)
+	trunk(torso, "ApronBelt", V(1.82, 0.12, 0.92) * k, at3(0, 0.1 * k, 0), color:Lerp(DARK, 0.25))
+	box(torso, "ApronPocket", V(0.95, 0.42, 0.05) * k, at3(0, -0.28 * k, -0.57 * k), soft)
+	rod(torso, "Spoon", 0.07 * k, 0.42 * k, at3(-0.22 * k, 0.04 * k, -0.56 * k), hex("#C89B6A"))
+	egg(torso, "Spoon", V(0.19, 0.25, 0.07) * k, at3(-0.22 * k, 0.3 * k, -0.56 * k), hex("#C89B6A"))
+	rod(torso, "Whisk", 0.06 * k, 0.3 * k, at3(0.24 * k, 0 * k, -0.56 * k), RED)
+	egg(torso, "Whisk", V(0.18, 0.3, 0.12) * k, at3(0.24 * k, 0.26 * k, -0.56 * k), STEEL)
+	for _, side in { -1, 1 } do
+		strap(
+			torso,
+			"ApronStrap",
+			0.1 * k,
+			V(side * 0.5, 1.13, -0.46) * k,
+			V(side * 0.3, 1.6, -0.2) * k,
+			color
+		)
+	end
+	-- the scarf: a band over the hair with a knot on top
+	for index = -4, 4 do
+		local turn = index * 0.36
+		egg(
+			head,
+			"HeadScarf",
+			V(0.36, 0.22, 0.4) * k,
+			at3(math.sin(turn) * 0.72 * k, (0.12 + math.cos(turn) * 0.62) * k, -0.2 * k)
+				* CFrame.Angles(0, 0, -turn),
+			if index % 2 == 0 then color else soft
+		)
+	end
+	for _, side in { -1, 1 } do
+		egg(
+			head,
+			"HeadScarf",
+			V(0.34, 0.2, 0.18) * k,
+			at3(side * 0.17 * k, 0.94 * k, -0.24 * k) * CFrame.Angles(0, 0, side * 0.6),
+			color
+		)
+	end
+end
+
+-- For everything that has a lock
+local function keyRing(torso: Part, k: number)
+	local at = at3(-0.62 * k, -0.12 * k, -0.52 * k)
+	for index = 0, 7 do
+		local turn = at * CFrame.Angles(0, 0, index * math.pi / 4)
+		box(torso, "KeyRing", V(0.13, 0.035, 0.035) * k, turn * at3(0, 0.15 * k, 0), STEEL)
+	end
+	for index = -2, 2 do
+		local hang = at * at3(index * 0.045 * k, -0.15 * k, -0.02 * k) * CFrame.Angles(0, 0, index * 0.28)
+		local tone = if index % 2 == 0 then GOLD else STEEL
+		rod(torso, "Key", 0.045 * k, 0.32 * k, hang * at3(0, -0.15 * k, 0), tone)
+		box(torso, "Key", V(0.1, 0.09, 0.03) * k, hang * at3(0.04 * k, -0.28 * k, 0), tone)
+	end
+end
+
 local function nameTag(head: Part, role: string)
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "Role"
@@ -2308,6 +2605,8 @@ local function build(id: string, look: Look, home: CFrame, mode: string): Person
 			apron(torso, k, look.apron)
 		elseif look.chef then
 			chefClothes(torso, head, k)
+		elseif look.kitchen then
+			kitchenApron(torso, head, k, look.kitchen)
 		elseif not look.chain then
 			lanyard(torso, k)
 		end
@@ -2339,6 +2638,17 @@ local function build(id: string, look: Look, home: CFrame, mode: string): Person
 		end
 		if look.glasses then
 			glasses(head, k)
+		elseif look.rims then
+			bigGlasses(head, k, look.rims)
+		end
+		if look.moustache and look.hair then
+			moustache(head, k, look.hair)
+		end
+		if look.pencil then
+			pencil(head, k)
+		end
+		if look.keys then
+			keyRing(torso, k)
 		end
 		if look.headset then
 			headset(head, k)

@@ -6,8 +6,8 @@ local Remotes = require(script.Remotes) -- first, so clients find the remotes at
 local PlayerData = require(script.PlayerData)
 local Actions = require(script.Actions)
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
-local Economy = require(Shared:WaitForChild("Economy"))
 local Game = require(Shared:WaitForChild("Game"))
+local LostThings = require(Shared:WaitForChild("LostThings"))
 
 -- EF1 is the normal SpawnLocation; only a player who is on a trip has to be moved.
 local function placeCharacter(player: Player, character: Model)
@@ -77,9 +77,16 @@ task.spawn(function()
 				Remotes.State:FireClient(player, richer, {})
 			end
 			local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
-			local speed = Economy.walkSpeed(state.upgrades)
+			local speed = Game.walkSpeed(state)
 			if humanoid and humanoid.WalkSpeed ~= speed and humanoid.WalkSpeed > 0 then
 				humanoid.WalkSpeed = speed
+			end
+			-- everything found: a title on the name tag
+			if humanoid and LostThings.hasGlove(state) then
+				local name = `{player.DisplayName} ({LostThings.GLOVE})`
+				if humanoid.DisplayName ~= name then
+					humanoid.DisplayName = name
+				end
 			end
 		end
 	end

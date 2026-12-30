@@ -7,8 +7,10 @@ local UIKit = require(script.Parent.UIKit)
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Departments = require(Shared:WaitForChild("Departments"))
 local Company = require(Shared:WaitForChild("Company"))
+local DayEvents = require(Shared:WaitForChild("DayEvents"))
 local Economy = require(Shared:WaitForChild("Economy"))
 local Game = require(Shared:WaitForChild("Game"))
+local LostThings = require(Shared:WaitForChild("LostThings"))
 local Places = require(Shared:WaitForChild("Places"))
 local Shop = require(Shared:WaitForChild("Shop"))
 local Types = require(Shared:WaitForChild("Types"))
@@ -61,6 +63,8 @@ local PhoneCareer = {}
 -- Everything that this page shows, as one text.
 local function keyOf(state: Types.State): string
 	local parts: { any } = { state.day, state.dayEarned, state.clockedIn, state.streak, state.laptop }
+	table.insert(parts, if state.snack then state.snack.id else "")
+	table.insert(parts, LostThings.factor(state))
 	table.insert(parts, state.upgrades.Certificates or 0)
 	for _, dept in Departments.list do
 		table.insert(parts, state.met[dept.id] == true)
@@ -177,7 +181,9 @@ function PhoneCareer.build(page: Page, width: number): (state: Types.State, visi
 
 	local function drawToday(state: Types.State)
 		local hot = state.streak >= 2
-		local card = add("Today", if hot then 118 else 82, colors.raised)
+		local event = if state.clockedIn then DayEvents.today(state) else nil
+		local base = if event then 126 else 78 -- the surprise of the day needs two lines
+		local card = add("Today", base + (if hot then 40 else 4), colors.raised)
 		local third = (width - 32) / 3
 		local columns: { { any } } = {
 			{ STRINGS.today, string.format(STRINGS.day, state.day), colors.white },
@@ -194,8 +200,20 @@ function PhoneCareer.build(page: Page, width: number): (state: Types.State, visi
 				box(card, x - 9, 14, 1, 52, colors.line, {})
 			end
 		end
+		if event then
+			local paint = hex(event.color)
+			local note = box(card, 8, 76, width - 16, 46, paint, { r = 12, t = 0.78, name = "Surprise" })
+			UIKit.icon(event.icon, {
+				Position = UDim2.fromOffset(10, 13),
+				Size = UDim2.fromOffset(20, 20),
+				color = paint:Lerp(colors.white, 0.35),
+				Parent = note,
+			})
+			label(note, 38, 2, width - 58, 24, event.title, { TextSize = 18, bold = true })
+			label(note, 38, 22, width - 58, 22, DayEvents.effect(event), { TextSize = 17 })
+		end
 		if hot then
-			local strip = box(card, 8, 78, width - 16, 32, hex("#4A2A16"), { r = 12 })
+			local strip = box(card, 8, base, width - 16, 32, hex("#4A2A16"), { r = 12 })
 			UIKit.icon("flame", {
 				Position = UDim2.fromOffset(10, 7),
 				Size = UDim2.fromOffset(18, 18),

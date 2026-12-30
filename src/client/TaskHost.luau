@@ -17,9 +17,11 @@ local Departments = require(Shared:WaitForChild("Departments"))
 local Projects = require(Shared:WaitForChild("Projects"))
 local Economy = require(Shared:WaitForChild("Economy"))
 local Game = require(Shared:WaitForChild("Game"))
+local Snacks = require(Shared:WaitForChild("Snacks"))
 local Types = require(Shared:WaitForChild("Types"))
 local Bus = require(script.Parent:WaitForChild("Bus"))
 local Cards = require(script.Parent:WaitForChild("TaskCards"))
+local SnackArt = require(script.Parent:WaitForChild("SnackArt"))
 local Store = require(script.Parent:WaitForChild("Store"))
 local TaskCtx = require(script.Parent:WaitForChild("TaskCtx"))
 local UIKit = require(script.Parent:WaitForChild("UIKit"))
@@ -43,6 +45,8 @@ local STRINGS = {
 	again = "Once more!",
 	saving = "Saving your result ...",
 	caught = "Backup Line caught it",
+	snackCaught = "Too much cheese: this mistake slides off",
+	snack = "%s: %s",
 	sure = "Press Q again to give up the exam",
 	hiccup = "Small hiccup, that was not your fault. Please try again.",
 	notReady = "This job is still being set up. Please come back later.",
@@ -93,7 +97,7 @@ type Header = {
 	progress: (share: number) -> (),
 	combo: (count: number) -> (),
 	mistakes: (counted: number) -> (),
-	caught: () -> (),
+	caught: (bySnack: boolean) -> (),
 }
 type Round = {
 	id: string,
@@ -124,6 +128,8 @@ type Session = {
 	view: CFrame?,
 	mistakes: number,
 	shield: boolean, -- the Backup Line has not caught anything yet
+	snack: number, -- mistakes that the snack still forgives, after the Backup Line
+	caught: number, -- mistakes that do not count
 	parts: { { name: string, mistakes: number } },
 	outcome: { Effect },
 	sureUntil: number,
@@ -336,7 +342,7 @@ local function examLevel(s: Session): number
 end
 
 local function counted(s: Session): number
-	return s.mistakes - (if s.shield then 0 else 1)
+	return s.mistakes - s.caught
 end
 
 local function newHeader(s: Session, name: string): Header
@@ -452,6 +458,15 @@ local function newHeader(s: Session, name: string): Header
 		TextXAlignment = CENTER,
 		Parent = combo,
 	})
+	-- the Knödel waits behind the Backup Line
+	local plate: Frame? = nil
+	local eaten = Store.get()
+	if s.snack > 0 and eaten and eaten.snack then
+		local at = UIKit.box(bar, 0, 0, 40, 40, colors.white, { t = 1, name = "SnackShield" })
+		at.Position = UDim2.new(1, if s.shield then -396 else -354, 0, 16)
+		SnackArt.draw(at, eaten.snack.id, 20, 20, 40)
+		plate = at
+	end
 	return {
 		root = bar,
 		status = top.say,
@@ -463,16 +478,20 @@ local function newHeader(s: Session, name: string): Header
 			pulse.Scale = if UIKit.reducedMotion() then 1 else 1.35
 			UIKit.tween(pulse, 0.25, { Scale = 1 }, Enum.EasingStyle.Back)
 		end,
-		caught = function()
-			local at = shield
-			shield = nil
+		caught = function(bySnack)
+			local at = if bySnack then plate else shield
+			if bySnack then
+				plate = nil
+			else
+				shield = nil
+			end
 			if at then
 				UIKit.burst(at, 17, 20, {
 					count = 20,
 					colors = { Color3.fromHex("#4AA8FF"), colors.white },
 					speed = 280,
 				})
-				UIKit.tween(at, 0.5, { Position = UDim2.new(1, -350, 0, 70), Rotation = -30 })
+				UIKit.tween(at, 0.5, { Position = at.Position + UDim2.fromOffset(0, 56), Rotation = -30 })
 				task.delay(0.5, at.Destroy, at)
 			end
 		end,
@@ -740,8 +759,15 @@ local function play(s: Session, id: string, level: number, seed: number, done: (
 			Bus.fire("Sound", "wrong")
 			if s.shield then
 				s.shield = false
-				header.caught()
+				s.caught += 1
+				header.caught(false)
 				flash(s, STRINGS.caught, Color3.fromHex("#7CC4FF"))
+				return
+			elseif s.snack > 0 then
+				s.snack -= 1
+				s.caught += 1
+				header.caught(true)
+				flash(s, STRINGS.snackCaught, Color3.fromHex("#FFD27A"))
 				return
 			end
 			header.mistakes(counted(s))
@@ -816,6 +842,8 @@ local function sendStart(s: Session, level: number)
 	s.outcome = {}
 	local state = Store.get()
 	s.shield = state ~= nil and Departments.tools(state).ComSol == true
+	s.snack = if state then Snacks.forgives(state) else 0
+	s.caught = 0
 	s.onServer = true
 	Store.send({ type = "StartTask", task = s.id, level = level })
 end
@@ -918,6 +946,10 @@ end
 
 local function percent(factor: number): number
 	return math.floor((factor - 1) * 100 + 0.5)
+end
+local function snackText(state: Types.State): string?
+	local snack = Snacks.current(state)
+	return if snack and snack.pay then string.format(STRINGS.snack, snack.short, snack.tag) else nil
 end
 local function streakText(streak: number): string?
 	if streak <= 0 then
@@ -1024,6 +1056,7 @@ function TaskHost.brief(s: Session, line: string?)
 				then string.format(STRINGS.urgent, percent(Economy.RUSH))
 				else nil,
 			streak = streakText(state.streak),
+			snack = snackText(state),
 			refusal = refusal,
 		}, {
 			back = on.back,
@@ -1194,6 +1227,8 @@ local function open(id: any)
 		offs = {},
 		mistakes = 0,
 		shield = false,
+		snack = 0,
+		caught = 0,
 		parts = {},
 		outcome = {},
 		sureUntil = 0,

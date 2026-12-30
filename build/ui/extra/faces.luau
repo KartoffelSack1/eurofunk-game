@@ -60,4 +60,16 @@ return function(api: any)
 			api.run(0.5)
 		end
 	end)
+	api.group({ "dialog-cook8", "dialog-storekeeper" }, function()
+		for _, id in { "Cook8", "Storekeeper" } do
+			api.career({})
+			api.fire("Dialog", id)
+			api.run(4)
+			api.save("dialog-" .. string.lower(id), "ef1-comsol")
+			for _ = 1, 12 do
+				api.me:key("E")
+			end
+			api.run(0.5)
+		end
+	end)
 end
