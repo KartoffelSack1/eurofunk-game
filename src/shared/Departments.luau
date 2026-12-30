@@ -47,6 +47,7 @@ local list: { Department } = {
 	(require("./depts/ComSol") :: any) :: Department,
 	(require("./depts/MSol") :: any) :: Department,
 	(require("./depts/ITSol") :: any) :: Department,
+	(require("./depts/FirstLevel") :: any) :: Department,
 }
 Departments.list = list
 Departments.EXAM_STARS = 5 -- of 9

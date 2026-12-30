@@ -175,13 +175,19 @@ function Game.canClockOut(state: State): boolean
 	return state.step == "ClockOut" or (state.step == "Done" and state.minutes > Economy.DAY_START)
 end
 
+-- What clocking out pays now. The Golden Headset of First Level Support doubles it.
+function Game.dayBonus(state: State): number
+	local bonus = Economy.DAY_BONUS + math.floor(state.dayEarned * Economy.DAY_SHARE)
+	return if Departments.isPassed(state, "FirstLevel") then bonus * 2 else bonus
+end
+
 function handlers.ClockOut(state, _action, _now, effects)
 	if not Game.canClockOut(state) then
 		return false
 	end
 	stopDeskFit(state)
 	state.clockedIn = false
-	local bonus = Economy.DAY_BONUS + math.floor(state.dayEarned * Economy.DAY_SHARE)
+	local bonus = Game.dayBonus(state)
 	state.money += bonus
 	emit(effects, { type = "DayDone", day = state.day, money = bonus })
 	leave(state, "ClockOut", effects)

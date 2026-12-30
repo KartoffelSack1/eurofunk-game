@@ -159,6 +159,37 @@ function Cards.tool(parent: Instance, id: string, x: number, y: number, size: nu
 		UIKit.box(at, 39, 64, 29, 11, colors.red, { r = 5, z = 3 })
 		UIKit.box(at, 39, 46, 9, 8, colors.white, { r = 2, z = 4 })
 		UIKit.box(at, 59, 46, 9, 8, colors.white, { r = 2, z = 4 })
+	elseif id == "ITSol" then -- two servers, one catches the other
+		for i, py in { 14, 56 } do
+			UIKit.box(
+				at,
+				12,
+				py,
+				60,
+				30,
+				hex("#2A3038"),
+				{ r = 6, to = hex("#15181C"), stroke = hex("#8A9099"), sw = 2 }
+			)
+			for slot = 0, 2 do
+				UIKit.box(at, 34 + slot * 11, py + 11, 7, 8, hex("#5B6570"), { r = 2, z = 2 })
+			end
+			UIKit.box(at, 19, py + 11, 8, 8, if i == 1 then colors.red else colors.green, { r = 4, z = 2 })
+		end
+		UIKit.box(at, 72, 25, 16, 6, colors.yellow, { r = 3, z = 3 })
+		UIKit.box(at, 82, 25, 6, 48, colors.yellow, { r = 3, z = 3 })
+		UIKit.box(at, 74, 67, 14, 6, colors.yellow, { r = 3, z = 3 })
+		UIKit.box(at, 72, 63, 11, 5, colors.yellow, { r = 2, rot = -45, z = 3 })
+		UIKit.box(at, 72, 72, 11, 5, colors.yellow, { r = 2, rot = 45, z = 3 })
+	elseif id == "FirstLevel" then -- the golden headset
+		local gold, dark = hex("#FFD75A"), hex("#C98A12")
+		UIKit.box(at, 22, 16, 56, 56, colors.white, { t = 1, rr = 0.5, stroke = gold, sw = 8 })
+		UIKit.box(at, 10, 52, 80, 40, colors.card, { t = 1 })
+		for _, px in { 10, 72 } do
+			UIKit.box(at, px, 42, 18, 34, gold, { r = 8, to = dark, z = 3 })
+		end
+		UIKit.box(at, 76, 74, 6, 14, dark, { r = 3, z = 2 })
+		UIKit.box(at, 54, 83, 28, 6, dark, { r = 3, z = 2 })
+		UIKit.box(at, 44, 79, 16, 13, gold, { r = 6, to = dark, z = 3 })
 	elseif id == "ComSol" then -- two plugs on one line
 		UIKit.box(at, 20, 46, 60, 8, colors.red, { r = 4 })
 		for _, px in { 8, 62 } do

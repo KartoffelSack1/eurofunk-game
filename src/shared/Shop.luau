@@ -129,7 +129,7 @@ end
 
 -- Paid on top when clocking out now.
 function Shop.dayBonus(state: State): number
-	return Economy.DAY_BONUS + math.floor(state.dayEarned * Economy.DAY_SHARE)
+	return Game.dayBonus(state)
 end
 
 function Shop.examWaiting(state: State): boolean

@@ -721,7 +721,7 @@ local function try(level: number, rand: Rand): Map?
 		for _ in all do
 			total += 1
 		end
-		local choices = {}
+		local choices: { { edge: number, reach: { [number]: number } } } = {}
 		for i, edge in map.edges do
 			if not edge.door and edge.a ~= map.start and edge.b ~= map.start then
 				edge.door = number
@@ -758,7 +758,7 @@ local function try(level: number, rand: Rand): Map?
 		if #places == 0 then
 			return nil
 		end
-		table.sort(places, function(a, b)
+		table.sort(places, function(a: { node: number, worth: number }, b: { node: number, worth: number })
 			return a.worth > b.worth
 		end)
 		edge.door = number

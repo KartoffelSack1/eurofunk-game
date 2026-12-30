@@ -93,6 +93,14 @@ return {
 			{ "I do not fix servers. I look at them until they are ashamed." },
 			{ "Never say 'quiet today'. Never. They can hear you." },
 		},
+		ITSolMate1 = {
+			{ "Every cable has a label. Every second label is even true." },
+			{ "The network is never the problem. Except on days with a Y in them." },
+		},
+		ITSolMate2 = {
+			{ "These servers run for 900 days now. We walk past them very softly." },
+			{ "Backups are like Leberkäse. You notice what they are worth when there is none left." },
+		},
 	},
 	npcRoles = {
 		ITSolLead = "Goblin of IT-Sol",

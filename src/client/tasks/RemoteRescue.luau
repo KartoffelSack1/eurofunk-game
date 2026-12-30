@@ -938,6 +938,7 @@ local function play(ctx: TaskCtx.Ctx)
 		need: number,
 		misses: number,
 		held: number?,
+		fixed: boolean?, -- done, the card is flying back
 		from: number,
 		to: number,
 		awake: number,
@@ -1077,6 +1078,7 @@ local function play(ctx: TaskCtx.Ctx)
 		run.fixed[r.index] = true
 		run.relay = map.devices[r.index].node
 		markRelay()
+		r.fixed = true
 		advance(2)
 		local view = r.view
 		view.fixed = true
@@ -1150,7 +1152,7 @@ local function play(ctx: TaskCtx.Ctx)
 	end
 	local function press()
 		local r = repair
-		if not r or r.pause > 0 or over then
+		if not r or r.pause > 0 or r.fixed or over then
 			return
 		end
 		if r.job == "restart" then
@@ -1189,7 +1191,7 @@ local function play(ctx: TaskCtx.Ctx)
 		end
 		local needle = Logic.needle(r.held)
 		r.held = nil
-		if r.pause > 0 then
+		if r.pause > 0 or r.fixed then
 			return
 		end
 		r.face.mood("sad")
@@ -1497,7 +1499,7 @@ local function play(ctx: TaskCtx.Ctx)
 					z.TextTransparency = if r.awake >= 1 then 1 else 0.2 + t * 0.8
 				end
 			end
-			folder:SetAttribute("Ready", r.pause == 0)
+			folder:SetAttribute("Ready", r.pause == 0 and not r.fixed)
 		end
 
 		-- the whole map wakes up, from the last device outwards

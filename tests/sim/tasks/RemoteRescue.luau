@@ -141,27 +141,15 @@ return function(me: any, api: any)
 			if not get("Ready") then
 				Sim.frame()
 			elseif get("Job") == "restart" then
-				client.keys.E = true
-				local input = Sim.newInstance("InputObject", client)
-				input._props.UserInputType, input._props.KeyCode =
-					roblox.Enum.UserInputType.Keyboard, roblox.Enum.KeyCode.E
-				input._props.Position = V3.new()
-				input._props.UserInputState = roblox.Enum.UserInputState.Begin
-				Sim.as(client, function()
-					client.input.InputBegan:Fire(input, false)
-				end)
+				me:key("E", "Begin")
 				local until_ = if missed then get("From") + 0.06 else 0.1
-				while get("Needle") < until_ and get("Ready") do
+				while get("Needle") < until_ and get("Ready") and Sim.now < limit do
 					Sim.frame()
 				end
 				if missed then
 					shot("needle")
 				end
-				input._props.UserInputState = roblox.Enum.UserInputState.End
-				client.keys.E = nil
-				Sim.as(client, function()
-					client.input.InputEnded:Fire(input, false)
-				end)
+				me:key("E", "End")
 				me:wait(0.1)
 				if not missed then
 					check(not flash() or index > 1, "the first miss is not free")
@@ -188,6 +176,7 @@ return function(me: any, api: any)
 	end
 
 	local wrong = api.level == 1
+	local tries = 0
 	local fixed = 0
 	local limit = Sim.now + 200
 	while api.alive() and Sim.now < limit and get("Phase") ~= "end" do
@@ -207,7 +196,7 @@ return function(me: any, api: any)
 				for at, length in far do
 					if length == map.tether then
 						for _, step in map.next[at] do
-							if far[step.to] == length + 1 then
+							if far[step.to] == length + 1 and Logic.passable(map, run, step.edge, at) then
 								goals[at] = true
 							end
 						end
@@ -223,16 +212,24 @@ return function(me: any, api: any)
 					Logic.touch(map, run, to)
 				end
 				stop()
+				local pulled = api.level ~= 3
 				if api.level == 3 and get("Phase") == "run" then
 					local far = Logic.lengths(map, run, run.relay)
 					local at = get("Node")
 					for _, step in map.next[at] do
-						if far[step.to] == map.tether + 1 then
+						if far[step.to] == map.tether + 1 and Logic.passable(map, run, step.edge, at) then
+							pulled = true
 							shot("stretched")
 							go(step.to, 3, false)
 							break
 						end
 					end
+				end
+				if not pulled then
+					-- a relay on the way made the line longer: try again from here
+					tries += 1
+					wrong = tries > 5
+					continue
 				end
 				me:untilTrue("a crash", 14, function()
 					return get("Phase") == "back"

@@ -406,12 +406,13 @@ function Player.drag(self, from: any, to: any, seconds: number?)
 end
 
 -- Keys and prompts ----------------------------------------------------------------------------------
-function Player.key(self, name: string)
+-- Presses a key and lets it go; with `only` = "Begin" or "End" just the one half.
+function Player.key(self, name: string, only: string?)
 	local client = self.c
 	local input = Sim.newInstance("InputObject", client)
 	input._props.UserInputType, input._props.KeyCode, input._props.Position =
 		E.UserInputType.Keyboard, E.KeyCode[name], V3.new()
-	for _, state in { "Begin", "End" } do
+	for _, state in if only then { only } else { "Begin", "End" } do
 		input._props.UserInputState = E.UserInputState[state]
 		client.keys[name] = state == "Begin"
 		local sunk = false
