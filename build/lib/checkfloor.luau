@@ -24,6 +24,11 @@ for _, d in all do
 end
 ok(root.Name == spec.name, "root name")
 ok(#parts <= spec.parts, "too many parts: " .. #parts)
+for _, p in parts do
+	if math.max(p.Size.X, p.Size.Y, p.Size.Z) > 2048 then
+		ok(false, p.Name .. " is longer than Roblox allows (2048 studs)")
+	end
+end
 ok(lights <= spec.lights, "too many lights: " .. lights)
 ok(shadowLights <= 6, "too many lights with shadows: " .. shadowLights)
 for _, d in parts do

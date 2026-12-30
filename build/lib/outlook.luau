@@ -13,7 +13,7 @@ return function(root, o)
 	local far = { collide = false, shadow = false }
 	local rnd = R.random(o.seed or 23)
 	local BASE = o.base
-	kit.part({ name = "Valley", size = { 620, 1, 480 }, cf = cf(-40, BASE - 0.5, 117), color = hex("#9DBB74"), material = "Grass", collide = false, shadow = false, parent = g })
+	kit.part({ name = "Valley", size = { 572, 1, 480 }, cf = cf(-40, BASE - 0.5, 117), color = hex("#9DBB74"), material = "Grass", collide = false, shadow = false, parent = g })
 	for i = 0, 8 do B(g, cf(-104 + i * 26, BASE + 0.06, 118 + math.sin(i * 0.9) * 8, math.sin(i) * 14), { 30, 0.1, 7 }, { 0, 0, 0 }, hex("#A9D3E2"), far) end
 	for i = 0, 9 do B(g, cf(-115 + i * 25, BASE + 0.1, 128 + (i % 3) * 9, i * 23), { 26, 0.1, 11 + i % 4 * 3 }, { 0, 0, 0 }, ({ hex("#B4CE85"), hex("#D2CD84"), hex("#8FB46C") })[i % 3 + 1], { collide = false, shadow = false, material = "Grass" }) end
 	-- houses: body with windows, two roof wedges
