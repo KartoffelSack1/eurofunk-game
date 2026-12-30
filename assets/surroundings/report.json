@@ -360,7 +360,7 @@
    "5 swap: the simple outside is now in ServerStorage.OldOutside",
    "6 check: terrain OK\t(largest error in studs:\t0.04111068725585909\t)",
    "FINISHED. Save the place now.",
-   "instances in workspace\t7425",
+   "instances in workspace\t7451",
    "ALL OK"
   ],
   "mock_ok": true
