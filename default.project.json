@@ -16,6 +16,7 @@
         "$className": "Folder",
         "EF1": { "$path": "assets/maps/EF1.rbxm" },
         "EF1First": { "$path": "assets/maps/EF1First.rbxm" },
+        "EF1Top": { "$path": "assets/maps/EF1Top.rbxm" },
         "EF2Ground": { "$path": "assets/maps/EF2Ground.rbxm" },
         "EF2Top": { "$path": "assets/maps/EF2Top.rbxm" },
         "EF8First": { "$path": "assets/maps/EF8First.rbxm" },

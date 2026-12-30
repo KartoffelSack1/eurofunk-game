@@ -77,6 +77,10 @@ SoundMap.keys = {
 	beep = { pop(16, 0.35, 0), pop(21, 0.35, 0.09) }, -- the reader likes you
 	buzz = { pop(-14, 0.4, 0), pop(-15, 0.4, 0.09), pop(-14, 0.35, 0.18) }, -- soft no, not an alarm
 	clock = { pop(16, 0.4, 0), layer("land", 1.7, 0.35, 0.12, 0.4), pop(9, 0.35, 0.3) }, -- beep, stamp, ding
+	stamp = { layer("land", 0.8, 0.5, 0, 0.5), layer("footsteps", 0.7, 0.3, 0.02, 0.2) }, -- rubber on paper
+	fly = { layer("falling", 1.5, 0.16, 0, 0.9), pop(9, 0.25, 0), pop(14, 0.25, 0.4) }, -- an arc over the globe
+	rocket = { layer("falling", 0.7, 0.3, 0, 1.6), layer("explosion", 1.7, 0.12, 0.4, 0.9) }, -- fireworks, far away
+	warm = { pop(-12, 0.4, 0), pop(-5, 0.35, 0.25), pop(0, 0.35, 0.5) }, -- slow and low, the handover
 	cheer = { pop(3, 0.45, 0), pop(8, 0.45, 0.06), pop(14, 0.45, 0.14) },
 } :: { [string]: { Layer } }
 

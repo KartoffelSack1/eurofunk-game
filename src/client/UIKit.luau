@@ -29,6 +29,7 @@ PROPS. `props` holds normal Roblox properties (Size, Position, Parent, ...) plus
   UIKit.icon(name, props) -> Frame            drawn icon, props.color; default 24x24. Names:
       coin check close lock phone laptop list career sliders star radio arrow back warning clock chip dumbbell
       mic speaker home certificate cup code tool flame up down pin bolt calendar
+      contract team server academy cable power wall mountain moon globe folder chair cap
   UIKit.tint(icon, color)
   UIKit.slider(props, value, onChange(value, done)) -> Frame, set(value)      value 0..1
   UIKit.toggle(props, on, onChange(on)) -> TextButton, set(on)
@@ -58,7 +59,7 @@ INPUT
       AbsolutePosition. Use Active = true on the object. `ended` always comes, also when the mouse is
       released outside the window.
   UIKit.money(n) -> "1,250 €"
-  UIKit.moneyShort(n) -> the same up to 99,999 €, then "125.3k €", "4.20M €": for narrow places
+  UIKit.moneyShort(n) -> the same up to 99,999 €, then "125.3k €", "4.20M €" (k M B T Qa): for narrow places
   UIKit.setBusy(owner, on)     optional: like Bus.fire("UiBusy", on), but several screens can be open at once
 
   UIKit.colors: ink card cardSoft raised line white muted red redDark green yellow grey black
@@ -195,7 +196,7 @@ function UIKit.money(n: number): string
 	return (grouped:gsub("^(%-?),", "%1")) .. " €"
 end
 
-local SHORT = { { 1e12, "T" }, { 1e9, "B" }, { 1e6, "M" }, { 1e3, "k" } }
+local SHORT = { { 1e15, "Qa" }, { 1e12, "T" }, { 1e9, "B" }, { 1e6, "M" }, { 1e3, "k" } }
 function UIKit.moneyShort(n: number): string
 	if n >= 1e5 then
 		for _, unit in SHORT do
@@ -642,6 +643,89 @@ local ICONS: { [string]: { Shape } } = {
 		{ x = 0.28, y = 0.12, w = 0.1, h = 0.22, r = 1 },
 		{ x = 0.72, y = 0.12, w = 0.1, h = 0.22, r = 1 },
 		{ x = 0.64, y = 0.68, w = 0.2, h = 0.2, r = 0.2 },
+	},
+	contract = {
+		{ x = 0.46, y = 0.5, w = 0.7, h = 0.92, r = 0.12, line = true },
+		{ x = 0.42, y = 0.26, w = 0.4, h = 0.08, r = 1 },
+		{ x = 0.42, y = 0.43, w = 0.4, h = 0.08, r = 1 },
+		{ x = 0.68, y = 0.7, w = 0.62, h = 0.13, r = 0.4, rot = -45 },
+		{ x = 0.4, y = 0.78, w = 0.3, h = 0.07, r = 1 },
+	},
+	team = {
+		{ x = 0.2, y = 0.36, w = 0.24, h = 0.24, r = 1 },
+		{ x = 0.8, y = 0.36, w = 0.24, h = 0.24, r = 1 },
+		{ x = 0.18, y = 0.7, w = 0.3, h = 0.34, r = 0.45 },
+		{ x = 0.82, y = 0.7, w = 0.3, h = 0.34, r = 0.45 },
+		{ x = 0.5, y = 0.24, w = 0.32, h = 0.32, r = 1 },
+		{ x = 0.5, y = 0.72, w = 0.42, h = 0.52, r = 0.45 },
+	},
+	server = {
+		{ x = 0.5, y = 0.2, w = 0.92, h = 0.24, r = 0.25 },
+		{ x = 0.5, y = 0.5, w = 0.92, h = 0.24, r = 0.25 },
+		{ x = 0.5, y = 0.8, w = 0.92, h = 0.24, r = 0.25 },
+		{ x = 0.2, y = 0.2, w = 0.09, h = 0.09, r = 1, paint = colors.green },
+		{ x = 0.2, y = 0.5, w = 0.09, h = 0.09, r = 1, paint = colors.green },
+		{ x = 0.2, y = 0.8, w = 0.09, h = 0.09, r = 1, paint = colors.red },
+	},
+	academy = {
+		{ x = 0.5, y = 0.36, w = 0.56, h = 0.56, r = 0.06, rot = 45 },
+		{ x = 0.5, y = 0.68, w = 0.5, h = 0.3, r = 0.3 },
+		{ x = 0.9, y = 0.56, w = 0.07, h = 0.4, r = 1 },
+		{ x = 0.9, y = 0.8, w = 0.14, h = 0.16, r = 0.4 },
+	},
+	cable = {
+		{ x = 0.24, y = 0.24, w = 0.34, h = 0.3, r = 0.3 },
+		{ x = 0.16, y = 0.06, w = 0.07, h = 0.16, r = 0.4 },
+		{ x = 0.32, y = 0.06, w = 0.07, h = 0.16, r = 0.4 },
+		{ x = 0.24, y = 0.6, w = 0.1, h = 0.5, r = 1 },
+		{ x = 0.5, y = 0.88, w = 0.6, h = 0.1, r = 1 },
+		{ x = 0.76, y = 0.6, w = 0.1, h = 0.62, r = 1 },
+		{ x = 0.76, y = 0.26, w = 0.3, h = 0.22, r = 0.3 },
+	},
+	power = {
+		{ x = 0.5, y = 0.56, w = 0.8, h = 0.8, r = 1, line = true },
+		{ x = 0.5, y = 0.26, w = 0.13, h = 0.52, r = 1 },
+	},
+	wall = {
+		{ x = 0.24, y = 0.26, w = 0.42, h = 0.34, r = 0.14 },
+		{ x = 0.76, y = 0.26, w = 0.42, h = 0.34, r = 0.14 },
+		{ x = 0.24, y = 0.68, w = 0.42, h = 0.34, r = 0.14 },
+		{ x = 0.76, y = 0.68, w = 0.42, h = 0.34, r = 0.14 },
+		{ x = 0.5, y = 0.94, w = 0.56, h = 0.08, r = 1 },
+	},
+	mountain = {
+		{ x = 0.36, y = 0.58, w = 0.14, h = 0.8, r = 1, rot = 32 },
+		{ x = 0.6, y = 0.5, w = 0.14, h = 0.52, r = 1, rot = -32 },
+		{ x = 0.76, y = 0.7, w = 0.14, h = 0.5, r = 1, rot = -32 },
+		{ x = 0.5, y = 0.9, w = 0.96, h = 0.1, r = 1 },
+		{ x = 0.84, y = 0.18, w = 0.2, h = 0.2, r = 1 },
+	},
+	moon = {
+		{ x = 0.5, y = 0.5, w = 0.9, h = 0.9, r = 1 },
+		{ x = 0.36, y = 0.36, w = 0.2, h = 0.2, r = 1, paint = colors.grey },
+		{ x = 0.64, y = 0.56, w = 0.28, h = 0.28, r = 1, paint = colors.grey },
+		{ x = 0.38, y = 0.72, w = 0.13, h = 0.13, r = 1, paint = colors.grey },
+	},
+	globe = {
+		{ x = 0.5, y = 0.5, w = 0.92, h = 0.92, r = 1, line = true },
+		{ x = 0.5, y = 0.5, w = 0.4, h = 0.92, r = 1, line = true },
+		{ x = 0.5, y = 0.5, w = 0.92, h = 0.08, r = 1 },
+	},
+	folder = {
+		{ x = 0.3, y = 0.26, w = 0.46, h = 0.24, r = 0.3 },
+		{ x = 0.5, y = 0.56, w = 0.96, h = 0.62, r = 0.14 },
+	},
+	cap = { -- the baseball cap of the apprentice, from the side
+		{ x = 0.42, y = 0.42, w = 0.68, h = 0.6, r = 0.5 },
+		{ x = 0.42, y = 0.62, w = 0.68, h = 0.22, r = 0.1 },
+		{ x = 0.72, y = 0.7, w = 0.52, h = 0.12, r = 1 },
+		{ x = 0.42, y = 0.12, w = 0.12, h = 0.1, r = 1 },
+	},
+	chair = {
+		{ x = 0.5, y = 0.3, w = 0.5, h = 0.54, r = 0.3 },
+		{ x = 0.5, y = 0.64, w = 0.72, h = 0.16, r = 0.4 },
+		{ x = 0.5, y = 0.8, w = 0.1, h = 0.22, r = 0 },
+		{ x = 0.5, y = 0.92, w = 0.6, h = 0.1, r = 1 },
 	},
 	coin = { { x = 0.5, y = 0.5, w = 1, h = 1, r = 1 } },
 	star = {},

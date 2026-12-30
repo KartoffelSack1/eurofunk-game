@@ -88,7 +88,7 @@ Shared desk model: `build/lib/edesk.luau`, API `edesk.build(cf, parent, opts?) -
 - Doors: tag `Door` gets attribute `Access` = `Entrance` | `Department` | `Inside`, and a part `Reader` (small box, light part `ReaderLight`). Entrance and Department doors always need the chip (beep, green light, opens; without chip red light, soft buzz and a friendly hint; the very first way in through the entrance is always open). Inside doors open freely by day and need the chip in the evening.
 - Departments: the Com-Sol door opens on your chip from GoComSol on; other department doors say "Your chip does not know this door yet".
 - First DeskFit pays 15 instead of 10 on level 1 (so 5 is left after the laptop and the first Jause costs something).
-- Sound keys added: beep, buzz, clock.
+- Sound keys added: beep, buzz, clock. For the career: stamp, fly, rocket, warm.
 - Extra anchors: `VanSpot` (Id Musterstadt, where the van stands), `CatSpot` (Id OldOak). `LedBlink` parts carry `Rate`. Bus event `DoorsReady`. The garage counts as a Department door. ClockOut needs some work done first.
 - The van comes from the surroundings thread (Model ef_van: Root, Body, Branding, wheels). Maps are binary `.rbxm`; use `FontFace`, never `Font`, in map scripts.
 
@@ -96,7 +96,7 @@ Shared desk model: `build/lib/edesk.luau`, API `edesk.build(cf, parent, opts?) -
 Data: `shared/Departments.luau` (order, stars, exam rules, tools, rush task) with one file per department in `shared/depts/`; floors in `shared/Places.luau`;
 next goal in words and waypoint: `shared/Goals.luau` (HUD, phone and waypoints use only this).
 - Flow in a department: clock in -> lift -> talk to the lead (`Talk{npc}`, effect `DepartmentMet{dept}`) -> three tasks, each 3 levels and 1 to 3 stars -> exam from 5 of 9 stars -> tool, next department. Everything open stays playable.
-- Actions: `StartTask{task, level}` (task or exam id), `FinishTask{task, mistakes}`, `CancelTask`, `TravelTo{place}`, `BuyUpgrade{id}` (ids in `Economy.upgrades`).
+- Actions: `StartTask{task, level}` (task or exam id), `FinishTask{task, mistakes}`, `CancelTask`, `TravelTo{place}`, `BuyUpgrade{id, count?}` (ids in `Economy.upgrades`; `count` = up to so many levels, as far as the money goes, sum from `Game.bulk`; effect `UpgradeBought{id, level, count}`).
 - Effects: `TaskStarted{task, level, seed}`, `TaskRefused{task, why}` (Busy, Locked, Elsewhere, ClockIn, MeetLead, Stars, Level), `TaskDone{task, level, stars, mistakes, money, xp, best, opened?, streak, rush}`, `TaskFailed{task, mistakes, allowed}` (exam only), `DepartmentPassed{dept, next?}`, `Teleport{to, lift = true}`. `Reward` comes with every TaskDone.
 - State: `met`, `passed`, `tasks[id] = {level, stars, plays}`, `task` (running), `streak`, `dayEarned`, `upgrades`. `Game.bonus(state, taskId?)` = pay factor, `Game.taskRefusal(state, id, level)`, `Game.upgradeOpen(state, id)`, `Economy.perSecond(upgrades)`.
 

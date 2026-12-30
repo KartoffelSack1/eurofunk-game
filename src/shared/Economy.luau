@@ -53,6 +53,7 @@ end
 
 Economy.TASK_XP = 15
 Economy.EXAM_XP = 100
+Economy.MAX_BULK = 1000 -- levels of an upgrade in one message
 Economy.MAX_TASK_MISTAKES = 50
 Economy.MAX_TASK_LEVEL = 3
 Economy.STREAK_STEP = 0.1 -- each perfect task in a row pays this much more

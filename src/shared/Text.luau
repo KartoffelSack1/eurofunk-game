@@ -25,6 +25,13 @@ local prompts: { [string]: string } = {
 	ClockIn = "Clock in",
 	ClockOut = "Clock out",
 	Locked = "Try the door",
+	Projects = "Open the project table",
+	Globe = "Open the world map",
+	GlobeLocked = "Look at the dark globe",
+	Handover = "Hand over the company",
+	HandoverLocked = "Look at the old cap",
+	["Task:ExamFinal"] = "Take the final exam",
+	ExamAgain = "Take the final exam again",
 }
 
 local steps: { [Types.StepId]: StepText } = {
@@ -405,7 +412,14 @@ local results: { [string]: { StepText } } = {
 	},
 }
 
+-- Things in the big office that wait for the CEO.
+local topFloor = {
+	Globe = "This globe lights up for the CEO. Today it only shows where the dust is.",
+	Handover = "Somebody wore this cap on the first day here. It waits for the next one.",
+}
+
 return {
+	topFloor = topFloor,
 	prompts = prompts,
 	steps = steps,
 	dialog = dialog,

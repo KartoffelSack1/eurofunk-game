@@ -1,9 +1,11 @@
 --!strict
 -- What the phone, the HUD and the lift show, as plain numbers and words. No Roblox in here.
+local Company = require("./Company")
 local Departments = require("./Departments")
 local Economy = require("./Economy")
 local Game = require("./Game")
 local Places = require("./Places")
+local Projects = require("./Projects")
 local Types = require("./Types")
 
 type State = Types.State
@@ -129,8 +131,12 @@ function Shop.factors(state: State): { Factor }
 	}
 end
 
--- 1.75 -> "x1.75", 2 -> "x2"
+-- 1.75 -> "x1.75", 2 -> "x2", 1346.2 -> "x1,346"
 function Shop.times(factor: number): string
+	if factor >= 100 then
+		local whole = string.reverse(string.format("%d", math.floor(factor)))
+		return "x" .. (string.gsub(string.reverse((string.gsub(whole, "(%d%d%d)", "%1,"))), "^,", ""))
+	end
 	local text = string.format("%.2f", factor)
 	text = (string.gsub(string.gsub(text, "0+$", ""), "%.$", ""))
 	return "x" .. text
@@ -150,6 +156,112 @@ end
 function Shop.pays(state: State, taskId: string, level: number): number
 	local job = Departments.task(taskId)
 	return if job then Game.pays(state, job.pay, level, 3, taskId) else 0
+end
+
+-- Career -------------------------------------------------------------------------------------
+
+export type Rung = {
+	name: string,
+	icon: string,
+	done: boolean, -- a higher rank is reached
+	here: boolean,
+	have: number, -- of what this rank asks for
+	need: number,
+	what: string, -- "projects"
+	hint: string, -- the way out of this rank, "2 of 4 projects"
+}
+local RANK_ICONS = { "chip", "tool", "folder", "team", "chair" }
+-- The five ranks with what each of them asks for.
+function Shop.ladder(state: State): { Rung }
+	local rank = Departments.rank(state)
+	local rungs: { Rung } = {}
+	for i, name in Departments.ranks do
+		local have, need, what = 0, 1, ""
+		if i == 1 then
+			need, what = Departments.APPRENTICE + 1, "exams"
+			for index = 1, Departments.APPRENTICE do
+				have += if Departments.isPassed(state, Departments.list[index].id) then 1 else 0
+			end
+			have += if state.projects[Projects.FINAL] then 1 else 0
+		elseif i <= 3 then
+			have, need = Departments.projects(state, i - 1)
+			what = "projects"
+		elseif i == 4 then
+			have = math.min((Departments.stars(state, Departments.EXTRA)), Departments.EXAM_STARS)
+			need, what = Departments.EXAM_STARS, "stars"
+		else
+			have, need, what = state.sites, #Company.sites, "places"
+		end
+		rungs[i] = {
+			name = name,
+			icon = RANK_ICONS[i],
+			done = rank >= i,
+			here = rank == i - 1,
+			have = have,
+			need = need,
+			what = what,
+			hint = if i == 4
+					and have >= need
+					and rank == 3
+				then "Exam is open"
+				else `{have} of {need} {what}`,
+		}
+	end
+	return rungs
+end
+
+export type Folder = {
+	project: Projects.Project,
+	number: number,
+	state: "new" | "done" | "locked",
+	stars: number,
+	pays: number, -- now, with 3 stars
+	reason: string?, -- why it is locked
+}
+function Shop.folders(state: State): { Folder }
+	local folders: { Folder } = {}
+	for i, project in Projects.list do
+		local open = Departments.projectOpen(state, project.id)
+		local stars = state.projects[project.id] or 0
+		folders[i] = {
+			project = project,
+			number = i,
+			state = if not open then "locked" elseif stars > 0 then "done" else "new",
+			stars = stars,
+			pays = Game.pays(state, project.pay, 1, 3, nil),
+			reason = if open
+				then nil
+				elseif project.tier == 0 then "First pass all six departments."
+				else `Opens when you are {Departments.ranks[project.tier + 1]}.`,
+		}
+	end
+	return folders
+end
+
+export type Part = { id: string, name: string, icon: string, text: string, on: boolean }
+-- The income as a chain: the first part is euros per second, all others multiply it.
+function Shop.income(state: State, now: number): ({ Part }, number)
+	local base = 0
+	for _, id in Economy.generators do
+		base += Economy.effect(id, state.upgrades)
+	end
+	local academy = 1 + Economy.effect("Academy", state.upgrades)
+	local places = Company.factor(state.sites, 0)
+	local legacy = Company.factor(0, state.legacy)
+	local total = Game.income(state, now)
+	local plain = Game.income(state)
+	local boost = if plain > 0 then total / plain else 1
+	local function part(id: string, name: string, icon: string, factor: number): Part
+		return { id = id, name = name, icon = icon, text = Shop.times(factor), on = factor > 1 }
+	end
+	return {
+		{ id = "Business", name = "Business", icon = "contract", text = "", on = base > 0 },
+		part("Academy", "Academy", "academy", academy),
+		part("Places", "Places", "globe", places),
+		part("Legacy", "Legacy", "cap", legacy),
+		part("Boost", "CEO boost", "bolt", boost),
+	},
+		base
 end
 
 -- Lift ---------------------------------------------------------------------------------------

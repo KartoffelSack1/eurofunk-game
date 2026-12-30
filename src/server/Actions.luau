@@ -21,7 +21,7 @@ local FIELDS: { [string]: { [string]: string } } = {
 	StartDeskFit = { level = "number" },
 	FinishDeskFit = { level = "number", mistakes = "number" },
 	CancelDeskFit = {},
-	BuyUpgrade = { id = "string" },
+	BuyUpgrade = { id = "string", count = "number|nil" }, -- "nil" = may be missing
 	LockLaptop = {},
 	HearFlurfunk = {},
 	AcceptTrip = {},

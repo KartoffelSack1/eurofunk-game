@@ -216,6 +216,29 @@ poor.money = 1
 local _, tooPoor = apply(poor, { type = "BuyUpgrade", id = "Scripts" })
 check("not enough", tooPoor.NotEnough.need == Game.upgradeCost(poor :: any, "Scripts"))
 check("no income without scripts", Game.earn(poor, 1) == poor)
+
+-- several levels in one message
+local bulk = table.clone(s)
+bulk.money = 5000
+local one: any = bulk
+local paid = 0
+for _ = 1, 4 do
+	paid += Game.upgradeCost(one, "Scripts") or 0
+	one = apply(one, { type = "BuyUpgrade", id = "Scripts" })
+end
+local many, manyEffects = apply(bulk, { type = "BuyUpgrade", id = "Scripts", count = 4 })
+check("four at once cost the same", many.money == one.money and many.money == 5000 - paid)
+check("four levels", many.upgrades.Scripts == one.upgrades.Scripts and manyEffects.UpgradeBought.count == 4)
+local levels, sum = Game.bulk(bulk :: any, "Scripts", 1000)
+local most = apply(bulk, { type = "BuyUpgrade", id = "Scripts", count = 1000 })
+check(
+	"as many as possible",
+	most.money == 5000 - sum and most.money < (Game.upgradeCost(most, "Scripts") or 0)
+)
+check("and not more", (most.upgrades.Scripts or 0) - (bulk.upgrades.Scripts or 0) == levels)
+for _, junk in { 0, -1, 1.5, 0 / 0, 1e9, "4", true } :: { any } do
+	check("junk count", (apply(bulk, { type = "BuyUpgrade", id = "Scripts", count = junk })) == bulk)
+end
 poor.upgrades = { Scripts = 3 }
 local now = poor :: Types.State
 for _ = 1, 10 do
