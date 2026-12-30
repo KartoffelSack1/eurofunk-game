@@ -9,6 +9,7 @@
     },
     "ServerStorage": { "StJohann": { "$path": "assets/surroundings/StJohann.rbxmx" } },
     "StarterPlayer": {
+      "$properties": { "EnableMouseLockOption": false },
       "StarterPlayerScripts": { "Client": { "$path": "src/client" } }
     },
     "Workspace": {

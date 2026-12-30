@@ -13,6 +13,7 @@ local MODULES = {
 	"Atmosphere",
 	"Surroundings",
 	"World",
+	"Run",
 	"Dialog",
 	"DeskFit",
 	"Trip",

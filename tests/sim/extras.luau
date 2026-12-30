@@ -155,6 +155,15 @@ free("after Q")
 give({ snack = { id = "Coffee", left = 2 } })
 local speed = client.serverPlayer.Character:FindFirstChildOfClass("Humanoid").WalkSpeed
 check(math.abs(speed - Game.walkSpeed(state())) < 0.01 and speed > 19, "coffee makes fast: " .. speed)
+client.keys.LeftShift = true
+Sim.run(0.2)
+local function pace(): number
+	return client.player.Character:FindFirstChildOfClass("Humanoid").WalkSpeed
+end
+check(math.abs(pace() - Game.walkSpeed(state()) * 1.6) < 0.01, "Shift runs: " .. pace())
+client.keys.LeftShift = nil
+Sim.run(0.2)
+check(math.abs(pace() - Game.walkSpeed(state())) < 0.01, "and walks again")
 give({ snack = false })
 check(not read(chip, "Visible"), "the chip goes away")
 

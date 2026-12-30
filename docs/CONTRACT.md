@@ -62,7 +62,7 @@ Musterstadt contains Model `BuildDesk` with 7 child Models named exactly as Part
 
 ## Client modules (src/client), each returns { start = function() }
 `init.client.luau` starts them in this order: Store, Sound, UIKit users (Hud, Phone, Result), Waypoints, World (doors, prompts, NPCs, ambience), Dialog, DeskFit, Trip.
-Event bus `src/client/Bus.luau`: `Bus.on(name, fn)`, `Bus.fire(name, ...)`. Names: `Interact` (action string), `OpenPhone`, `Dialog` (npc id), `OpenDeskFit`, `OpenBuildDesk`, `OpenDevices`, `OpenServerRack`, `OpenTestPhone`, `Ambience` (area id), `Distance` (meters), `Sound` (sound key), `UiBusy` (boolean; HUD hides while true).
+Event bus `src/client/Bus.luau`: `Bus.on(name, fn)`, `Bus.fire(name, ...)`. Names: `Interact` (action string), `OpenPhone`, `Dialog` (npc id), `OpenDeskFit`, `OpenBuildDesk`, `OpenDevices`, `OpenServerRack`, `OpenTestPhone`, `Ambience` (area id), `Distance` (meters), `Sound` (sound key), `Ran` (first run with Shift, module `Run`), `UiBusy` (boolean; HUD hides while true).
 `UIKit.luau` API: `UIKit.screen(name, order) -> ScreenGui`; `UIKit.panel(props)`, `UIKit.label(props)`, `UIKit.button(props, onClick)`, `UIKit.icon(...)`; `UIKit.tween(inst, seconds, goals)` (respects reducedMotion); `UIKit.colors`, `UIKit.sizes`. Text never under 16, buttons at least 56 high on touch, bottom corners stay free for thumbstick and jump. Drag must work with mouse AND touch.
 Sound keys: click, step, door, locked, correct, wrong, done, coin, upgrade, promotion, phone, plug, van, meow, cheer.
 

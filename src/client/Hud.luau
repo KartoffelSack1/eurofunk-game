@@ -30,6 +30,8 @@ local STRINGS = {
 	reward = "+%s   +%d XP",
 	rewardXp = "+%d XP",
 	phoneKey = "P",
+	runKey = "Shift",
+	run = "Run",
 	day = "Day %d",
 	noChip = "No chip yet",
 	clockedIn = "Clocked in",
@@ -525,6 +527,33 @@ function Hud.start()
 		ZIndex = 3,
 		Parent = phone,
 	})
+	-- only until the player has run once
+	local runHint = UIKit.panel({
+		Name = "RunHint",
+		AnchorPoint = Vector2.new(1, 1),
+		BackgroundColor3 = colors.ink,
+		BackgroundTransparency = 0.15,
+		Position = UDim2.new(1, -48 - PHONE_SIZE, 1, -24),
+		Size = UDim2.fromOffset(116, 44),
+		radius = 14,
+		Parent = gui,
+	})
+	UIKit.keycap(
+		STRINGS.runKey,
+		{ Position = UDim2.fromOffset(10, 8), Size = UDim2.fromOffset(52, 28), Parent = runHint }
+	)
+	UIKit.label({
+		Position = UDim2.fromOffset(72, 0),
+		Size = UDim2.new(1, -76, 1, 0),
+		Text = STRINGS.run,
+		TextSize = 20,
+		TextWrapped = false,
+		bold = true,
+		Parent = runHint,
+	})
+	Bus.on("Ran", function()
+		runHint.Visible = false
+	end)
 	local badge = UIKit.panel({
 		Name = "Badge",
 		AnchorPoint = Vector2.new(0.5, 0.5),

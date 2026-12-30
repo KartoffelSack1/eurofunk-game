@@ -48,7 +48,7 @@ local STRINGS = {
 	path = "Your way up",
 	here = "You are here",
 	passed = "Passed",
-	soon = "Coming soon",
+	soon = "Later",
 	music = "Music",
 	sfx = "Sounds",
 	reducedMotion = "Reduced motion",
@@ -58,6 +58,7 @@ local STRINGS = {
 	keys = "Keys",
 	keyList = {
 		{ "P", "Phone" },
+		{ "Shift", "Run" },
 		{ "E", "Talk, use, next" },
 		{ "Q", "Close a screen (or Esc)" },
 	},
@@ -909,10 +910,14 @@ function Phone.start()
 			Size = rowSize(40),
 			Parent = pages.Settings.scroll,
 		})
-		UIKit.keycap(pair[1], { Position = UDim2.fromOffset(16, 6), Parent = row })
+		UIKit.keycap(pair[1], {
+			Position = UDim2.fromOffset(16, 6),
+			Size = UDim2.fromOffset(if #pair[1] > 1 then 52 else 28, 28),
+			Parent = row,
+		})
 		UIKit.label({
-			Position = UDim2.fromOffset(60, 0),
-			Size = UDim2.new(1, -64, 1, 0),
+			Position = UDim2.fromOffset(80, 0),
+			Size = UDim2.new(1, -84, 1, 0),
 			Text = pair[2],
 			TextSize = 20,
 			TextWrapped = false,
