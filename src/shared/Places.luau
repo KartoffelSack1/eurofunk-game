@@ -22,7 +22,7 @@ local list: { Place } = {
 		floor = "First floor",
 		name = "First Level Support",
 		info = "Service desk, HR, Surfer Lounge",
-		x = 6000,
+		x = 18000,
 	},
 	{
 		id = "EF2Ground",
@@ -30,7 +30,7 @@ local list: { Place } = {
 		floor = "Ground floor",
 		name = "Production",
 		info = "Production hall, Mechanik, Fertigung",
-		x = 10000,
+		x = 22000,
 	},
 	{
 		id = "EF2Top",
@@ -38,7 +38,7 @@ local list: { Place } = {
 		floor = "Top floor",
 		name = "Multimedia and IT Solutions",
 		info = "M-Sol studio, IT-Sol, Piazza",
-		x = 4000,
+		x = 16000,
 	},
 	{
 		id = "EF8First",
@@ -46,7 +46,7 @@ local list: { Place } = {
 		floor = "First floor",
 		name = "IT Core",
 		info = "Internal IT, Playground, gym",
-		x = 8000,
+		x = 20000,
 	},
 }
 Places.list = list

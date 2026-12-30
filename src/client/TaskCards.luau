@@ -196,6 +196,31 @@ function Cards.tool(parent: Instance, id: string, x: number, y: number, size: nu
 			UIKit.box(at, px, 32, 30, 36, hex("#E4E9EF"), { r = 8, to = hex("#A6B0BC"), z = 2 })
 			UIKit.box(at, px + 8, 42, 14, 16, hex("#3A424C"), { r = 4, z = 3 })
 		end
+	elseif id == "ITCore" then -- label maker with a fresh label
+		UIKit.box(at, 30, 4, 34, 32, hex("#F5F7FA"), { r = 3 })
+		UIKit.box(at, 36, 11, 22, 4, hex("#1A1D21"), { r = 2, z = 2 })
+		UIKit.box(at, 36, 19, 15, 4, hex("#1A1D21"), { r = 2, z = 2 })
+		UIKit.box(at, 17, 26, 66, 66, hex("#FFD04A"), { r = 14, to = hex("#E89A12"), z = 2 })
+		UIKit.box(at, 24, 26, 46, 5, hex("#3A2A08"), { r = 2, z = 3 })
+		UIKit.box(at, 26, 36, 48, 17, hex("#22301F"), { r = 5, z = 3 })
+		UIKit.box(at, 31, 42, 24, 5, hex("#B9F2C0"), { r = 2, z = 4 })
+		for i = 0, 7 do
+			local tone = if i == 7 then colors.red else hex("#3A424C")
+			UIKit.box(at, 27 + (i % 4) * 12, 60 + i // 4 * 13, 9, 9, tone, { r = 3, z = 3 })
+		end
+	elseif id == "Production" then -- magnetic screwdriver, a screw jumps to its tip
+		local all = UIKit.box(at, 50, 50, 100, 100, colors.white, { c = true, t = 1, rot = 40 })
+		UIKit.box(all, 37, -2, 26, 46, colors.red, { r = 10, to = colors.redDark, z = 2 })
+		for _, px in { 43, 54 } do
+			UIKit.box(all, px, 6, 4, 28, hex("#FF8DA6"), { r = 2, z = 3 })
+		end
+		UIKit.box(all, 40, 42, 20, 8, hex("#1A1D21"), { r = 3, z = 3 })
+		UIKit.box(all, 46, 48, 8, 30, hex("#E4E9EF"), { r = 2, to = hex("#8E98A4"), z = 2 })
+		UIKit.box(all, 41, 86, 18, 6, colors.yellow, { r = 3, z = 2 })
+		UIKit.box(all, 47, 91, 6, 15, colors.yellow, { r = 3, to = hex("#C98A12"), z = 2 })
+		for i, px in { 30, 64 } do
+			UIKit.box(all, px, 74, 6, 14, hex("#4FB6FF"), { r = 3, rot = if i == 1 then 25 else -25, z = 2 })
+		end
 	else
 		Cards.star(at, 50, 50, 96, true)
 	end

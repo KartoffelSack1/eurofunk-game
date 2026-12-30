@@ -4,6 +4,7 @@ Saves the people of the game as they stand in one moment, so render.sh can take 
     lune run tests/sim/npcs.luau out.rbxlx map          at their places in EF1
     lune run tests/sim/npcs.luau out.rbxlx row 9 FrontDesk    after 9 s, FrontDesk is talking
 IDS=ITSolLead,ITSolMate1 (environment): only these in the row; DONE=1: with a save that is in IT Solutions.
+PLACE=EF8First (environment, with map): that floor instead of EF1, without the walk check.
 Prints parts of the map that background colleagues touch.
 ]]
 local fs = require("@lune/fs")
@@ -69,6 +70,12 @@ local ORDER = {
 	"Desk1",
 	"Desk2",
 	"Desk3",
+	"ITCoreLead",
+	"ITCoreMate1",
+	"ITCoreMate2",
+	"ProductionLead",
+	"ProductionMate1",
+	"ProductionMate2",
 }
 if process.env.IDS then
 	ORDER = string.split(process.env.IDS, ",")
@@ -193,14 +200,14 @@ if mode == "row" then
 		true, V3.new(60, 14, 1), CF.new(0, 7, -14), roblox.Color3.fromHex("#E9EBEE")
 	wall.Parent = world
 else
-	for _, item in roblox.deserializeModel(fs.readFile("assets/maps/EF1.rbxm")) do
+	for _, item in roblox.deserializeModel(fs.readFile(`assets/maps/{process.env.PLACE or "EF1"}.rbxm`)) do
 		item.Parent = world
 	end
 end
 -- the ways of the walkers must be free
 local Npc = client.workspace:FindFirstChild("Npcs")
 local touched = {}
-for _ = 1, 45 * 60 do
+for _ = 1, if process.env.PLACE then 0 else 45 * 60 do
 	client.camera._props.CFrame = CF.new(80, 5, 0)
 	Sim.frame()
 	if Sim.frames % 10 ~= 0 then

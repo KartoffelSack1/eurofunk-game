@@ -1,6 +1,6 @@
 -- EF2, top floor. Run in the project folder: lune run build/maps/ef2top.luau
 -- Meters, origin = lift door, +X right, +Z into the floor (towards the window front and the sun), floor top y = 0.
--- S.save moves everything to x = 4000 studs. Plan:
+-- S.save moves everything to x = 16000 studs. Plan:
 --   z -2.4 .. 3.4   meeting rooms left and right of the lift lobby (x -5 .. 5)
 --   z  3.4 .. 6     corridor from x -19.5 to 21, bridge door at the right end
 --   z  6 .. 22      IT Solutions (x -26 .. -8) | Piazza (x -8 .. 8) | M-Sol studio (x 8 .. 30)
@@ -859,4 +859,4 @@ do
 	for i = 0, 3 do B(g, O, { 2.1, 0.06, 1.2 }, { -5.4 + i * 2.6, -0.38, 25.4 }, hex("#27466B"), { rx = 18, collide = false, shadow = false, material = "Glass" }) B(g, O, { 2.14, 0.4, 0.06 }, { -5.4 + i * 2.6, -0.5, 24.85 }, hex("#8D949C"), FLAT) end
 end
 
-S.save("assets/maps/EF2Top.rbxm", 4000)
+S.save("assets/maps/EF2Top.rbxm", 16000)

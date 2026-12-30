@@ -31,7 +31,7 @@ return {
 			short = "Build the frame of a desk that must never wobble.",
 			how = {
 				"Look at the drawing, take the right profile and put it in place.",
-				"Tighten the bolts crosswise, never one after the other.",
+				"Tighten the bolts crosswise: after one comes the opposite one.",
 				"Stop in the green. Tight is tight, too tight is broken.",
 			},
 			keys = { { "Mouse", "Drag a profile, hold on a bolt" } },
@@ -48,10 +48,10 @@ return {
 			short = "Move the desk up and down without spilling the coffee.",
 			how = {
 				"The desk has two motors. Keep the top level.",
-				"Bring it to the marked height and hold it there.",
+				"Bring it into the green light and hold it there. Let go early, motors stop softly.",
 				"The cup on top is full. Of course it is.",
 			},
-			keys = { { "W S", "Left motor" }, { "Up Down", "Right motor" } },
+			keys = { { "W S", "Left motor" }, { "Up Down", "Right motor" }, { "Mouse", "Pull the handles" } },
 			levels = { "One cup", "Screens on top", "Somebody leans on it" },
 			pay = 420,
 			minutes = 45,

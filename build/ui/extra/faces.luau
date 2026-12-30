@@ -24,4 +24,28 @@ return function(api: any)
 			api.run(0.5)
 		end
 	end)
+	api.group({ "dialog-itcorelead", "dialog-itcoremate1", "dialog-itcoremate2" }, function()
+		for _, id in { "ITCoreLead", "ITCoreMate1", "ITCoreMate2" } do
+			api.career({ met = if id == "ITCoreLead" then {} else { ITCore = true } })
+			api.fire("Dialog", id)
+			api.run(4)
+			api.save("dialog-" .. string.lower(id), "ef1-comsol")
+			for _ = 1, 12 do
+				api.me:key("E")
+			end
+			api.run(0.5)
+		end
+	end)
+	api.group({ "dialog-productionlead", "dialog-productionmate1", "dialog-productionmate2" }, function()
+		for _, id in { "ProductionLead", "ProductionMate1", "ProductionMate2" } do
+			api.career({ met = if id == "ProductionLead" then {} else { Production = true } })
+			api.fire("Dialog", id)
+			api.run(4)
+			api.save("dialog-" .. string.lower(id), "ef1-comsol")
+			for _ = 1, 12 do
+				api.me:key("E")
+			end
+			api.run(0.5)
+		end
+	end)
 end

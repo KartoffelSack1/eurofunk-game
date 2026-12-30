@@ -1,6 +1,6 @@
 -- lune run build/check_ef2top.luau   checks EF2Top.rbxm against docs/CONTRACT.md
 require("./lib/checkfloor")({
-	name = "EF2Top", x = 4000, script = "build/maps/ef2top.luau", parts = 7600, lights = 66, walk = { -30, -6, 35, 26.5 },
+	name = "EF2Top", x = 16000, script = "build/maps/ef2top.luau", parts = 7600, lights = 66, walk = { -30, -6, 35, 26.5 },
 	anchors = {
 		Waypoint = { "Lift", "MSol", "ITSol", "ExamMSol", "ExamITSol", "WallBuilder", "SignalSwitcher", "StationDisplay", "RackRoute", "ServerTetris", "PacketGate" },
 		Interact = { "Lift", "Talk:MSolLead", "Task:WallBuilder", "Task:SignalSwitcher", "Task:StationDisplay", "Task:ExamMSol",

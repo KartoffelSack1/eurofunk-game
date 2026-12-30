@@ -1,6 +1,6 @@
 -- lune run build/check_ef1first.luau   checks EF1First.rbxm against docs/CONTRACT.md
 require("./lib/checkfloor")({
-	name = "EF1First", x = 6000, script = "build/maps/ef1first.luau", parts = 6500, lights = 60, walk = { -29, -6, 23, 23 },
+	name = "EF1First", x = 18000, script = "build/maps/ef1first.luau", parts = 6500, lights = 60, walk = { -29, -6, 23, 23 },
 	anchors = {
 		Waypoint = { "Lift", "FirstLevel", "ExamFirstLevel", "HotPhones", "ClearLine", "RemoteRescue" },
 		Interact = { "Lift", "Talk:FirstLevelLead", "Task:HotPhones", "Task:ClearLine", "Task:RemoteRescue", "Task:ExamFirstLevel" },

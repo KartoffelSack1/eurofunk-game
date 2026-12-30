@@ -36,6 +36,9 @@ local function rgb(s) return hex(s) end
 -- The lobby and the corridors as shapes: rectangles { x1, z1, x2, z2 } and triangles
 local LOBBY_RECTS = { { 1.2, -11.6, 8.2, -3.6 }, { 1.2, -3.6, 5.5, 1.1 }, { 5.5, -3.6, 10.1, 1.1 }, { -5.7, -7.4, 1.2, -5.4 }, { -1.06, -5.4, 1.2, -1.06 }, { -9.5, -9.4, -7.1, -3.4 }, { -7.1, -9.4, -5.7, -4.157 }, { 5.5, 1.1, 34.6, 2.9 }, { 8.2, -7.4, 20.4, -5.4 } }
 local LOBBY_TRIS = { { { -10.83, -9.4 }, { -9.5, -9.4 }, { -9.5, -3.4 } }, { { -5.7, -5.4 }, { -3.4, -5.4 }, { -5.7, -4.157 } }, { { -7.1, -4.157 }, { -5.7, -4.157 }, { -7.1, -3.4 } }, { { -3.4, -5.4 }, { -1.06, -5.4 }, { -1.06, -1.06 } }, { { -1.06, -1.06 }, { 1.2, -1.06 }, { 1.2, 1.2 } }, { { 1.2, 1.1 }, { 5.5, 1.1 }, { 5.5, 2.7 } } }
+-- Front part of the house (x < 5.65) up to the glass line: foundation and ceiling end here
+local FRONT_RECTS = { { -9.55, -14.15, -7.1, -3.25 }, { -7.1, -14.15, 1.1, -5.3 }, { -1.15, -5.3, 1.1, -0.96 }, { 1.1, -14.15, 5.65, 1.24 } }
+local FRONT_TRIS = { { { -12.0, -14.15 }, { -9.55, -14.15 }, { -9.55, -3.25 } }, { { -7.1, -5.3 }, { -3.4, -5.3 }, { -7.1, -3.25 } }, { { -3.4, -5.3 }, { -1.15, -5.3 }, { -1.15, -0.96 } }, { { -1.15, -0.96 }, { 1.1, -0.96 }, { 1.1, 1.24 } }, { { 1.1, 1.24 }, { 5.65, 1.24 }, { 5.65, 2.95 } } }
 local function inLobby(x, z)
 	for _, r in LOBBY_RECTS do if x >= r[1] and x <= r[3] and z >= r[2] and z <= r[4] then return true end end
 	for _, t in LOBBY_TRIS do
@@ -93,7 +96,10 @@ end
 do
 	local f = G.Floor
 	-- everything stands on one closed slab, so there is no gap to fall through
-	slab(f, -12.6, -14.6, 50.6, 9.3, -0.08, 0.5, hex("#9A9DA1"), "Concrete", "Foundation")
+	-- the foundation ends just outside the walls; the forecourt belongs to the outside
+	for _, r in FRONT_RECTS do slab(f, r[1], r[2], r[3], r[4], -0.08, 0.5, hex("#9A9DA1"), "Concrete", "Foundation") end
+	for _, t in FRONT_TRIS do tri(f, t[1], t[2], t[3], -0.08, 0.5, hex("#9A9DA1"), { material = "Concrete" }) end
+	slab(f, 5.8, -13.45, 50.45, 9.3, -0.08, 0.5, hex("#9A9DA1"), "Concrete", "Foundation")
 	local function lob(x1, z1, x2, z2) slab(f, x1, z1, x2, z2, 0, 0.1, FLOORC, "Marble") end
 	local function lt(a, b, c) tri(f, a, b, c, 0, 0.1, FLOORC, { material = "Marble" }) end
 	lob(1.2, -11.6, 8.2, -3.6) lob(1.2, -3.6, 5.5, 1.1) lob(5.5, -3.6, 10.1, 1.1)
@@ -327,6 +333,8 @@ wall(5.5, 2.9, 34.6, 2.9, { ops = {
 wall(10.15, 2.9, 10.15, 8.9) wall(15.95, 2.9, 15.95, 8.9) wall(22.3, 3.12, 22.3, 8.7, { t = 0.6 })
 wall(30.4, -8, 30.4, 1.1)
 wall(34.5, -8, 34.5, 8.9, { t = 0.2, ops = { { at = 2, w = 1.25, kind = "door", id = "Garage", color = hex("#8D949D"), sign = rooms.LoadingBay, side = 1, signLeft = true, hinge = -1, open = 90 } } })
+-- invisible stop in the garage opening: outside the ground is 3 m lower
+B(G.Walls, O, { 4.7, 3, 0.2 }, { 42, 1.5, -8 }, K.white, { t = 1, shadow = false, name = "GarageStop" })
 
 -- curved glass front and vestibule (V: local X along the outer door, +Z = outside)
 glass(-9.5, -3.4, -7.1, -3.4) glass(-7.1, -3.4, -3.4, -5.4) glass(-3.4, -5.4, -1.06, -1.06) glass(1.06, 1.06, 5.5, 2.75)
@@ -363,11 +371,11 @@ end
 ------------------------------------------------------------------ ceiling + lamps
 local WARM, DAY = hex("#FFEBD0"), hex("#FFF4E6")
 -- openings in the roof: skylight in the lobby, pergola in front of the curved glass
-local SKY = { { 1.7, -3.3, 5.0, 0.2 }, { -5.4, -3.2, -1.5, 0.6 } }
+local SKY = { { 1.7, -3.3, 5.0, 0.2 }, { -5.4, -3.2, -3.4, 0.6 } } -- the second one is outside
 do
 	local c = G.Ceiling
 	local col = hex("#F4F2EE")
-	local function roof(x1, z1, x2, z2)
+	local function roof(x1, z1, x2, z2, parent)
 		local xs, zs = { x1, x2 }, { z1, z2 }
 		local holes = {}
 		for _, h in SKY do if h[1] > x1 and h[3] < x2 then table.insert(holes, h) table.insert(xs, h[1]) table.insert(xs, h[3]) table.insert(zs, h[2]) table.insert(zs, h[4]) end end
@@ -379,18 +387,23 @@ do
 				for _, h in holes do if mx > h[1] and mx < h[3] and mz > h[2] and mz < h[4] then open = true end end
 				if not open and not from then from = xs[i] end
 				if from and (open or i == #xs - 1) and zs[j + 1] - zs[j] > 0.01 then
-					slab(c, from, zs[j], open and xs[i] or xs[i + 1], zs[j + 1], 3.4, 0.2, col, "Plaster", "CeilingSlab").CastShadow = true
+					slab(parent or c, from, zs[j], open and xs[i] or xs[i + 1], zs[j + 1], 3.4, 0.2, col, "Plaster", "CeilingSlab").CastShadow = true
 				end
 				if open then from = nil end
 			end
 		end
 	end
-	roof(-6.8, -14.15, 5.65, 4.6) roof(5.65, -13.15, 20.55, 9.05) roof(20.55, -9.25, 30.55, 9.05) roof(30.55, -8.15, 50.15, 9.05)
-	for _, t3 in { { { -11.95, -14.15 }, { -6.8, -14.15 }, { -6.8, 4.6 } }, { { -11.95, -14.15 }, { -6.8, 4.6 }, { -7.88, 4.6 } } } do
-		tri(c, t3[1], t3[2], t3[3], 3.4, 0.2, col, { shadow = true })
+	for _, r in FRONT_RECTS do roof(r[1], r[2], r[3], r[4]) end roof(5.65, -13.15, 20.55, 9.05) roof(20.55, -9.25, 30.55, 9.05) roof(30.55, -8.15, 50.15, 9.05)
+	for _, t in FRONT_TRIS do tri(c, t[1], t[2], t[3], 3.4, 0.2, col, { shadow = true }) end
+	-- canopy over the forecourt: belongs to the simple outside and goes away with it
+	local canopy = kit.group("Canopy", G.Outside)
+	roof(-7.1, -3.25, -3.4, 4.6, canopy) roof(-3.4, -0.96, -1.15, 4.6, canopy) roof(-1.15, 1.24, 1.1, 4.6, canopy) roof(1.1, 2.95, 5.65, 4.6, canopy)
+	for _, t in { { { -7.1, -3.25 }, { -3.4, -3.25 }, { -3.4, -5.3 } }, { { -3.4, -5.3 }, { -3.4, -0.96 }, { -1.15, -0.96 } }, { { -1.15, -0.96 }, { -1.15, 1.24 }, { 1.1, 1.24 } }, { { 1.1, 1.24 }, { 5.65, 2.95 }, { 1.1, 2.95 } }, { { -9.55, -3.25 }, { -7.1, -3.25 }, { -7.1, 4.6 } }, { { -9.55, -3.25 }, { -7.1, 4.6 }, { -7.88, 4.6 } } } do
+		tri(canopy, t[1], t[2], t[3], 3.4, 0.2, col, { shadow = true })
 	end
 	-- skylight: curb, dark beams, glass
 	for i, h in SKY do
+		local c = if i == 1 then c else canopy
 		local w, d, x, z = h[3] - h[1], h[4] - h[2], (h[1] + h[3]) / 2, (h[2] + h[4]) / 2
 		for _, s in { -1, 1 } do
 			B(c, O, { 0.08, 0.5, d + 0.16 }, { x + s * (w / 2 + 0.03), 3.4, z }, K.white, { collide = false }) B(c, O, { w, 0.5, 0.08 }, { x, 3.4, z + s * (d / 2 + 0.03) }, K.white, { collide = false })
@@ -1091,6 +1104,7 @@ do
 	slab(g, -40, -40, 75, 40, -0.16, 0.6, hex("#6FA35A"), "Grass", "Grass")
 	slab(g, -14, -3, 5.4, 12, -0.02, 0.4, hex("#B4B6B8"), "Pavement", "Forecourt")
 	for i = 0, 3 do local x = -9.35 + i * 0.75 local z = (x + 9.5) / 2.7 * 12.4 - 3.4 if i > 0 then Cyl(g, O, 0.28, 3.2, { x, 1.6, z }, K.white) end end
+	slab(g, -7.4, -5.6, -0.9, -3, -0.02, 0.06, hex("#B4B6B8"), "Pavement", "Forecourt")
 	-- name pillar
 	local P = cf(-5.4, -0.02, 6.6, -20)
 	B(g, P, { 0.9, 2.6, 0.24 }, { 0, 1.3, 0 }, K.white) B(g, P, { 0.92, 0.12, 0.26 }, { 0, 0.06, 0 }, K.dark, { collide = false }) B(g, P, { 0.07, 2.6, 0.26 }, { -0.42, 1.3, 0 }, K.red, { collide = false })

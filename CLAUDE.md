@@ -13,20 +13,22 @@ Save tokens: open only the files your part needs, search with grep, never read `
 | `src/server/` | `init.server` start, `Actions` input checks, `PlayerData` saving (ProfileStore), `Remotes` |
 | `src/shared/depts/`, `src/shared/tasks/`, `src/client/tasks/` | Departments after the story day: data and texts, pure task rules, task screens. Read section "Departments" of the contract and `src/client/TaskCtx.luau` |
 | `src/client/` | `init.client` starts modules. `Store` state from server, `Bus` events, `UIKit` UI parts, `Hud`, `Phone`, `Result`, `World` (prompts, doors), `Npc`, `Waypoints`, `Dialog`, `Lift`, `PhoneShop`, `PhoneCareer`, `TaskHost` with `TaskCards`, `DeskFit`, `Trip` (sessions) with `Cutscene`, `BuildDesk`, `ServerRack`, `Devices`, `TestCall`, `Sound` |
-| `build/maps/` | Scripts that generate the maps: `ef1`, `ef1first`, `ef2top`, `musterstadt`, `vans` |
+| `build/maps/` | Scripts that generate the maps: `ef1`, `ef1first`, `ef2ground`, `ef2top`, `ef8first`, `musterstadt`, `vans` |
 | `build/lib/` | `kit` (parts in meters), `furniture`, `edesk`, `logo`, `shell` (walls, doors, lamps, stations for new floors), `studio` |
 | `tests/`, `tests/sim/` | Logic tests and a robot that plays the whole game in a fake Roblox |
 
 Flow: client `Store.send(action)` -> server `Game.apply` -> new state plus effects -> client modules react.
 
 ## Fixed values
-1 m = 3.571 studs. EF1 door = (0,0,0), Musterstadt = (2000,0,0) studs, floors at y = 0. Red #E4003B, grey #8A9099, near-black #1A1D21.
+1 m = 3.571 studs. EF1 door = (0,0,0), Musterstadt = (14000,0,0), EF2Top x 16000, EF1First 18000, EF8First 20000, EF2Ground 22000 studs, floors at y = 0. Red #E4003B, grey #8A9099, near-black #1A1D21.
 
 ## Commands (from the repo root)
     export PATH=/home/user/tools/bin:$PATH      # rojo lune selene stylua luau-lsp, see /home/user/tools/README.md
     lune run build/maps/ef1.luau                # then build/check_ef1.luau
     lune run build/maps/ef2top.luau             # then build/check_ef2top.luau
     lune run build/maps/ef1first.luau           # then build/check_ef1first.luau
+    lune run build/maps/ef8first.luau           # then build/check_ef8first.luau
+    lune run build/maps/ef2ground.luau          # then build/check_ef2ground.luau
     lune run build/maps/musterstadt.luau        # then build/check_musterstadt.luau
     lune run build/maps/vans.luau
     for t in game departments text sound deskfit trip rack shop; do lune run tests/$t.luau & done; wait

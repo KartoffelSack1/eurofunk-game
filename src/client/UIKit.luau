@@ -1230,7 +1230,7 @@ end
 type Face = {
 	skin: string,
 	hair: string?,
-	style: string?, -- short | bun | long | curly | cap
+	style: string?, -- short | bun | long | curly | cap | braid | beanie | helmet
 	shirt: string,
 	back: string,
 	headset: boolean?,
@@ -1244,7 +1244,14 @@ type Face = {
 	crown: boolean?,
 	hood: boolean?,
 	vest: string?,
-	held: string?, -- in the corner: tester | laptop | can | tea
+	held: string?, -- in the corner: tester | laptop | can | tea | labeler | tape
+	hat: string?, -- colour of the beanie or helmet
+	scarf: string?,
+	overall: string?,
+	apron: string?,
+	goggles: boolean?, -- safety glasses on the hair
+	muffs: string?, -- ear defenders
+	screwdriver: boolean?, -- behind the ear
 }
 local FACES: { [string]: Face } = {
 	FrontDesk = {
@@ -1362,6 +1369,65 @@ local FACES: { [string]: Face } = {
 		vest = "#6B4F3A",
 		held = "tea",
 	},
+	ITCoreLead = {
+		skin = "#E3B48C",
+		hair = "#17130F",
+		style = "bun",
+		shirt = "#EE7A24",
+		back = "#A9C3CF",
+		beard = true,
+		hood = true,
+		screwdriver = true,
+	},
+	ITCoreMate1 = {
+		skin = "#F2CDB0",
+		hair = "#EF6FA6",
+		style = "short",
+		shirt = "#2F4B57",
+		back = "#F3D28C",
+		glasses = true,
+		rims = "#14171B",
+		held = "labeler",
+	},
+	ITCoreMate2 = {
+		skin = "#7A4E36",
+		hair = "#1A1412",
+		style = "beanie",
+		hat = "#2C7FA8",
+		shirt = "#363D47",
+		back = "#BFE0EE",
+		beard = true,
+		scarf = "#F0832B",
+		held = "tea",
+	},
+	ProductionLead = {
+		skin = "#EBC09A",
+		hair = "#A5A8AD",
+		style = "braid",
+		shirt = "#DDE3EA",
+		back = "#E5CF8E",
+		overall = "#22406B",
+		goggles = true,
+	},
+	ProductionMate1 = {
+		skin = "#D9A277",
+		hair = "#6E3B20",
+		style = "short",
+		shirt = "#8C3B33",
+		back = "#A8B9C4",
+		beard = true,
+		apron = "#7A5233",
+		muffs = "#F2C230",
+	},
+	ProductionMate2 = {
+		skin = "#F0C6A4",
+		hair = "#7A4B28",
+		style = "helmet",
+		hat = "#F7C51E",
+		shirt = "#2F6FB3",
+		back = "#C3CBD2",
+		held = "tape",
+	},
 	Trudi = {
 		skin = "#F2C29B",
 		hair = "#E3E6EA",
@@ -1403,6 +1469,23 @@ local function drawHeld(at: Frame, what: string, skin: Color3)
 	elseif what == "laptop" then
 		box(at, 104, 112, 50, 40, hex("#B9BEC5"), { r = 5, z = 9, rot = -10, to = hex("#8E959D") })
 		box(at, 121, 124, 14, 14, colors.red, { r = 4, z = 10, rot = -10 })
+	elseif what == "labeler" then
+		box(at, 124, 70, 14, 30, colors.white, { r = 2, z = 8 })
+		box(at, 128, 75, 6, 12, ink, { r = 1, z = 9 })
+		box(at, 112, 92, 38, 52, hex("#FFC531"), { r = 8, z = 9, to = hex("#E09A16") })
+		box(at, 117, 98, 28, 12, hex("#CFE9D2"), { r = 3, z = 10 })
+		for i = 0, 5 do
+			local tone = if i == 5 then colors.red else hex("#3A424C")
+			box(at, 118 + (i % 3) * 9, 115 + i // 3 * 9, 7, 6, tone, { r = 2, z = 10 })
+		end
+	elseif what == "tape" then
+		box(at, 134, 62, 10, 50, hex("#FFE27A"), { r = 1, z = 8 })
+		for i = 0, 6 do
+			box(at, 134, 66 + i * 6, if i % 3 == 0 then 8 else 5, 1, ink, { z = 9 })
+		end
+		box(at, 132, 59, 14, 4, hex("#8A9099"), { r = 1, z = 9 })
+		box(at, 112, 100, 36, 40, hex("#F2B632"), { r = 9, z = 9, to = hex("#D99A1E") })
+		box(at, 130, 120, 20, 20, colors.red, { c = true, rr = 0.5, z = 10 })
 	elseif what == "can" then
 		box(at, 118, 92, 24, 48, hex("#2FD08A"), { r = 6, z = 9, to = hex("#1C8F5F") })
 		box(at, 118, 106, 24, 16, ink, { z = 10 })
@@ -1447,7 +1530,14 @@ function UIKit.portrait(id: string, props: Props): (Frame, (talking: boolean) ->
 	box(at, 30, 108, 100, 30, shirt, { r = 15, z = 3 })
 	box(at, 80, 108, 30, 30, shadow, { c = true, r = 10, z = 5 })
 	local head = box(at, 0, 0, 160, 160, skin, { t = 1, z = 6 })
-	if face.style == "bun" then
+	if face.style == "braid" then
+		for i = 0, 4 do -- over the shoulder, in front of the clothes
+			local tone = if i % 2 == 0 then hair else hair:Lerp(colors.black, 0.18)
+			local turn = if i % 2 == 0 then 24 else -24
+			box(head, 42 + i, 84 + i * 13, 22 - i, 18, tone, { c = true, rr = 0.5, z = 9, rot = turn })
+		end
+		box(head, 47, 146, 14, 5, colors.red, { c = true, r = 2, z = 10 })
+	elseif face.style == "bun" then
 		box(head, 80, 20, 34, 32, hair, { c = true, rr = 0.5, to = hair:Lerp(colors.black, 0.3) })
 	elseif face.style == "long" then
 		box(head, 40, 36, 80, 92, hair, { r = 30, to = hair:Lerp(colors.black, 0.35) })
@@ -1496,6 +1586,25 @@ function UIKit.portrait(id: string, props: Props): (Frame, (talking: boolean) ->
 		box(head, 54, 42, 74, 10, colors.red, { r = 5, z = 6, to = colors.redDark })
 		box(head, 80, 29, 14, 14, colors.red, { c = true, r = 5, z = 5 })
 		box(head, 80, 29, 7, 7, colors.white, { c = true, r = 2, z = 6 })
+	elseif face.style == "beanie" then
+		local knit = hex(face.hat or "#2C7FA8")
+		box(head, 80, 6, 22, 22, colors.white, { c = true, rr = 0.5, z = 6 })
+		box(head, 42, 12, 76, 38, knit, { r = 19, z = 4, to = knit:Lerp(colors.black, 0.25) })
+		for i = 0, 7 do
+			local tone = knit:Lerp(colors.white, if i % 2 == 0 then 0.6 else 0.4)
+			box(head, 40 + i * 10, 36, 11, 16, tone, { r = 5, z = 5 })
+		end
+	elseif face.style == "helmet" then
+		local shell = hex(face.hat or "#F7C51E")
+		for _, x in { 45, 105 } do
+			box(head, x, 42, 10, 40, hair, { r = 5, z = 3 })
+		end
+		box(head, 41, 6, 78, 42, shell, { r = 21, z = 4, to = shell:Lerp(colors.black, 0.15) })
+		for _, x in { 64, 77, 90 } do
+			box(head, x, 6, 6, 32, shell:Lerp(colors.white, 0.4), { r = 3, z = 5 })
+		end
+		box(head, 36, 40, 88, 9, shell:Lerp(colors.black, 0.12), { r = 4, z = 6 })
+		box(head, 80, 30, 14, 12, colors.red, { c = true, r = 3, z = 6 })
 	elseif face.style == "curly" then
 		for i, x in { 50, 64, 80, 96, 110 } do
 			local lift = if i == 3 then 0 elseif i % 2 == 0 then 2 else 9
@@ -1585,6 +1694,79 @@ function UIKit.portrait(id: string, props: Props): (Frame, (talking: boolean) ->
 		end
 		box(head, 54, 96, 30, 4, hex("#14171B"), { c = true, rot = 22, r = 2, z = 9 })
 		box(head, 68, 101, 10, 7, hex("#14171B"), { c = true, r = 3, z = 9 })
+	end
+	if face.goggles then
+		box(head, 44, 30, 72, 6, hex("#14171B"), { r = 3, z = 9 })
+		for _, side in { -1, 1 } do
+			box(head, 80 + side * 15, 32, 26, 17, hex("#BFE6F3"), {
+				c = true,
+				r = 7,
+				z = 10,
+				to = hex("#7FB9CE"),
+				stroke = hex("#E8B023"),
+				sw = 3,
+			})
+		end
+	end
+	if face.muffs then
+		local cup = hex(face.muffs)
+		for i = -5, 5 do -- the band goes over the hair, not around the chin
+			local turn = i * 17
+			local x, y = 80 + math.sin(math.rad(turn)) * 40, 58 - math.cos(math.rad(turn)) * 42
+			box(head, x, y, 14, 6, hex("#14171B"), { c = true, r = 2, z = 5, rot = turn })
+		end
+		for _, side in { -1, 1 } do
+			box(head, 80 + side * 40, 72, 20, 36, cup, {
+				c = true,
+				r = 9,
+				z = 9,
+				to = cup:Lerp(colors.black, 0.2),
+				stroke = hex("#14171B"),
+			})
+		end
+	end
+	if face.screwdriver then
+		box(head, 113, 48, 13, 26, colors.red, { c = true, r = 4, z = 9, rot = 24, to = colors.redDark })
+		box(head, 119, 35, 10, 5, colors.yellow, { c = true, r = 2, z = 10, rot = 24 })
+		box(head, 105, 67, 4, 18, hex("#D3D8DD"), { c = true, r = 1, z = 9, rot = 24 })
+	end
+	if face.scarf then
+		local wool = hex(face.scarf)
+		for i = -3, 3 do
+			local tone = if i % 2 == 0 then wool else wool:Lerp(colors.white, 0.7)
+			box(at, 80 + i * 11, 113 - math.abs(i) * 2, 18, 22, tone, { c = true, r = 8, z = 9, rot = i * 7 })
+		end
+		for i = 0, 2 do
+			local tone = if i % 2 == 0 then wool:Lerp(colors.white, 0.7) else wool
+			box(at, 56, 120 + i * 13, 20, 14, tone, { r = 2, z = 8 })
+		end
+	end
+	if face.overall then
+		local cloth = hex(face.overall)
+		for _, side in { -1, 1 } do
+			box(at, 80 + side * 25, 126, 11, 36, cloth, { c = true, r = 3, z = 6, rot = side * -8 })
+			box(at, 80 + side * 24, 134, 8, 8, hex("#E8B23A"), { c = true, rr = 0.5, z = 8 })
+		end
+		box(at, 52, 130, 56, 30, cloth, { r = 5, z = 7, to = cloth:Lerp(colors.black, 0.25) })
+		box(at, 66, 140, 28, 20, cloth:Lerp(colors.white, 0.14), { r = 3, z = 8 })
+		box(at, 86, 133, 4, 14, colors.yellow, { r = 1, z = 9 })
+	end
+	if face.apron then
+		local leather = hex(face.apron)
+		for _, side in { -1, 1 } do
+			box(
+				at,
+				80 + side * 22,
+				124,
+				7,
+				30,
+				leather:Lerp(colors.black, 0.3),
+				{ c = true, z = 6, rot = side * -14 }
+			)
+		end
+		box(at, 48, 130, 64, 30, leather, { r = 4, z = 7, to = leather:Lerp(colors.black, 0.25) })
+		box(at, 58, 142, 44, 18, leather:Lerp(colors.black, 0.2), { r = 3, z = 8 })
+		box(at, 66, 134, 5, 14, colors.red, { r = 2, z = 9 })
 	end
 	if face.neckset then
 		local dark = hex("#14171B")

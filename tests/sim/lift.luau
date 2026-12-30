@@ -112,14 +112,14 @@ free("after Q")
 fire("OpenLift")
 Sim.run(0.6)
 local from = Sim.now
-me:click(me:button("Lift", "Floor3"), "floor 3")
+me:click(me:button("Lift", "Floor4"), "floor 4") -- the top floor of EF2 is the fourth in Places.list
 me:untilTrue("the ride ends", 6, function()
 	return not shown("Lift")
 end)
 print(string.format("ride: %.2f s", Sim.now - from))
 check(Sim.now - from < 2.4, "the ride is short")
 check(state().place == "EF2Top", "the state is on the top floor")
-check(math.abs(me:at().X - 4000) < 300, "the player stands there")
+check(math.abs(me:at().X - 16000) < 300, "the player stands there")
 if me:tagged("Spawn", "Id", "EF2Top") then
 	local ahead = me:tagged("Spawn", "Id", "EF2Top").CFrame.LookVector
 	check(looked ~= nil and looked:Dot(ahead) > 0.8, "the camera looks into the floor")

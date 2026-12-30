@@ -49,7 +49,7 @@ Trip pays 100 per star, XP 30 per star; DeskFit XP 10. Trip stars: 3 with at mos
 
 ## Map contract
 Built by lune scripts in `build/maps/*.luau` with `build/lib/kit.luau` into `assets/maps/*.rbxm` (one Folder/Model per file). All parts Anchored.
-EF1 door origin = (0,0,0), floor top at y=0. Musterstadt origin = (2000,0,0) (its entrance door), floor top y=0. +X right, +Z towards the viewer of the plan.
+EF1 door origin = (0,0,0), floor top at y=0. Musterstadt origin = (14000,0,0) (its entrance door), floor top y=0. +X right, +Z towards the viewer of the plan.
 Anchors are invisible non-colliding Parts, tagged with CollectionService:
 - tag `Waypoint`, attribute `Id` = waypoint ids above. EF1: FrontDesk, ComSol, ComSolBench, CoffeeKitchen, LoadingBay. Musterstadt: BuildDesk, ServerRack, DeviceShelf, TestPhone, VanMusterstadt.
 - tag `Interact`, attributes `Action`, `Prompt` (key in Text.prompts), position where the prompt shows. Values: `Talk:FrontDesk`, `Talk:ComSolLead`, `DeskFit`, `HearFlurfunk`, `AcceptTrip`, `BuildDesk`, `Devices`, `TestPhone`, `ReturnHome`, `ServerRack` (Musterstadt technical room), `LockLaptop` (EF1, laptop on the Com-Sol desk).
@@ -109,7 +109,7 @@ One script `build/maps/<place>.luau` -> `assets/maps/<Place>.rbxm`, model name =
 `NPC` Id = lead id and `<Dept>Mate1`, `<Dept>Mate2`; `Ambience`; doors as in EF1 (`Access` Department with `Id` = department id, Inside, `LockedDoor`).
 Each task has a **station**: a Model tagged `Station`, attribute `Id` = task id, with an invisible Part `View` (camera position and look direction, -Z forward, FOV 50) and, if the task is played in 3D, an invisible Part `Board` (the play surface, Front face to the camera; the task module builds its movable things there itself).
 
-Built so far: `EF2Top` (`build/maps/ef2top.luau`, check `build/check_ef2top.luau`). New floors take walls, doors, lamps, anchors and stations from `build/lib/shell.luau` and studio, server and fire station things from `build/lib/studio.luau`; `S.save(path, studs)` shifts the whole floor at the end.
+Built so far: `EF1First`, `EF2Top`, `EF8First`, `EF2Ground` (`build/maps/<name>.luau`, check `build/check_<name>.luau`). They stand at x = 14000 to 22000 studs, because the real outside reaches 9000 studs around EF1. New floors take walls, doors, lamps, anchors and stations from `build/lib/shell.luau` and studio, server and fire station things from `build/lib/studio.luau`; `S.save(path, studs)` shifts the whole floor at the end.
 Extra anchor: tag `StationSpot`, Id `ITSol1` to `ITSol3`, 7 x 5 m of free floor for the stations of the next department. An `NPC` whose Id ends with `Lead` and has no role yet is ignored until its department is in `Departments.list`.
 People: `npcRoles` gives the name tag; a lead or mate without an own look in `Npc.luau` gets a spare one. Background people sit at every `OfficeDesk` of a floor (`DESKS`), walkers follow `WALKS`. No task module may need free space behind a board except WallBuilder (0.6 m).
 

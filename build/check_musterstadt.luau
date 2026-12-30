@@ -86,7 +86,7 @@ local S, CELL, REACH = 3.571, 0.25, 0.2
 local X0, X1, Z0, Z1 = -21, 16, -16, 19 -- the invisible border of the map
 local NX, NZ = math.floor((X1 - X0) / CELL), math.floor((Z1 - Z0) / CELL)
 local HEIGHTS = { 0.5, 0.775, 1.05, 1.325, 1.6 } -- each covers +-REACH
-local function toCell(p) return math.floor((p.X - 2000) / S / CELL - X0 / CELL), math.floor(p.Z / S / CELL - Z0 / CELL) end
+local function toCell(p) return math.floor((p.X - 14000) / S / CELL - X0 / CELL), math.floor(p.Z / S / CELL - Z0 / CELL) end
 -- the parked van blocks the way too (run build/maps/vans.luau first)
 local van = load("assets/maps/Vans.rbxm"):FindFirstChild("VanMusterstadt")
 ok(van ~= nil, "Vans.rbxm has no VanMusterstadt")
@@ -111,7 +111,7 @@ local function flood(openDoors)
 				local key = i * NZ + j
 				if blocked[key] then continue end
 				for _, y in HEIGHTS do
-					local q = inv * roblox.Vector3.new(2000 + (X0 + (i + 0.5) * CELL) * S, y * S, (Z0 + (j + 0.5) * CELL) * S)
+					local q = inv * roblox.Vector3.new(14000 + (X0 + (i + 0.5) * CELL) * S, y * S, (Z0 + (j + 0.5) * CELL) * S)
 					if (ball and q.Magnitude <= h.X + r) or (not ball and math.abs(q.X) <= h.X + r and math.abs(q.Y) <= h.Y + r and math.abs(q.Z) <= h.Z + r) then
 						blocked[key] = true
 						break

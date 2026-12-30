@@ -1,6 +1,6 @@
 -- EF1, first floor. Run in the project folder: lune run build/maps/ef1first.luau
 -- Meters, origin = lift door, +X right, +Z into the floor (towards the window front and the sun), floor top y = 0.
--- S.save moves everything to x = 6000 studs. Plan:
+-- S.save moves everything to x = 18000 studs. Plan:
 --   z -2.4 .. 3.4   HR (x -12 .. -5), lift lobby (x -5 .. 5), meeting rooms Low Tide and High Tide (x 5 .. 16.5)
 --   z  3.4 .. 6     corridor from x -20 (bridge to EF8) to 20
 --   z  6 .. 19      Surfer Lounge (x -20 .. -8) | First Level Support (x -8 .. 20)
@@ -512,4 +512,4 @@ do
 	for i = 0, 8 do R.pine(cf(-26 + i * 6.4 + i % 2 * 1.5, -4.6, -17 - (i * 5 % 4) * 4), g, 6.5 + (i * 3 % 4), i + 3) end
 end
 
-S.save("assets/maps/EF1First.rbxm", 6000)
+S.save("assets/maps/EF1First.rbxm", 18000)

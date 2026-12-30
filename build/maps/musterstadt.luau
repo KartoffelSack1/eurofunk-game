@@ -1,5 +1,5 @@
 -- Musterstadt: a small invented control center. Run from the project folder: lune run build/maps/musterstadt.luau
--- Local meters: entrance door = (0,0,0), inside is -Z, street is +Z. World offset: 2000 studs on X.
+-- Local meters: entrance door = (0,0,0), inside is -Z, street is +Z. World offset: 14000 studs on X.
 local kit = require("../lib/kit")
 local edesk = require("../lib/edesk")
 local F = require("../lib/furniture")
@@ -7,7 +7,7 @@ local R = require("../lib/controlroom")
 local roblox = kit.roblox
 local CFrame, Color3, Instance, Vector3, Enum = roblox.CFrame, roblox.Color3, roblox.Instance, roblox.Vector3, roblox.Enum
 local hex = Color3.fromHex
-local OX = 2000 / kit.S
+local OX = 14000 / kit.S
 
 local WALL, ACCENT = hex("#E3E4E3"), hex("#5B7083")
 local WOOD, STEEL, DARK = hex("#A98258"), hex("#A9AFB7"), hex("#2A2E34")
