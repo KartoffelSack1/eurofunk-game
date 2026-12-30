@@ -37,7 +37,7 @@ Flow: client `Store.send(action)` -> server `Game.apply` -> new state plus effec
     lune run build/maps/vans.luau
     lune run build/maps/stjohann.luau           # the town around EF1 from map data (Workspace.StJohann.Lite); then build/check_stjohann.luau
     for t in game departments text sound deskfit trip rack shop extras; do lune run tests/$t.luau & done; wait
-    lune run tests/sim/playthrough.luau pc      # robot, about 130 s; run once at the end
+    lune run tests/sim/playthrough.luau pc      # robot, about 6 min, run it in the background once at the end; tests/sim/ground.luau: ground of the town
     lune run tests/balance.luau                 # how long each step takes with the real numbers (target: CEO after 2 to 3 h, world full after 13 to 15 h)
     lune run tests/sim/tasks.luau WallBuilder:3 ExamMSol   # robot plays single tasks; tests/sim/lift.luau: lift and shop; tests/sim/company.luau: career, globe, handover; tests/sim/extras.luau: snacks, lost things, surprise of the day
     build/ui/shoot.sh task-briefing hud          # pictures of screens, extra shots in build/ui/extra

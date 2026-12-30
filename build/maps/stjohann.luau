@@ -177,6 +177,40 @@ end
 for _, t in D.yard do
 	triangle("Streets", "Yard", V3.new(t[1], t[2], t[3]), V3.new(t[4], t[5], t[6]), V3.new(t[7], t[8], t[9]), 0.5, hex("#5B5F64"), { material = "Asphalt" })
 end
+-- parked cars and lamps on the yard in front of EF2, seen from the door
+do
+	-- top of the yard at a point: the plane of the triangle that holds it
+	local function top(x, z)
+		for _, t in D.yard do
+			local d = (t[6] - t[9]) * (t[1] - t[7]) + (t[7] - t[4]) * (t[3] - t[9])
+			if math.abs(d) < 1e-6 then continue end
+			local a = ((t[6] - t[9]) * (x - t[7]) + (t[7] - t[4]) * (z - t[9])) / d
+			local b = ((t[9] - t[3]) * (x - t[7]) + (t[1] - t[7]) * (z - t[9])) / d
+			if a >= -0.001 and b >= -0.001 and a + b <= 1.001 then return a * t[2] + b * t[5] + (1 - a - b) * t[8] end
+		end
+		return nil
+	end
+	local paints = { "#C9CDD1", "#2F4A6B", "#8E1F2B", "#EDEFF0", "#3A3F45", "#5E7F6B", "#C9CDD1", "#D8A531" }
+	for i = 0, 8 do
+		local x, z = 21.6, 36.5 + i * 2.8
+		local y = top(x, z)
+		if y == nil then continue end
+		add("Streets", "Line", { 5, 0.03, 0.1 }, cf(x, y + 0.03, z - 1.4), kit.colors.white, {})
+		if i % 4 == 2 then continue end -- a free place
+		local q, paint = cf(x, y, z, i % 3 * 2 - 2), hex(paints[i % #paints + 1])
+		add("Streets", "Car", { 4.3, 0.62, 1.78 }, q * cf(0, 0.6, 0), paint, { shadow = true })
+		add("Streets", "CarGlass", { 2.3, 0.52, 1.6 }, q * cf(0.2, 1.15, 0), hex("#26313B"), {}).Reflectance = 0.15
+		add("Streets", "Car", { 1.9, 0.08, 1.62 }, q * cf(0.2, 1.43, 0), paint, {})
+		for _, w in { -1.35, 1.35 } do add("Streets", "Wheel", { 1.84, 0.64, 0.64 }, q * cf(w, 0.32, 0, 90), hex("#17191C"), { shape = "Cylinder" }) end
+	end
+	for _, p in { { -4, 30 }, { 9, 30 }, { 23, 27 }, { 12, 52 } } do
+		local y = top(p[1], p[2])
+		if y then
+			add("Streets", "Lamp", { 5.5, 0.14, 0.14 }, cf(p[1], y + 2.75, p[2], 0, 0, 90), hex("#5B626A"), { shape = "Cylinder" })
+			add("Streets", "Lamp", { 1.1, 0.1, 0.3 }, cf(p[1], y + 5.5, p[2]), hex("#5B626A"), {})
+		end
+	end
+end
 for _, t in D.water do
 	triangle("Water", "Water", V3.new(t[1], t[2], t[3]), V3.new(t[4], t[5], t[6]), V3.new(t[7], t[8], t[9]), 0.6, hex("#7FC0C4"), { material = "Glass" })
 end

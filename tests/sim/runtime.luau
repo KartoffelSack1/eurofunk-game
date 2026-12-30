@@ -3136,6 +3136,9 @@ end
 local function run(script: any): any
 	local file = script._data and script._data.file
 	if not file then -- a script inside a model file
+		if script._name == "Setup" and not Sim.withGround then
+			return { terrain = function() end } -- pouring the ground takes 8 s; tests/sim/ground.luau does it for real
+		end
 		file = script._name
 		bytecode[file] = bytecode[file]
 			or luau.compile(read(script, "Source"), { optimizationLevel = 1, debugLevel = 2 })

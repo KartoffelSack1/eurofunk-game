@@ -1,6 +1,7 @@
 -- The voxel ground of the town: it must be there, stay out of EF1 and lie under the streets.
 local fs, roblox, process = require("@lune/fs"), require("@lune/roblox") :: any, require("@lune/process")
 local Sim = require("./runtime") :: any
+Sim.withGround = true
 Sim.startServer()
 Sim.run(6)
 local failed = 0

@@ -72,14 +72,14 @@ def flat(x,z): # height of the street itself: at its edges the ground falls away
         q=Point(a,b); o.append(max(k,float(np.interp(PL.project(q),PD,PR[:,2]))) if PL.distance(q)<9 else k)
     return np.array(o)
 st=Polygon([(x,-y) for x,y in f.site()['walkable']['street']['polygon']]).buffer(0)
-yard=shapely.union_all([st,box(30,14.5,70,33),box(70,12,120,20)]).buffer(1.5).buffer(-1.5).difference(shapely.union_all([solid,box(-17,-19,54,13.5)]))
+yard=shapely.union_all([st,box(30,14.5,70,33),box(70,12,120,20),Polygon([(-14,24),(27,24),(27,64),(6,64),(-6,48)])]).buffer(1.5).buffer(-1.5).difference(shapely.union_all([solid,box(-17,-19,54,13.5)]))
 for q in getattr(yard,'geoms',[yard]):
     if q.geom_type!='Polygon' or q.area<5: continue
     cells=[]
     x0,z0,x1,z1=q.bounds
-    for gx in np.arange(x0,x1,16.):
-        for gz in np.arange(z0,z1,16.):
-            k=q.intersection(box(gx,gz,gx+16,gz+16))
+    for gx in np.arange(x0,x1,10.):
+        for gz in np.arange(z0,z1,10.):
+            k=q.intersection(box(gx,gz,gx+10,gz+10))
             cells+=[m for m in getattr(k,'geoms',[k]) if m.geom_type=='Polygon' and m.area>.05]
     for k in cells:
         for t in shapely.constrained_delaunay_triangles(k).geoms:
