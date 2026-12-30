@@ -1,0 +1,378 @@
+{
+ "left_out": {
+  "outside_town": 9282,
+  "tiny_road_detail_beyond_600m": 41028
+ },
+ "closed_boxes_turned_inside_out": 56,
+ "faces": {
+  "tested": 725963,
+  "front_hidden_back_open": 24744,
+  "open_both_sides": 11276,
+  "area_flipped_percent": 0.9367939011483936
+ },
+ "faces_by_part": {
+  "campus_east": {
+   "tris": 65900,
+   "flipped": 172,
+   "doubled": 214
+  },
+  "campus_north": {
+   "tris": 113252,
+   "flipped": 44,
+   "doubled": 223
+  },
+  "campus_site": {
+   "tris": 114496,
+   "flipped": 6313,
+   "doubled": 477
+  },
+  "campus_west": {
+   "tris": 65156,
+   "flipped": 61,
+   "doubled": 61
+  },
+  "part_neighbours": {
+   "tris": 170717,
+   "flipped": 1384,
+   "doubled": 8533
+  },
+  "part_roads": {
+   "tris": 196442,
+   "flipped": 16770,
+   "doubled": 1768
+  }
+ },
+ "terrain": {
+  "importer": {
+   "Position": [
+    0,
+    276,
+    0
+   ],
+   "Size": [
+    4096,
+    672,
+    4096
+   ]
+  },
+  "height_step_m": 0.002871137560082399,
+  "script_height_step_m": 0.022589371980676332,
+  "model_vs_ground_function_m": {
+   "median": 0.03184814453124929,
+   "p99": 0.9385314941406264
+  },
+  "lowered_m": {
+   "max": 12.963504973860836,
+   "share_percent": 33.58497619628906
+  },
+  "house_areas_lowered": 964,
+  "ground_above_mesh_percent": 0.0,
+  "ground_above_mesh_max_m": -0.29999999999998295,
+  "holes_filled": 0,
+  "materials_percent": {
+   "Grass": 88.07,
+   "LeafyGrass": 3.45,
+   "Ground": 0.17,
+   "Pavement": 7.86,
+   "Rock": 0.44
+  },
+  "material_colours": {
+   "Grass": [
+    101,
+    134,
+    60
+   ],
+   "LeafyGrass": [
+    65,
+    87,
+    45
+   ],
+   "Ground": [
+    117,
+    124,
+    91
+   ],
+   "Pavement": [
+    121,
+    118,
+    105
+   ],
+   "Rock": [
+    114,
+    114,
+    109
+   ]
+  }
+ },
+ "skirt_triangles": 34938,
+ "backdrop": {
+  "triangles": 23040,
+  "real_range_m": [
+   1146.88,
+   16000.0
+  ],
+  "shown_to_studs": 9000.0,
+  "skyline_error_deg": {
+   "0": {
+    "median": 0.027983480410299855,
+    "max": 0.3374512105353942
+   },
+   "150": {
+    "median": 0.44147267150642566,
+    "max": 1.9689668614277451
+   }
+  }
+ },
+ "trees": {
+  "templates": 23,
+  "template_meshes": 39,
+  "placed": 3903,
+  "parts": 4342,
+  "triangles": 499152,
+  "thinned": 4689,
+  "to_1147m": 1392,
+  "outside": 304,
+  "to_573m": 1206,
+  "within_350m": 1305
+ },
+ "files": {
+  "campus": {
+   "meshes": 239,
+   "triangles": 362159,
+   "fbx_bytes": 8765484,
+   "glb_bytes": 22890888
+  },
+  "surroundings": {
+   "meshes": 82,
+   "triangles": 176967,
+   "fbx_bytes": 5623644,
+   "glb_bytes": 11959132
+  },
+  "town": {
+   "meshes": 108,
+   "triangles": 289087,
+   "fbx_bytes": 10083180,
+   "glb_bytes": 24808536
+  },
+  "mountains": {
+   "meshes": 96,
+   "triangles": 23040,
+   "fbx_bytes": 1067164,
+   "glb_bytes": 2436696
+  },
+  "trees": {
+   "meshes": 39,
+   "triangles": 8676,
+   "fbx_bytes": 399068,
+   "glb_bytes": 698512
+  }
+ },
+ "walk_zone": {
+  "floor_triangles": 912,
+  "walls": 89,
+  "door_walls": 3,
+  "floor_points_without_mesh_hit": "35 of 3474",
+  "area_m2": {
+   "street": 2111.2,
+   "forecourt": 181.2,
+   "deck": 690.0,
+   "ramp": 162.2,
+   "stair": 28.8
+  }
+ },
+ "modules": {
+  "count": 21,
+  "largest_bytes": 180085
+ },
+ "limits": {
+  "max_triangles_in_one_mesh": 17974,
+  "max_axis_studs": 1981.8374165864705
+ },
+ "faces_still_flipped_after_reimport": {
+  "campus": {
+   "count_percent": 0.18527773712651074,
+   "area_percent": 0.14184958212141657
+  },
+  "surroundings": {
+   "count_percent": 1.4799369373951077,
+   "area_percent": 0.5242467554427126
+  }
+ },
+ "file_checks": {
+  "campus": {
+   "meshes": 239,
+   "fbx_up_axis": 1,
+   "fbx_unit_scale": 1.0,
+   "fbx_rotations": [
+    [
+     0.0,
+     0.0,
+     0.0
+    ]
+   ],
+   "fbx_scalings": [
+    [
+     1.0,
+     1.0,
+     1.0
+    ]
+   ],
+   "largest_raw_position_error_studs": {
+    "fbx": 5.9912109350079845e-05,
+    "glb": 5.9912109350079845e-05
+   },
+   "glb_primitives_max": 1,
+   "reimport_error_studs": 0.013234967367679928,
+   "triangles_after_import": 362159
+  },
+  "surroundings": {
+   "meshes": 82,
+   "fbx_up_axis": 1,
+   "fbx_unit_scale": 1.0,
+   "fbx_rotations": [
+    [
+     0.0,
+     0.0,
+     0.0
+    ]
+   ],
+   "fbx_scalings": [
+    [
+     1.0,
+     1.0,
+     1.0
+    ]
+   ],
+   "largest_raw_position_error_studs": {
+    "fbx": 9.355468750982254e-05,
+    "glb": 9.355468750982254e-05
+   },
+   "glb_primitives_max": 1,
+   "reimport_error_studs": 0.025543043406742072,
+   "triangles_after_import": 176967
+  },
+  "town": {
+   "meshes": 108,
+   "fbx_up_axis": 1,
+   "fbx_unit_scale": 1.0,
+   "fbx_rotations": [
+    [
+     0.0,
+     0.0,
+     0.0
+    ]
+   ],
+   "fbx_scalings": [
+    [
+     1.0,
+     1.0,
+     1.0
+    ]
+   ],
+   "largest_raw_position_error_studs": {
+    "fbx": 0.00015898437504802132,
+    "glb": 0.00015898437504802132
+   },
+   "glb_primitives_max": 1,
+   "reimport_error_studs": 0.005547713110900077,
+   "triangles_after_import": 289087
+  },
+  "mountains": {
+   "meshes": 96,
+   "fbx_up_axis": 1,
+   "fbx_unit_scale": 1.0,
+   "fbx_rotations": [
+    [
+     0.0,
+     0.0,
+     0.0
+    ]
+   ],
+   "fbx_scalings": [
+    [
+     1.0,
+     1.0,
+     1.0
+    ]
+   ],
+   "largest_raw_position_error_studs": {
+    "fbx": 0.00034374999995634425,
+    "glb": 0.00034374999995634425
+   },
+   "glb_primitives_max": 1,
+   "reimport_error_studs": 0.006294126342254458,
+   "triangles_after_import": 23040
+  },
+  "trees": {
+   "meshes": 39,
+   "fbx_up_axis": 1,
+   "fbx_unit_scale": 1.0,
+   "fbx_rotations": [
+    [
+     0.0,
+     0.0,
+     0.0
+    ]
+   ],
+   "fbx_scalings": [
+    [
+     1.0,
+     1.0,
+     1.0
+    ]
+   ],
+   "largest_raw_position_error_studs": {
+    "fbx": 0.0,
+    "glb": 0.0
+   },
+   "glb_primitives_max": 1,
+   "triangles_after_import": 8676
+  }
+ },
+ "walk_test": {
+  "reached_percent": {
+   "street": 99,
+   "forecourt": 98,
+   "deck": 99,
+   "ramp": 98
+  },
+  "closest_to_EF1_door_studs": 0.6,
+  "heights_studs": [
+   -6.804203987121582,
+   15.53600025177002
+  ],
+  "left_the_zone_points": 0,
+  "all_parts_reached": true
+ },
+ "luau": {
+  "files": 21,
+  "syntax_errors": [],
+  "mock_run": [
+   "6 check: terrain OK\t(largest error in studs:\t0.04111068725585909\t)",
+   "Set these by hand (see README):\tTechnology",
+   "FINISHED. Save the place now.",
+   "4 zone:\t1810\tfloor wedges,\t89\tinvisible walls, EF1_Door, Start",
+   "2 meshes:\t525\tplaced,\t851253\ttriangles,\t0\tmissing",
+   "1 terrain: done,\t4096\tblocks",
+   "2 meshes:\t525\tplaced,\t851253\ttriangles,\t0\tmissing",
+   "3 trees:\t3903\ttrees,\t4342\tparts",
+   "4 zone:\t1810\tfloor wedges,\t89\tinvisible walls, EF1_Door, Start",
+   "5 swap: the simple outside is now in ServerStorage.OldOutside",
+   "6 check: terrain OK\t(largest error in studs:\t0.04111068725585909\t)",
+   "FINISHED. Save the place now.",
+   "instances in workspace\t7425",
+   "ALL OK"
+  ],
+  "mock_ok": true
+ },
+ "total": {
+  "mesh_files": 5,
+  "meshes": 564,
+  "mesh_triangles": 859929,
+  "tree_parts": 4342,
+  "tree_triangles_at_full_detail": 499152,
+  "all_visible_triangles": 1350405,
+  "invisible_parts_about": 1920
+ },
+ "problems": []
+}
