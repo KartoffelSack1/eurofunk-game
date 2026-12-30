@@ -88,7 +88,7 @@ Shared desk model: `build/lib/edesk.luau`, API `edesk.build(cf, parent, opts?) -
 - Doors: tag `Door` gets attribute `Access` = `Entrance` | `Department` | `Inside`, and a part `Reader` (small box, light part `ReaderLight`). Entrance and Department doors always need the chip (beep, green light, opens; without chip red light, soft buzz and a friendly hint; the very first way in through the entrance is always open). Inside doors open freely by day and need the chip in the evening.
 - Departments: the Com-Sol door opens on your chip from GoComSol on; other department doors say "Your chip does not know this door yet".
 - First DeskFit pays 15 instead of 10 on level 1 (so 5 is left after the laptop and the first Jause costs something).
-- Sound keys added: beep, buzz, clock. For the career: stamp, fly, rocket, warm.
+- Sound keys added: beep, buzz, clock. For the career: stamp, fly, rocket, warm. For tasks: swoosh, paper, shred. Going on while something happens: `Bus.fire("Hum", "laser" | "purr")` every frame, ends by itself. While a music slot is empty, `Sound` plays quiet made-up music (`SoundMap.tunes`).
 - Extra anchors: `VanSpot` (Id Musterstadt, where the van stands), `CatSpot` (Id OldOak). `LedBlink` parts carry `Rate`. Bus event `DoorsReady`. The garage counts as a Department door. ClockOut needs some work done first.
 - The van comes from the surroundings thread (Model ef_van: Root, Body, Branding, wheels). Maps are binary `.rbxm`; use `FontFace`, never `Font`, in map scripts.
 

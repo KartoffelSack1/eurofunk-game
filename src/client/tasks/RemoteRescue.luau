@@ -392,8 +392,7 @@ local function play(ctx: TaskCtx.Ctx)
 		local x, y = where(map.start)
 		local plate = part("Hub", 1.5, 1.2, 0.42, x - 0.62, y, 0.06, { Color = COLORS.red })
 		local gui = BoardKit.screen(plate, 150, 120)
-		label(gui, "euro", 0, 12, 128, 48, 48, COLORS.white)
-		label(gui, "funk", 0, 56, 128, 48, 48, COLORS.white)
+		label(gui, "eurofunk", 0, 36, 150, 48, 30, COLORS.white)
 		lamp(plate, COLORS.red, 5, 0.8)
 	end
 

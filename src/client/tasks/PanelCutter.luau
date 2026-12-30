@@ -859,7 +859,7 @@ local function play(ctx: TaskCtx.Ctx)
 					Logic.peel(round)
 					filmHeld = false
 					folder:SetAttribute("Phase", "cut")
-					Bus.fire("Sound", "van")
+					Bus.fire("Sound", "swoosh")
 					ctx.good(TEXT.peeled)
 					ctx.status(TEXT.start)
 				end
@@ -1085,6 +1085,9 @@ local function play(ctx: TaskCtx.Ctx)
 			twinDot.CFrame = board.at * CFrame.new(2 * hand.x - x, y, FRONT + 0.16) * FACE
 		end
 		lens.Color = if on then C.red elseif round.mirror then C.yellow else C.green
+		if cutting then
+			Bus.fire("Hum", "laser")
+		end
 		if cutting and not still then
 			sparkDue += delta * (24 + round.speed * 9)
 			while sparkDue > 1 do

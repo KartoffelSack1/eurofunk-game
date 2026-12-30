@@ -1248,7 +1248,7 @@ local function play(ctx: TaskCtx.Ctx)
 				spare.model:Destroy()
 				view.spare = nil
 			end
-			Bus.fire("Sound", "van")
+			Bus.fire("Sound", "swoosh")
 			spark(
 				points[#points],
 				{ count = 14, speed = 260, life = 0.5, size = 7, colors = { C.steel, C.white } }

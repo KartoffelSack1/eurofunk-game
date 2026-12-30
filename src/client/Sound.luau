@@ -155,6 +155,59 @@ local function preload()
 	end
 end
 
+-- Hums live as long as somebody keeps asking for them, so a closed screen can never leave one behind.
+local hums: { [string]: number } = {} -- key -> time of the last call
+function Sound.hum(key: string)
+	local hum = SoundMap.hums[key]
+	if not hum then
+		return
+	end
+	local running = hums[key] ~= nil
+	hums[key] = os.clock()
+	if running then
+		return
+	end
+	task.spawn(function()
+		while os.clock() - hums[key] < SoundMap.HUM_HOLD do
+			if not muted and sfxVolume > 0 then
+				local layer = hum.layer
+				playOne(SoundMap.files[layer.file].path, layer.speed, layer.volume, layer.length)
+			end
+			task.wait(hum.every)
+		end
+		hums[key] = nil
+	end)
+end
+
+-- The made-up music. Its notes do not count for MAX_PLAYING, so it never cuts off an effect.
+local tunePlace: string? = nil
+local function playTune()
+	local random = Random.new()
+	local step, place = 0, nil :: string?
+	while true do
+		local now = tunePlace
+		if now ~= place then
+			place, step = now, 0
+		end
+		if not now or muted or musicVolume <= 0 then
+			task.wait(0.5)
+			continue
+		end
+		local notes, beat = SoundMap.tuneNotes(now, step, function()
+			return random:NextNumber()
+		end)
+		for _, note in notes do
+			local sound = newSound(SoundMap.files[note.file].path, musicGroup)
+			sound.PlaybackSpeed = note.speed
+			sound.Volume = note.volume
+			task.delay(note.length, sound.Destroy, sound)
+			sound:Play()
+		end
+		step += 1
+		task.wait(beat)
+	end
+end
+
 local function onState(state: any)
 	if type(state) ~= "table" then
 		return
@@ -165,6 +218,8 @@ local function onState(state: any)
 	applyVolumes()
 	if type(state.place) == "string" then
 		setMusic(state.place)
+		local slot = SoundMap.music[state.place]
+		tunePlace = if slot and SoundMap.assetId(slot.id) then nil else state.place
 	end
 end
 
@@ -175,10 +230,12 @@ function Sound.start()
 	started = true
 	applyVolumes()
 	Bus.on("Sound", Sound.play)
+	Bus.on("Hum", Sound.hum)
 	Bus.on("Ambience", setAmbience)
 	Store.subscribe(onState)
 	onState(Store.get())
 	task.spawn(preload)
+	task.spawn(playTune)
 end
 
 return Sound

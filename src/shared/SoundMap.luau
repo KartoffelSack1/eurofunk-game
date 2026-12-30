@@ -84,8 +84,67 @@ SoundMap.keys = {
 	bite = { layer("footsteps", 1.7, 0.4, 0, 0.12), layer("land", 2.2, 0.25, 0.03, 0.2) }, -- crunch
 	jingle = { pop(16, 0.1, 0), pop(21, 0.08, 0.12), pop(24, 0.06, 0.24) }, -- a lost thing is near, very quiet
 	liftsong = { pop(7, 0.25, 0), pop(11, 0.25, 0.25), pop(14, 0.25, 0.5) }, -- lift song no. 1
+	swoosh = { layer("falling", 1.9, 0.22, 0, 0.35) }, -- something flies past, no landing
+	paper = { layer("footsteps", 2.3, 0.22, 0, 0.12), layer("footsteps", 2.7, 0.16, 0.07, 0.1) }, -- a sheet moves
+	shred = {
+		layer("footsteps", 2, 0.4, 0, 0.2),
+		layer("footsteps", 1.8, 0.4, 0.12, 0.2),
+		layer("falling", 2.4, 0.2, 0, 0.6),
+	},
 	cheer = { pop(3, 0.45, 0), pop(8, 0.45, 0.06), pop(14, 0.45, 0.14) },
 } :: { [string]: { Layer } }
+
+-- Sounds that go on while something happens. The screen fires `Hum` with the key again and again
+-- (every frame); the hum ends by itself HUM_HOLD seconds after the last time.
+SoundMap.HUM_HOLD = 0.2
+SoundMap.hums = {
+	laser = { every = 0.09, layer = pop(-19, 0.12, 0) },
+	purr = { every = 0.07, layer = layer("footsteps", 0.55, 0.12, 0, 0.07) },
+} :: { [string]: { every: number, layer: Layer } }
+
+-- Quiet music made from the pop, so there is music without any audio file. A tune is four chords; every bar
+-- has a bass note and a few random notes of the chord. Used while the music slot of a place is empty.
+export type Tune = { beat: number, chords: { { number } }, share: number }
+SoundMap.BAR = 8 -- notes in a bar
+SoundMap.tunes = {
+	Office = {
+		beat = 0.34,
+		chords = { { 0, 4, 7 }, { -3, 0, 4 }, { -7, -3, 0 }, { -5, -1, 2 } },
+		share = 0.4,
+	},
+	Cafe = { beat = 0.27, chords = { { 0, 4, 9 }, { 2, 5, 9 }, { -5, 2, 5 }, { 0, 4, 7 } }, share = 0.5 },
+	Workshop = {
+		beat = 0.3,
+		chords = { { -3, 0, 4 }, { -3, 0, 7 }, { -5, -1, 2 }, { -7, -3, 0 } },
+		share = 0.45,
+	},
+	Musterstadt = {
+		beat = 0.24,
+		chords = { { 0, 4, 7 }, { -5, 2, 7 }, { -3, 4, 7 }, { -7, 0, 5 } },
+		share = 0.5,
+	},
+} :: { [string]: Tune }
+SoundMap.tuneOf =
+	{ EF2Ground = "Workshop", EF2First = "Workshop", EF8Top = "Cafe", Musterstadt = "Musterstadt" }
+
+-- The notes at one step (0, 1, 2, ...) of the tune of a place. `random` gives 0..1. Every fourth line is only bass.
+function SoundMap.tuneNotes(place: string, step: number, random: () -> number): ({ Layer }, number)
+	local tune = SoundMap.tunes[(SoundMap.tuneOf :: any)[place] or "Office"]
+	local bar, at = step // SoundMap.BAR, step % SoundMap.BAR
+	local chord = tune.chords[bar % #tune.chords + 1]
+	local notes = {}
+	if at == 0 then
+		table.insert(notes, pop(chord[1] - 12, 0.3, 0))
+	elseif at == 4 then
+		table.insert(notes, pop(chord[3] - 12, 0.18, 0))
+	end
+	local pause = bar % 16 >= 12
+	if not pause and random() < (if at % 2 == 0 then tune.share else tune.share * 0.4) then
+		local note = chord[math.min(math.floor(random() * #chord) + 1, #chord)]
+		table.insert(notes, pop(note + (if random() < 0.25 then 12 else 0), 0.16, 0))
+	end
+	return notes, tune.beat
+end
 
 -- ===== PASTE CREATOR STORE IDS BELOW, for example click = "rbxassetid://<number>" =====
 

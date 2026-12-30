@@ -859,7 +859,7 @@ local function play(ctx: TaskCtx.Ctx)
 			if s.left <= 0 then
 				s.phase = "passing"
 				stormTime.Text = TEXT.stormNow
-				Bus.fire("Sound", "van")
+				Bus.fire("Sound", "swoosh")
 				local la, lo = Logic.stormAt(s.data, 0.5)
 				turnTo(la, lo)
 				refresh()

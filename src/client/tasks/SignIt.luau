@@ -520,7 +520,7 @@ local function play(ctx: TaskCtx.Ctx)
 		if index <= #pile then
 			pile[index].Transparency = 1
 		end
-		Bus.fire("Sound", "step")
+		Bus.fire("Sound", "paper")
 		for name, value in
 			{
 				Paper = p.id,
@@ -691,7 +691,7 @@ local function play(ctx: TaskCtx.Ctx)
 			s.y.stiff, s.y.damp = 60, 17
 			shredder.feed(tone)
 			shredder.open.goal = 0
-			Bus.fire("Sound", "van")
+			Bus.fire("Sound", "shred")
 			spark(SHRED.X, shredder.mouth, {
 				count = 16,
 				speed = 230,
@@ -870,7 +870,7 @@ local function play(ctx: TaskCtx.Ctx)
 		if onTab(at) then
 			drag = "tab"
 			pressed = clock
-			Bus.fire("Sound", "step")
+			Bus.fire("Sound", "paper")
 		elseif onSmall(at) and ctx.level == 3 then
 			lensOver()
 		elseif not signed and inSign(at, 0.1) then
@@ -1010,7 +1010,7 @@ local function play(ctx: TaskCtx.Ctx)
 						scratch += (to - from).Magnitude
 						if scratch > 1.1 then
 							scratch = 0
-							Bus.fire("Sound", "step")
+							Bus.fire("Sound", "paper")
 						end
 					end
 				elseif drag == nil and not signed and inSign(at, 0.25) and lifted <= 0 then
@@ -1059,7 +1059,7 @@ local function play(ctx: TaskCtx.Ctx)
 							drag = nil
 							cupHome()
 							lensHome()
-							Bus.fire("Sound", "van")
+							Bus.fire("Sound", "swoosh")
 							ctx.after(0.8, function()
 								s.x.value, s.y.value, s.roll.value = -15, -3, -40
 								goHome()

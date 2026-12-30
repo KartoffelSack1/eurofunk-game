@@ -1928,7 +1928,7 @@ local function play(ctx: TaskCtx.Ctx)
 		bay.slip.roll.speed = 40
 		setLight(bay, 1)
 		mood(rig)
-		Bus.fire("Sound", "van")
+		Bus.fire("Sound", "swoosh")
 		ctx.after(if still then 0.1 else 0.75, function()
 			rig.state = "work"
 			turnTo(rig, "top")

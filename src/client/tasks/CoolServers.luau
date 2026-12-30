@@ -1355,7 +1355,7 @@ local function play(ctx: TaskCtx.Ctx)
 		ctx.after(if calm then 0.05 else 0.45, function()
 			busy = false
 			folder:SetAttribute("Busy", false)
-			Bus.fire("Sound", "van")
+			Bus.fire("Sound", "swoosh")
 		end)
 	end
 
@@ -1575,7 +1575,7 @@ local function play(ctx: TaskCtx.Ctx)
 		ctx.status(TEXT.final)
 		breeze = true
 		wave = clock
-		Bus.fire("Sound", "van")
+		Bus.fire("Sound", "swoosh")
 		for i, view in racks do
 			ctx.after(0.15 + view.rack.x / COLS * 0.9, function()
 				view.hop.speed += if calm then 2 else 7
@@ -1641,7 +1641,7 @@ local function play(ctx: TaskCtx.Ctx)
 			ctx.status(TEXT.clonk)
 			ctx.after(2, function()
 				ctx.status(TEXT.other)
-				Bus.fire("Sound", "van")
+				Bus.fire("Sound", "swoosh")
 			end)
 			changed()
 		elseif event.what == "done" then

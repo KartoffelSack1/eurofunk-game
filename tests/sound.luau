@@ -8,7 +8,7 @@ local function check(ok: boolean, message: string)
 end
 
 local contract =
-	"click step door locked correct wrong done coin upgrade promotion phone plug van meow cheer beep buzz clock stamp fly rocket warm bite jingle liftsong"
+	"click step door locked correct wrong done coin upgrade promotion phone plug van meow cheer beep buzz clock stamp fly rocket warm bite jingle liftsong swoosh paper shred"
 local count = 0
 for key in string.gmatch(contract, "%a+") do
 	count += 1
@@ -35,6 +35,27 @@ end
 check(mapped == count, "keys that are not in the contract")
 for key in SoundMap.custom do
 	check(SoundMap.keys[key] ~= nil, "custom sound for unknown key " .. key)
+end
+
+for name, hum in SoundMap.hums do
+	check(SoundMap.files[hum.layer.file].confirmed and hum.layer.volume <= 0.2, name .. " hum is quiet")
+	check(hum.every >= 0.05 and hum.every < SoundMap.HUM_HOLD, name .. " hum has no holes")
+end
+for _, place in { "EF1", "EF2Ground", "EF8Top", "Musterstadt", "Nowhere" } do
+	local total, bars = 0, 0
+	for step = 0, 16 * SoundMap.BAR - 1 do
+		local notes, beat = SoundMap.tuneNotes(place, step, math.random)
+		check(#notes <= 2 and beat > 0.2 and beat < 0.5, place .. " tune is calm")
+		for _, note in notes do
+			total += 1
+			check(note.speed >= 0.25 and note.speed <= 4 and note.volume <= 0.3, place .. " note")
+		end
+		bars += if step % SoundMap.BAR == 0 and #notes > 0 then 1 else 0
+	end
+	check(bars == 16 and total < 100, place .. " tune is not too busy")
+end
+for place, tune in SoundMap.tuneOf do
+	check(SoundMap.tunes[tune] ~= nil, place .. " has an unknown tune")
 end
 
 local function checkSlots(slots: { [string]: SoundMap.Slot }, names: { string })

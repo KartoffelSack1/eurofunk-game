@@ -796,7 +796,11 @@ local function play(ctx: TaskCtx.Ctx)
 			end
 		else
 			c.pose("sit", clock, catX, catY, 2.1, 30 + 14 * math.sin(clock * 0.9), 0)
-			c.say(if powered and clock % 1.6 < 1.1 then "purr" else "")
+			local purrs = powered and clock % 1.6 < 1.1
+			c.say(if purrs then "purr" else "")
+			if purrs then
+				Bus.fire("Hum", "purr")
+			end
 		end
 	end
 	local function onWool(): boolean
@@ -1258,7 +1262,7 @@ local function play(ctx: TaskCtx.Ctx)
 			rope.awake = true
 		end
 		local old = plate
-		Bus.fire("Sound", "van")
+		Bus.fire("Sound", "swoosh")
 		ctx.after(0.3, function()
 			old:Destroy()
 			for _, light in lamps do
@@ -1369,7 +1373,7 @@ local function play(ctx: TaskCtx.Ctx)
 			m.roll.speed = 200
 			drop_ = m
 			ctx.status(TEXT.left)
-			Bus.fire("Sound", "van")
+			Bus.fire("Sound", "swoosh")
 		end)
 		ctx.after(wait + 1.5, function()
 			local verdict = Logic.verdict(totalMoves, totalPlan)

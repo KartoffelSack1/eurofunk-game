@@ -492,7 +492,7 @@ local function play(ctx: TaskCtx.Ctx)
 			c.roll.stiff = 60
 			c.go(0, 3.9, 0.95, 1)
 			c.roll.speed = if still then 0 else -60
-			Bus.fire("Sound", "van")
+			Bus.fire("Sound", "swoosh")
 		end)
 		-- a bit of smoke
 		if not still then
