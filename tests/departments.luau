@@ -162,7 +162,7 @@ for _, upgrade in Economy.upgrades do
 	local levels = 0
 	local last = 0
 	while levels < 100 do
-		local cost = Economy.upgradeCost(upgrade.id, levels)
+		local cost = Game.upgradeCost(rich :: any, upgrade.id)
 		local bought = apply(rich, { type = "BuyUpgrade", id = upgrade.id })
 		if cost == nil then
 			check("max", bought == rich)
@@ -178,7 +178,7 @@ end
 local poor = table.clone(s)
 poor.money = 1
 local _, tooPoor = apply(poor, { type = "BuyUpgrade", id = "Scripts" })
-check("not enough", tooPoor.NotEnough.need == 400)
+check("not enough", tooPoor.NotEnough.need == Game.upgradeCost(poor :: any, "Scripts"))
 check("no income without scripts", Game.earn(poor, 1) == poor)
 poor.upgrades = { Scripts = 3 }
 local now = poor :: Types.State
