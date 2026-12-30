@@ -682,7 +682,7 @@ do
 		B(s, O, { 5.76, 0.2, 0.34 }, { -22.75, 3.83, 6.35 }, hex("#3B4550"), FLAT) B(s, O, { 5.3, 0.03, 0.03 }, { -22.75, 3.71, 6.5 }, blue, NEON)
 		F.sign(cf(-22.75, 3.83, 6.53), s, { w = 3.0, h = 0.17, text = "Back side. This is where the truth is.", bg = hex("#3B4550"), color = K.white, glow = true, depth = 0.01 })
 		B(s, O, { 5.3, 0.14, 0.42 }, { -22.75, 0.07, 6.35 }, hex("#2B3036"), { shadow = false })
-		for i = 0, 2 do U.rackBack(cf(-25.37, 0, 8.15 + i * 0.64, 90), s, i + 1) U.rackBack(cf(-20.06, 0, 8.15 + i * 0.64, -90), s, i + 5) end
+		for i = 0, 2 do U.rackBack(cf(-25.37, 0, 8.9 + i * 0.64, 90), s, i + 1) U.rackBack(cf(-20.06, 0, 8.9 + i * 0.64, -90), s, i + 5) end
 		-- drums, coils, trolley with label printer and zip ties
 		U.drum(cf(-25.2, 0, 10.75, 20), s, 0.62, hex("#2F6E9E")) U.drum(cf(-20.35, 0, 10.35, 75), s, 0.5, K.red:Lerp(K.dark, 0.2)) U.coil(cf(-24.35, 0, 7.75), s, 0.42, C.yellow, 3) U.coil(cf(-21.1, 0, 7.6), s, 0.4, hex("#3BA565"), 3)
 		local T = cf(-24.62, 0, 9.35, 78)
@@ -700,7 +700,6 @@ do
 		local s = kit.group("ServerTetrisSet", g)
 		B(s, O, { 0.02, IH - 0.05, 8.5 }, { -25.835, IH / 2, 17.55 }, hex("#1F4A66"), FLAT)
 		for i = 0, 5 do B(s, O, { 0.02, IH - 0.05, 0.04 }, { -25.82, IH / 2, 14.05 + i * 1.42 }, hex("#2C6388"), FLAT) end
-		F.sign(cf(-25.815, 4.07, 17.6, 90), s, { w = 4.2, h = 0.36, text = "Keep it running.", bg = hex("#1F4A66"), color = K.white, depth = 0.01 })
 		for i, z in { 13.45, 14.07, 21.42 } do U.rack(cf(-25.38, 0, z, 90), s, i + 12, { cables = false }) end
 		-- light portal of the aisle
 		for _, z in { 14.56, 20.95 } do B(s, O, { 0.08, 3.86, 0.08 }, { -24.95, 1.93, z }, hex("#2B3D4F"), { shadow = false, collide = false }) B(s, O, { 0.03, 3.8, 0.03 }, { -24.9, 1.92, z }, ice, NEON) end

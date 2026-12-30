@@ -130,9 +130,14 @@ api.saved, api.bus = saved, function()
 	return bus
 end
 function api.waitPhase(name: string, seconds: number): boolean
-	return me:untilTrue("phase " .. name .. ", it is " .. api.phase(), seconds, function()
+	local was = api.phase()
+	local ok = me:untilTrue(`phase {name}, it was {was}`, seconds, function()
 		return api.phase() == name
 	end) ~= false
+	if not ok then
+		print("   phase now: " .. api.phase())
+	end
+	return ok
 end
 -- after a screen is closed everything must be given back
 function api.idle(label: string)

@@ -331,7 +331,6 @@ do
 	local at = cf(19.835, 0, 12.4, -90) -- on the wall, local X = +z, +Z into the room
 	B(g, at, { 12.6, RH, 0.03 }, { 0, RH / 2, 0 }, SUN, FLAT) B(g, at, { 7.3, 3.8, 0.02 }, { 0, 2.0, 0.025 }, hex("#FBE7B4"), FLAT)
 	bubble(g, at * cf(-4.5, 3.45, 0.03), 0.95, TEAL, "Hello?") bubble(g, at * cf(4.45, 3.5, 0.03), 1.05, CORAL, "One moment!") bubble(g, at * cf(5.55, 2.9, 0.03), 0.5, K.white) bubble(g, at * cf(-5.5, 2.9, 0.03), 0.6, K.white)
-	F.sign(at * cf(0, 4.0, 0.05), g, { w = 4.6, h = 0.26, text = "It rings. That is the good part.", bg = SUN, color = INK, depth = 0.01 })
 	for _, s in { -1, 1 } do -- shelves full of phones, a warning lamp on top
 		local Q = at * cf(s * 4.55, 0, 0.32)
 		for _, x in { -0.55, 0.55 } do B(g, Q, { 0.05, 2.35, 0.36 }, { x, 1.18, 0 }, C.oak, WOOD) end
@@ -385,7 +384,6 @@ do
 	B(g, O, { 8.3, RH - 0.05, 0.02 }, { 9.45, RH / 2, 6.085 }, hex("#2C5C74"), FLAT)
 	local map = B(g, O, { 5.9, 3.3, 0.03 }, { 9.2, 1.95, 6.11 }, hex("#121C28"), { collide = false, shadow = false, name = "Map" }) U.mapScreen(map)
 	for _, y in { 0.27, 3.63 } do B(g, O, { 6.04, 0.06, 0.05 }, { 9.2, y, 6.12 }, C.oak, WOOD) end for _, x in { 6.21, 12.19 } do B(g, O, { 0.06, 3.36, 0.05 }, { x, 1.95, 6.12 }, C.oak, WOOD) end
-	F.sign(cf(9.2, 3.9, 6.11), g, { w = 4.6, h = 0.32, text = "We fix it from here. Shoes optional.", bg = hex("#2C5C74"), color = K.white, depth = 0.012 })
 	for _, s in { -1, 1 } do
 		local Q = cf(9.2 + s * 3.42, 0, 6.75, s * -24)
 		B(g, Q, { 0.95, 0.72, 0.55 }, { 0, 0.36, 0 }, CREAM, { shadow = true }) B(g, Q, { 1.05, 0.05, 0.72 }, { 0, 0.745, 0.05 }, C.oak, { material = "Wood", shadow = true }) B(g, Q, { 0.9, 0.04, 0.02 }, { 0, 0.62, 0.285 }, blue, NEON)
