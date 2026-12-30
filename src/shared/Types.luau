@@ -66,6 +66,13 @@ export type State = {
 	streak: number, -- finished tasks with 3 stars in a row
 	dayEarned: number, -- from tasks since the last ClockIn
 	upgrades: { [string]: number }, -- upgrade id -> level, without the laptop
+	projects: { [string]: number }, -- final exam and projects: id -> best stars
+	sites: number, -- open places of Company.sites, always the first ones
+	legacy: number, -- points from handovers, stay for ever
+	handovers: number,
+	runEarned: number, -- everything earned as CEO since the last handover
+	boostUntil: number, -- unix time, end of the CEO boost
+	savedAt: number, -- unix time of the last income, for the money while away
 	incomeRest: number, -- part of a euro that passive income has not paid yet
 	settings: Settings,
 }

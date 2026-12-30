@@ -121,3 +121,13 @@ see that file, it is the whole API. Rules for tasks: always solvable, all random
 The ScreenGui `Task` has the attribute `Phase`: closed, briefing, part, countdown, playing, saving, result. Keys: E or Enter = red button, R = again, Q or Esc = back (twice in an exam).
 Robot: `lune run tests/sim/tasks.luau <TaskId or ExamId or Host> [...]`; `tests/sim/tasks/<TaskId>.luau` plays the task through real mouse and key input in the fake Roblox.
 `src/client/tasks/BoardKit.luau`: helpers for tasks played in 3D on the Board (dragging on a plane, sparks, springs). `shared/tasks/WallPictures.luau`: the pictures of the video wall.
+
+## Career and company (after the six departments)
+Data: `shared/Projects.luau` (final exam `ExamFinal`, projects of tier 1 and 2; they are exams with several parts), `shared/Company.luau` (places on the globe, legacy, numbers), `shared/depts/Board.luau` (department `Board` on the top floor of EF1). Rules in `Game.luau`, order in `Departments.rank`.
+- Rank 0 Apprentice: six departments, then `ExamFinal`. Rank 1 Technician: 4 projects of tier 1. Rank 2 Project lead: 3 projects of tier 2. Rank 3 Head of department: department `Board` (3 tasks, 5 of 9 stars, `ExamBoard`). Rank 4 CEO.
+- Exam and projects are started like tasks: Bus `OpenTask(id)`, only on the floor `EF1Top`. Projects can be repeated. `exam.level` = level of the parts (2 when missing).
+- Business upgrades in `Economy.upgrades` have a `rank`: Contracts (2), Teams (3), DataCentre and Academy (4). `Game.income(state, now?)` = euros per second with everything, `Game.pays(state, base, level, stars, taskId?)` = pay of a task (a CEO gets at least 45 s of income). On the client now = `workspace:GetServerTimeNow()`.
+- Actions: `OpenSite{id}` (only the next place, `Game.nextSite(state)` gives place and price), `Handover{}` (`Game.handover(state)` gives points and whether it is allowed).
+- Effects: `ProjectDone{project, stars}`, `Promoted{rank, name}`, `SiteOpened{id, count, last}`, `HandedOver{points, legacy, count}`, `Boost{seconds}` (25% more income after a CEO task), `WelcomeBack{money, seconds, share}` with the first state after joining.
+- State: `projects`, `sites` (count), `legacy`, `handovers`, `runEarned`, `boostUntil`, `savedAt`.
+- Top floor `EF1Top`: x = 24000, script `build/maps/ef1top.luau`. Waypoints `Board`, `SignIt`, `WorldRoutes`, `BigPitch`, `ExamBoard`, `ExamFinal`, `Projects`, `Globe`, `Handover`, `Lift`. Interact: `Projects` (Bus `OpenProjects`), `Globe` (Bus `OpenGlobe`), `Handover` (Bus `OpenHandover`), `Task:ExamFinal`, `Task:ExamBoard` and the tasks. The globe is a Model `CompanyGlobe` in the big office with a Part `Ball` (its size and place are used by `src/client/Globe.luau`).

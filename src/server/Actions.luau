@@ -35,6 +35,8 @@ local FIELDS: { [string]: { [string]: string } } = {
 	StartTask = { task = "string", level = "number" },
 	FinishTask = { task = "string", mistakes = "number" },
 	CancelTask = {},
+	OpenSite = { id = "string" },
+	Handover = {},
 	TravelTo = { place = "string" },
 	SetSetting = { key = "string", value = "number|boolean" },
 }

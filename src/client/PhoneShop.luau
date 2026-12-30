@@ -9,13 +9,14 @@ local Store = require(script.Parent.Store)
 local UIKit = require(script.Parent.UIKit)
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Economy = require(Shared:WaitForChild("Economy"))
+local Game = require(Shared:WaitForChild("Game"))
 local Shop = require(Shared:WaitForChild("Shop"))
 local Types = require(Shared:WaitForChild("Types"))
 
 local STRINGS = {
 	pays = "Tasks pay",
 	income = "Income",
-	perSecond = "+%s €/s",
+	perSecond = "+%s/s",
 	buy = "Buy for %s",
 	need = "%s more",
 	max = "Max level",
@@ -470,8 +471,8 @@ function PhoneShop.build(page: Page, width: number): View
 			drawCard(card, item, state)
 		end
 		local factors = Shop.factors(state)
-		local perSecond = Economy.perSecond(state.upgrades)
-		local key = tostring(perSecond)
+		local perSecond = Game.income(state, workspace:GetServerTimeNow())
+		local key = UIKit.moneyShort(perSecond)
 		for _, one in factors do
 			key ..= " " .. one.factor
 		end
@@ -493,7 +494,7 @@ function PhoneShop.build(page: Page, width: number): View
 				cell.name.TextTransparency = if one.factor > 1 then 0 else 0.4
 			end
 			total.Text = Shop.times(all)
-			income.Text = string.format(STRINGS.perSecond, tostring(perSecond))
+			income.Text = string.format(STRINGS.perSecond, UIKit.moneyShort(perSecond))
 			income.Visible, incomeLabel.Visible = perSecond > 0, perSecond > 0
 		end
 		-- the first laptop is a step of the story: nothing stands above it

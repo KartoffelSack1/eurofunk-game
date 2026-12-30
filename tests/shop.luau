@@ -4,6 +4,7 @@ local Departments = require("../src/shared/Departments")
 local Economy = require("../src/shared/Economy")
 local Game = require("../src/shared/Game")
 local Places = require("../src/shared/Places")
+local Projects = require("../src/shared/Projects")
 local Shop = require("../src/shared/Shop")
 local Types = require("../src/shared/Types")
 
@@ -32,7 +33,23 @@ local function find(state: Types.State, id: string): Shop.Item
 end
 
 -- what the cards promise is what the server does
-local start = with({ step = "Done", chip = true, clockedIn = true, laptop = 1, money = 1e7 })
+local all: { [string]: boolean } = {}
+for _, dept in Departments.list do
+	all[dept.id] = true
+end
+local projects: { [string]: number } = {}
+for _, project in Projects.list do
+	projects[project.id] = 3
+end
+local start = with({
+	step = "Done",
+	chip = true,
+	clockedIn = true,
+	laptop = 1,
+	money = 1e7,
+	passed = all,
+	projects = projects,
+})
 for _, item in Shop.items(start) do
 	check(item.id .. " can be bought", item.canBuy and item.locked == nil)
 	local after = Game.apply(start, { type = "BuyUpgrade", id = item.id }, 10)
@@ -101,12 +118,9 @@ for _, state in { story, start, with({ step = "Done" }), full } do
 	check("one goal, one place", goal == 1 and here == 1)
 end
 check("goal of a new day", Shop.goalPlace(with({ step = "Done" })) == "EF1")
-check("goal at work", Shop.goalPlace(start) == (Departments.current(start) :: any).place)
-local all: { [string]: boolean } = {}
-for _, dept in Departments.list do
-	all[dept.id] = true
-end
-check("no goal at the end", Shop.goalPlace(with({ step = "Done", passed = all })) == nil)
+check("the big office at the end", Shop.goalPlace(start) == "EF1Top")
+local lehrling = with({ step = "Done", chip = true, clockedIn = true, laptop = 1 })
+check("goal at work", Shop.goalPlace(lehrling) == (Departments.current(lehrling) :: any).place)
 
 print(`shop: {checks - failed} of {checks} checks passed`)
 if failed > 0 then

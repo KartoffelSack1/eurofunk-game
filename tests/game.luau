@@ -645,7 +645,7 @@ local function versionOne(value: State): any
 	end
 	return freeze(old)
 end
-equal("version", Game.new().version, 4)
+equal("version", Game.new().version, 5)
 for id, start in at do
 	if id == "ClockIn" or id == "ClockOut" then
 		continue -- these steps are new
@@ -673,15 +673,15 @@ for _, junk in { 3, {}, { parts = 1 }, { parts = {}, cables = 5 } } :: { any } d
 	check("junk old trip", old.step == (if type(junk) == "table" then "BuildDesk" else "LoadVan"))
 end
 
-Game.VERSION = 5
-Game.migrations[4] = function(raw: { [string]: any })
+Game.VERSION = 6
+Game.migrations[5] = function(raw: { [string]: any })
 	raw.money = raw.coins
 	return raw
 end
 local migrated = Game.restore({ version = 1, coins = 42 })
-equal("migrations run in a row", { migrated.money, migrated.version }, { 42, 5 })
-Game.migrations[4] = nil
-Game.VERSION = 4
+equal("migrations run in a row", { migrated.money, migrated.version }, { 42, 6 })
+Game.migrations[5] = nil
+Game.VERSION = 5
 
 -- The real server scripts with fake Roblox services
 local function signal(): any
@@ -1034,7 +1034,7 @@ equal(
 equal("old save spawns on the trip", player.Character.at, 2003)
 realServer.leave(player)
 task.wait(0.1)
-equal("the new version is saved", serde.decode("json", disk["1"]).Data.state.version, 4)
+equal("the new version is saved", serde.decode("json", disk["1"]).Data.state.version, 5)
 
 print(`{checks - failures} of {checks} checks passed`)
 process.exit(if failures == 0 then 0 else 1)

@@ -1,6 +1,8 @@
 --!strict
 -- Departments, tasks, exams, lift, upgrades and income. Run: lune run tests/departments.luau
+local Company = require("../src/shared/Company")
 local Departments = require("../src/shared/Departments")
+local Projects = require("../src/shared/Projects")
 local Economy = require("../src/shared/Economy")
 local Game = require("../src/shared/Game")
 local Goals = require("../src/shared/Goals")
@@ -40,6 +42,33 @@ s = apply(s, { type = "ClockIn" })
 for index, dept in Departments.list do
 	if dept.id == "ComSol" then
 		continue
+	end
+	if dept.id == "Board" then
+		-- the way from the last exam to the top floor
+		check("no department between", Departments.current(s) == nil and Departments.rank(s) == 0)
+		check("Board waits", Game.taskRefusal(s, "SignIt", 1) == "Locked")
+		local up = apply(s, { type = "TravelTo", place = "EF1Top" })
+		check("top floor is open", up.place == "EF1Top")
+		s = up
+		check("project too early", Game.taskRefusal(s, "ProjectKabel", 1) == "Locked")
+		for _, project in Projects.list do
+			local rank = Departments.rank(s)
+			check(project.id .. " tier", project.tier == rank and Goals.nextProject(s) == project)
+			for _, part in project.parts do
+				check(project.id .. " knows " .. part, Departments.task(part) ~= nil)
+			end
+			local running, began = apply(s, { type = "StartTask", task = project.id, level = 1 })
+			check(
+				project.id .. " level",
+				began.TaskStarted ~= nil and began.TaskStarted.level == project.level
+			)
+			clock += 300
+			local done, effects = apply(running, { type = "FinishTask", task = project.id, mistakes = 1 })
+			check(project.id .. " done", effects.ProjectDone ~= nil and done.projects[project.id] == 3)
+			check(project.id .. " rank", (effects.Promoted ~= nil) == (Departments.rank(done) > rank))
+			s = done
+		end
+		check("head of department", Departments.rank(s) == 3)
 	end
 	local where = dept.id
 	check(where .. " is current", (Departments.current(s) :: any).id == dept.id)
@@ -121,7 +150,10 @@ for index, dept in Departments.list do
 		where .. " exam passed",
 		won.passed[dept.id] and wonEffects.DepartmentPassed ~= nil and wonEffects.TaskDone.stars == 3
 	)
-	local after = Departments.list[index + 1]
+	local after: any = Departments.list[index + 1]
+	if dept.id == "Production" then
+		after = nil
+	end
 	check(where .. " next", wonEffects.DepartmentPassed.next == (if after then after.id else nil))
 	s = won
 	check(where .. " tool", Departments.tools(s)[dept.id] == true)
@@ -158,10 +190,10 @@ for _, upgrade in Economy.upgrades do
 		(apply(Game.new(), { type = "BuyUpgrade", id = upgrade.id })).money == 0
 	)
 	local rich = table.clone(s)
-	rich.money = 1e15
+	rich.money = 9e15
 	local levels = 0
 	local last = 0
-	while levels < 100 do
+	while levels < 200 do
 		local cost = Game.upgradeCost(rich :: any, upgrade.id)
 		local bought = apply(rich, { type = "BuyUpgrade", id = upgrade.id })
 		if cost == nil then
@@ -172,6 +204,10 @@ for _, upgrade in Economy.upgrades do
 		last = cost
 		check("paid", rich.money - bought.money == cost)
 		rich, levels = bought, levels + 1
+		if rich.money < 5e15 then
+			rich = table.clone(rich)
+			rich.money = 9e15
+		end
 	end
 	check(upgrade.id .. " max", levels == upgrade.max)
 end
@@ -188,6 +224,58 @@ end
 check(
 	"income adds up",
 	now.money + now.incomeRest > 11.49 and now.money + now.incomeRest < 11.51 and now.money % 1 == 0
+)
+
+-- the company of the CEO
+check("CEO", Departments.rank(s) == 4 and Goals.current(s).waypoint == "Globe")
+local boss: any = table.clone(s)
+boss.money, boss.upgrades, boss.runEarned = 0, { Scripts = 10, Contracts = 5 }, 0
+check("too poor for the world", (apply(boss, { type = "OpenSite", id = "Salzburg" })).sites == 0)
+local before = Game.income(boss)
+check("income", math.abs(before - 50) < 1e-6)
+local spent = 0
+for i, site in Company.sites do
+	boss = table.clone(boss)
+	boss.money = 9e15
+	local wrong = Company.sites[i + 1]
+	if wrong then
+		check("one after the other", (apply(boss, { type = "OpenSite", id = wrong.id })) == boss)
+	end
+	local opened, effects = apply(boss, { type = "OpenSite", id = site.id })
+	check(site.id .. " opens", opened.sites == i and effects.SiteOpened.last == (i == #Company.sites))
+	check(site.id .. " pays", Game.income(opened) > Game.income(boss))
+	check(site.id .. " costs more than the last", boss.money - opened.money > spent)
+	spent = boss.money - opened.money
+	boss = opened
+end
+check("world is full", (Game.nextSite(boss)) == nil and Goals.current(boss).id == "WorldFull")
+check("prices stay exact", spent < 2 ^ 53)
+local hot = table.clone(boss)
+hot.boostUntil = 5000
+check("boost", Game.income(hot, 4999) > Game.income(hot, 5001))
+check("no handover yet", (apply(boss, { type = "Handover" })) == boss)
+boss = table.clone(boss)
+boss.runEarned = 5e11
+local fresh, handed = apply(boss, { type = "Handover" })
+check(
+	"handover",
+	handed.HandedOver.points == 88 and fresh.legacy == 88 and fresh.sites == 0 and fresh.money == 0
+)
+check("skills stay", fresh.laptop == boss.laptop and Departments.rank(fresh) == 4)
+fresh = table.clone(fresh)
+fresh.upgrades = { Scripts = 1 }
+check("legacy", math.abs(Game.income(fresh) - 5.4) < 1e-6)
+fresh.savedAt = 1000
+local back, hello = Game.welcomeBack(fresh, 1000 + 100 * 3600)
+check(
+	"money while away, at most 8 hours",
+	back.money == math.floor(5.4 * 8 * 3600 * 0.25) and hello[1].money == back.money
+)
+check("no money for a short break", Game.welcomeBack(fresh, 1030) == fresh)
+local kept = Game.restore(boss)
+check(
+	"the company is saved",
+	kept.sites == #Company.sites and kept.projects.ExamFinal == 3 and kept.runEarned == 5e11
 )
 
 -- lift
@@ -214,6 +302,9 @@ local pool: { any } = {
 	"EF2Top",
 	"MSolLead",
 	"Scripts",
+	"Salzburg",
+	"ProjectKabel",
+	"ExamFinal",
 	0,
 	1,
 	2,
@@ -235,6 +326,8 @@ local kinds = {
 	"ClockOut",
 	"AcceptTrip",
 	"StartDeskFit",
+	"OpenSite",
+	"Handover",
 }
 local function pick(list: { any }): any
 	return list[if random then random:NextInteger(1, #list) else math.random(#list)]

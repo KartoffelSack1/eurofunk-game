@@ -29,7 +29,11 @@ local function onJoin(player: Player)
 	if state == nil then
 		return
 	end
-	Remotes.State:FireClient(player, state, {})
+	local richer, effects = Game.welcomeBack(state, DateTime.now().UnixTimestampMillis / 1000)
+	if richer ~= state then
+		PlayerData.set(player, richer)
+	end
+	Remotes.State:FireClient(player, richer, effects)
 	local character = player.Character
 	if character then
 		placeCharacter(player, character)
@@ -54,7 +58,7 @@ task.spawn(function()
 			if state == nil then
 				continue
 			end
-			local richer = Game.earn(state, seconds)
+			local richer = Game.earn(state, seconds, DateTime.now().UnixTimestampMillis / 1000)
 			if richer ~= state then
 				PlayerData.set(player, richer)
 				Remotes.State:FireClient(player, richer, {})

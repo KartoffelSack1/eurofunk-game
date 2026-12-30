@@ -28,8 +28,16 @@ export type Item = {
 }
 
 local LAPTOP_JOKE = "Same laptop, more stickers. Somehow faster."
-local WHAT: { [string]: string } =
-	{ Laptop = "Task and desk pay", Certificates = "Task pay", Coffee = "Walking speed", Scripts = "Income" }
+local WHAT: { [string]: string } = {
+	Laptop = "Task and desk pay",
+	Certificates = "Task pay",
+	Coffee = "Walking speed",
+	Scripts = "Income",
+	Contracts = "Income",
+	Teams = "Income",
+	DataCentre = "Income",
+	Academy = "All income",
+}
 
 local function percent(share: number): string
 	return `+{math.floor(share * 100 + 0.5)}%`
@@ -43,7 +51,7 @@ function Shop.value(id: string, level: number): string
 		)
 	end
 	local total = Economy.effect(id, { [id] = level })
-	return if id == "Scripts" then `{math.floor(total)} €/s` else percent(total)
+	return if table.find(Economy.generators, id) then `{math.floor(total)} €/s` else percent(total)
 end
 
 local function item(state: State, id: string): Item
@@ -54,8 +62,9 @@ local function item(state: State, id: string): Item
 	local locked: string? = nil
 	if upgrade and not Game.upgradeOpen(state, id) then
 		local dept = Departments.list[upgrade.opensAt]
-		locked = if upgrade.opensAt <= 1
-			then "Opens after your first Com-Sol day."
+		locked = if upgrade.rank and Departments.allPassed(state)
+			then `Opens when you are {Departments.ranks[upgrade.rank + 1]}.`
+			elseif upgrade.opensAt <= 1 then "Opens after your first Com-Sol day."
 			elseif dept then `Opens after the exam in {dept.name}.`
 			else "Not in stock yet."
 	end
@@ -140,7 +149,7 @@ end
 -- The best that one round pays now, with 3 stars at this level.
 function Shop.pays(state: State, taskId: string, level: number): number
 	local job = Departments.task(taskId)
-	return if job then Economy.taskPay(job.pay, level, 3, Game.bonus(state, taskId)) else 0
+	return if job then Game.pays(state, job.pay, level, 3, taskId) else 0
 end
 
 -- Lift ---------------------------------------------------------------------------------------
@@ -155,13 +164,15 @@ export type Floor = {
 	reason: string?, -- why it is closed
 }
 
--- The floor where the current goal is, nil when there is nothing left to do.
-function Shop.goalPlace(state: State): string?
+-- The floor where the current goal is.
+function Shop.goalPlace(state: State): string
 	local dept = Departments.current(state)
 	if dept and state.clockedIn then
 		return dept.place
+	elseif state.clockedIn and Departments.allPassed(state) then
+		return "EF1Top"
 	end
-	return if state.step == "Done" and dept == nil then nil else "EF1"
+	return "EF1"
 end
 
 function Shop.floors(state: State): { Floor }

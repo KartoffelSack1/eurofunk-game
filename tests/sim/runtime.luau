@@ -1594,6 +1594,9 @@ local function raycast(dm: any, origin: any, direction: any, params: any): any
 	})
 end
 Sim.raycast = raycast
+group(methods, "Workspace").GetServerTimeNow = function()
+	return EPOCH + Sim.now
+end
 group(methods, "WorldRoot").Raycast = function(o, origin, direction, params)
 	assert(typeof_(origin) == "Vector3" and typeof_(direction) == "Vector3", "Raycast: Vector3 expected")
 	assert(params == nil or typeof_(params) == "RaycastParams", "Raycast: RaycastParams expected")

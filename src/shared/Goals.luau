@@ -1,6 +1,9 @@
 --!strict
 -- What the player should do next, in words, and where. Used by the HUD, the phone, the waypoints and the prompts.
+local Company = require("./Company")
 local Departments = require("./Departments")
+local Game = require("./Game")
+local Projects = require("./Projects")
 local Steps = require("./Steps")
 local Text = require("./Text")
 local Types = require("./Types")
@@ -30,10 +33,59 @@ function Goals.nextTask(state: State, deptId: string): Departments.Task?
 	return best
 end
 
+-- The next project of the current rank, best paid last.
+function Goals.nextProject(state: State): Projects.Project?
+	local rank = Departments.rank(state)
+	for _, project in Projects.list do
+		if project.tier == rank and state.projects[project.id] == nil then
+			return project
+		end
+	end
+	return nil
+end
+
+-- What comes after the six departments: final exam, projects, and the company of the CEO.
+local function careerGoal(state: State): Goal
+	local project = Goals.nextProject(state)
+	local rank = Departments.rank(state)
+	if project and rank == 0 then
+		return {
+			id = project.id,
+			title = `Exam: {project.name}`,
+			hint = "The big one, on the top floor of EF1. Breakfast is recommended.",
+			waypoint = project.id,
+		}
+	elseif project then
+		local done, all = Departments.projects(state, rank)
+		return {
+			id = project.id,
+			title = `Project: {project.customer}`,
+			hint = `Projects as {Departments.ranks[rank + 1]}: {done} of {all}. Pick one at the project table.`,
+			waypoint = "Projects",
+		}
+	end
+	local site = Game.nextSite(state)
+	if site == nil then
+		return {
+			id = "WorldFull",
+			title = "eurofunk is everywhere",
+			hint = "Even on the moon. Hand over the company, or enjoy the balcony.",
+			waypoint = "Globe",
+		}
+	end
+	return {
+		id = "Site" .. site.id,
+		title = `Open {site.name}`,
+		hint = `Place {state.sites + 1} of {#Company.sites}. Buy it at the globe in your office.`,
+		waypoint = "Globe",
+	}
+end
+
 function Goals.current(state: State): Goal
 	local story: string = if state.step == "Done" and state.trip then Steps.ofTrip(state.trip) else state.step
 	local dept = Departments.current(state)
-	if story ~= "Done" or dept == nil then
+	local career = dept == nil and story == "Done"
+	if story ~= "Done" then
 		local text = (Text.steps :: { [string]: any })[story] or { title = story, hint = "" }
 		return { id = story, title = text.title, hint = text.hint, waypoint = Steps.waypointFor(state) }
 	end
@@ -47,6 +99,9 @@ function Goals.current(state: State): Goal
 			hint = "Hold your chip to the time clock.",
 			waypoint = "TimeClock",
 		} :: Goal
+	elseif career or dept == nil then
+		where = "EF1Top"
+		goal = careerGoal(state)
 	else
 		where = dept.place
 		local stars, all = Departments.stars(state, dept.id)

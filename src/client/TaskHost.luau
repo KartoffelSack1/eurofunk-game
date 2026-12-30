@@ -68,7 +68,7 @@ local STAGE = Vector2.new(1240, 600)
 local HEADER = 88 -- free height of the header, design pixels
 local ANSWER_SECONDS = 4 -- before a result is sent again
 local ANSWER_TRIES = 4
-local EXAM_LEVEL = 2
+local EXAM_LEVEL = 2 -- unless the exam or project says something else
 
 local colors = UIKit.colors
 local CENTER = Enum.TextXAlignment.Center
@@ -312,6 +312,11 @@ local function limits(s: Session): (number, number, number?)
 	end
 	return 0, 0, nil
 end
+-- The level of all parts of an exam or project.
+local function examLevel(s: Session): number
+	return s.exam and s.exam.level or EXAM_LEVEL
+end
+
 local function counted(s: Session): number
 	return s.mistakes - (if s.shield then 0 else 1)
 end
@@ -841,7 +846,7 @@ local function startExam(s: Session)
 	local exam = s.exam :: Departments.Exam
 	closeCard(s)
 	removeRound(s)
-	sendStart(s, EXAM_LEVEL)
+	sendStart(s, examLevel(s))
 	local function part(index: number)
 		local id = exam.parts[index]
 		local job = Departments.task(id)
@@ -863,7 +868,7 @@ local function startExam(s: Session)
 				countdown(s, firstCount(), 0.5, function()
 					whenStarted(s, function(seed)
 						local before = s.mistakes
-						play(s, id, EXAM_LEVEL, seed + index * 7919, function()
+						play(s, id, examLevel(s), seed + index * 7919, function()
 							table.insert(s.parts, { name = job.name, mistakes = s.mistakes - before })
 							if index == #exam.parts then
 								saveResult(s)
@@ -928,7 +933,7 @@ function TaskHost.brief(s: Session, line: string?)
 	local fresh = table.clone(state)
 	fresh.task = nil
 	local exam, job = s.exam, s.job
-	local level = if job then Departments.level(state, s.id) else EXAM_LEVEL
+	local level = if job then Departments.level(state, s.id) else examLevel(s)
 	local refusal = refusalLine(s, state, Game.taskRefusal(fresh, s.id, level))
 	goToStation(s, if exam and not findStation(s.id) then exam.parts[1] else s.id)
 	local on = {
@@ -940,7 +945,7 @@ function TaskHost.brief(s: Session, line: string?)
 		local parts = {}
 		for _, id in exam.parts do
 			local each = Departments.task(id) :: Departments.Task
-			table.insert(parts, { name = each.name, level = each.levels[EXAM_LEVEL] })
+			table.insert(parts, { name = each.name, level = each.levels[examLevel(s)] })
 		end
 		s.card = Cards.exam(gui, {
 			department = s.dept.name,
@@ -949,7 +954,7 @@ function TaskHost.brief(s: Session, line: string?)
 			story = exam.story,
 			parts = parts,
 			fail = exam.fail,
-			pay = Economy.taskPay(exam.pay, 1, 3, Game.bonus(state, nil)),
+			pay = Game.pays(state, exam.pay, 1, 3, nil),
 			tool = s.dept.tool.name,
 			info = s.dept.tool.info,
 			passed = Departments.isPassed(state, s.dept.id),
@@ -962,14 +967,13 @@ function TaskHost.brief(s: Session, line: string?)
 		})
 	elseif job then
 		local record = state.tasks[s.id]
-		local bonus = Game.bonus(state, s.id)
 		local levels = {}
 		for i, name in job.levels do
 			levels[i] = {
 				name = name,
 				open = i <= level,
 				done = record ~= nil and i < record.level,
-				pay = Economy.taskPay(job.pay, i, 3, bonus),
+				pay = Game.pays(state, job.pay, i, 3, s.id),
 			}
 		end
 		s.card = Cards.briefing(gui, {

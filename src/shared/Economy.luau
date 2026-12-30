@@ -75,6 +75,7 @@ export type Upgrade = {
 	max: number,
 	each: number, -- effect of one level
 	opensAt: number, -- passed departments needed
+	rank: number?, -- of Departments.ranks, for the business part
 }
 -- The laptop is older than this list and keeps its own functions above.
 Economy.upgrades = {
@@ -114,6 +115,58 @@ Economy.upgrades = {
 		each = 1,
 		opensAt = 1,
 	},
+	{
+		id = "Contracts",
+		name = "Service contracts",
+		info = "Earn 8 € every second.",
+		joke = "24 hours, 7 days, one very long number.",
+		icon = "contract",
+		cost = 5000,
+		growth = 1.17,
+		max = 150,
+		each = 8,
+		opensAt = 6,
+		rank = 2,
+	},
+	{
+		id = "Teams",
+		name = "Control-room teams",
+		info = "Earn 60 € every second.",
+		joke = "They finish each other's cables.",
+		icon = "team",
+		cost = 40000,
+		growth = 1.17,
+		max = 140,
+		each = 60,
+		opensAt = 6,
+		rank = 3,
+	},
+	{
+		id = "DataCentre",
+		name = "Data centre",
+		info = "Earn 600 € every second.",
+		joke = "Loud, cold and expensive. Like skiing.",
+		icon = "server",
+		cost = 250000,
+		growth = 1.17,
+		max = 130,
+		each = 600,
+		opensAt = 6,
+		rank = 4,
+	},
+	{
+		id = "Academy",
+		name = "eurofunk Academy",
+		info = "All income +25%.",
+		joke = "The exam is easy. Finding the room is not.",
+		icon = "academy",
+		cost = 500000,
+		growth = 3.2,
+		max = 18,
+		each = 0.25,
+		opensAt = 6,
+		rank = 4,
+	},
 } :: { Upgrade }
 
 local upgradeById: { [string]: Upgrade } = {}
@@ -143,13 +196,21 @@ function Economy.taskStars(mistakes: number, three: number, two: number): number
 	return if mistakes <= three then 3 elseif mistakes <= two then 2 else 1
 end
 
-export type Bonus = { laptop: number, certificates: number, tools: number, streak: number, rush: boolean }
+export type Bonus = {
+	laptop: number,
+	certificates: number,
+	tools: number,
+	streak: number,
+	sites: number?,
+	rush: boolean,
+}
 
 function Economy.bonus(b: Bonus): number
 	return (1 + 0.25 * b.laptop)
 		* (1 + 0.2 * b.certificates)
 		* (1 + 0.1 * b.tools)
 		* (1 + Economy.STREAK_STEP * math.min(b.streak, Economy.STREAK_MAX))
+		* (1 + (b.sites or 0))
 		* (if b.rush then Economy.RUSH else 1)
 end
 
@@ -157,9 +218,14 @@ function Economy.taskPay(base: number, level: number, stars: number, bonus: numb
 	return math.floor(base * (LEVEL_PAY[level] or 0) * (STAR_PAY[stars] or 0) * bonus)
 end
 
--- Passive income, euros per second.
+Economy.generators = { "Scripts", "Contracts", "Teams", "DataCentre" }
+-- Passive income, euros per second, before places and legacy. Screens use Game.income.
 function Economy.perSecond(levels: { [string]: number }): number
-	return Economy.effect("Scripts", levels)
+	local sum = 0
+	for _, id in Economy.generators do
+		sum += Economy.effect(id, levels)
+	end
+	return sum * (1 + Economy.effect("Academy", levels))
 end
 
 function Economy.walkSpeed(levels: { [string]: number }): number

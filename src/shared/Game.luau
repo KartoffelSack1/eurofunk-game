@@ -1,8 +1,10 @@
 --!strict
 -- Pure game rules: state + action -> new state + effects. Never mutates, never errors on junk.
+local Company = require("./Company")
 local Departments = require("./Departments")
 local Economy = require("./Economy")
 local Places = require("./Places")
+local Projects = require("./Projects")
 local Steps = require("./Steps")
 local Types = require("./Types")
 
@@ -15,7 +17,7 @@ type Effect = Types.Effect
 type Handler = (state: State, action: Action, now: number, effects: { Effect }) -> boolean
 
 local Game = {}
-Game.VERSION = 4
+Game.VERSION = 5
 
 local CALL_PLACE = "OldOak"
 local CALL_UNIT = "Fire"
@@ -49,10 +51,19 @@ function Game.new(): State
 		streak = 0,
 		dayEarned = 0,
 		upgrades = {},
+		projects = {},
+		sites = 0,
+		legacy = 0,
+		handovers = 0,
+		runEarned = 0,
+		boostUntil = 0,
+		savedAt = 0,
 		incomeRest = 0,
 		settings = { music = 0.5, sfx = 0.8, reducedMotion = false },
 	}
 end
+
+local MOST = 2 ^ 53 -- more money than this is no longer exact
 
 local function isFinite(value: any): boolean
 	return type(value) == "number" and value == value and math.abs(value) < math.huge
@@ -82,8 +93,11 @@ local function leave(state: State, step: StepId, effects: { Effect })
 end
 
 local function reward(state: State, money: number, xp: number, reason: string, effects: { Effect })
-	state.money += money
+	state.money = math.min(state.money + money, MOST)
 	state.xp += xp
+	if Departments.isPassed(state, "Board") then
+		state.runEarned = math.min(state.runEarned + money, MOST)
+	end
 	emit(effects, { type = "Reward", money = money, xp = xp, reason = reason })
 end
 
@@ -246,7 +260,12 @@ function Game.upgradeCost(state: State, id: string): number?
 	local cost = if id == "Laptop"
 		then Economy.laptopCost(state.laptop)
 		else Economy.upgradeCost(id, state.upgrades[id] or 0)
-	return if cost and Departments.isPassed(state, "ITCore") then math.ceil(cost * 0.9) else cost
+	if cost == nil then
+		return nil
+	end
+	local factor = (if Departments.isPassed(state, "ITCore") then 0.9 else 1)
+		* (1 - Company.perk(state.sites, "Cost"))
+	return if factor < 1 then math.ceil(cost * factor) else cost
 end
 
 -- Everything that can be bought except the laptop.
@@ -259,7 +278,7 @@ function Game.upgradeOpen(state: State, id: string): boolean
 	for _, dept in Departments.list do
 		passed += if Departments.isPassed(state, dept.id) then 1 else 0
 	end
-	return passed >= upgrade.opensAt
+	return passed >= upgrade.opensAt and Departments.rank(state) >= (upgrade.rank or 0)
 end
 
 local function buyOther(state: State, action: Action, effects: { Effect }): boolean
@@ -477,15 +496,38 @@ function Game.bonus(state: State, taskId: string?): number
 		certificates = state.upgrades.Certificates or 0,
 		tools = tools,
 		streak = state.streak,
+		sites = Company.perk(state.sites, "Tasks"),
 		rush = taskId ~= nil and Departments.rush(state) == taskId,
 	})
+end
+
+-- Passive income, euros per second. now = unix time, only for the CEO boost.
+function Game.income(state: State, now: number?): number
+	local boost = if now and now < state.boostUntil
+		then 1 + Company.BOOST + Company.perk(state.sites, "Boost")
+		else 1
+	return Economy.perSecond(state.upgrades) * Company.factor(state.sites, state.legacy) * boost
+end
+
+-- What one task pays now. The work of a CEO is worth at least some seconds of income.
+function Game.pays(state: State, base: number, level: number, stars: number, taskId: string?): number
+	local pay = Economy.taskPay(base, level, stars, Game.bonus(state, taskId))
+	if Departments.rank(state) >= 4 then
+		local least = Economy.taskPay(100, level, stars, 1) / 100
+		pay = math.max(pay, math.floor(Game.income(state) * Company.TASK_SECONDS * least))
+	end
+	return pay
 end
 
 -- Why a task or exam cannot start right now, or nil when it can.
 export type Refusal = "Busy" | "Locked" | "Elsewhere" | "ClockIn" | "MeetLead" | "Stars" | "Level"
 function Game.taskRefusal(state: State, id: any, level: any): Refusal?
 	local dept = Departments.of(id)
-	if dept == nil or not Departments.isOpen(state, dept.id) then
+	local project = Projects.get(id)
+	if
+		dept == nil
+		or not (if project then Departments.projectOpen(state, id) else Departments.isOpen(state, dept.id))
+	then
 		return "Locked"
 	elseif state.trip or state.task then
 		return "Busy"
@@ -493,6 +535,8 @@ function Game.taskRefusal(state: State, id: any, level: any): Refusal?
 		return "Elsewhere"
 	elseif not state.clockedIn then
 		return "ClockIn"
+	elseif project then
+		return nil
 	elseif not state.met[dept.id] and dept.id ~= "ComSol" then
 		return "MeetLead"
 	elseif Departments.exam(id) then
@@ -510,7 +554,8 @@ function handlers.StartTask(state, action, now, effects)
 		return false
 	end
 	stopDeskFit(state)
-	local level = if Departments.exam(action.task) then 2 else action.level
+	local exam = Departments.exam(action.task)
+	local level = if exam then exam.level or 2 else action.level
 	local seed = math.floor(now * 1000) % 2147483647
 	state.task = { id = action.task, level = level, seed = seed, startedAt = now }
 	emit(effects, { type = "TaskStarted", task = action.task, level = level, seed = seed })
@@ -561,15 +606,19 @@ function handlers.FinishTask(state, action, now, effects)
 			emit(effects, { type = "TaskFailed", task = exam.id, mistakes = mistakes, allowed = exam.fail })
 			return true
 		end
-		local first = not Departments.isPassed(state, dept.id)
+		local project = Projects.get(exam.id)
+		local rank = Departments.rank(state)
+		local first = if project
+			then state.projects[exam.id] == nil
+			else not Departments.isPassed(state, dept.id)
 		local stars = Economy.taskStars(mistakes, exam.fail // 3, exam.fail * 2 // 3)
-		local pay = Economy.taskPay(exam.pay, 1, stars, Game.bonus(state, nil))
+		local pay = Game.pays(state, exam.pay, 1, stars, nil)
 		state.dayEarned += pay
 		reward(state, pay, if first then Economy.EXAM_XP else Economy.TASK_XP, "Exam", effects)
 		emit(effects, {
 			type = "TaskDone",
 			task = exam.id,
-			level = 2,
+			level = exam.level or 2,
 			stars = stars,
 			mistakes = mistakes,
 			money = pay,
@@ -578,7 +627,13 @@ function handlers.FinishTask(state, action, now, effects)
 			streak = state.streak,
 			rush = false,
 		})
-		if first then
+		if project then
+			state.projects = table.clone(state.projects)
+			state.projects[exam.id] = math.max(state.projects[exam.id] or 0, stars)
+			if first then
+				emit(effects, { type = "ProjectDone", project = exam.id, stars = stars })
+			end
+		elseif first then
 			state.passed = table.clone(state.passed)
 			state.passed[dept.id] = true
 			local after = Departments.current(state)
@@ -587,13 +642,17 @@ function handlers.FinishTask(state, action, now, effects)
 				{ type = "DepartmentPassed", dept = dept.id, next = if after then after.id else nil }
 			)
 		end
+		local now_ = Departments.rank(state)
+		if now_ > rank then
+			emit(effects, { type = "Promoted", rank = now_, name = Departments.ranks[now_ + 1] })
+		end
 		return true
 	end
 
 	local task = job :: Departments.Task
 	local stars = Economy.taskStars(mistakes, task.three, task.two)
 	local rush = Departments.rush(state) == task.id
-	local pay = Economy.taskPay(task.pay, running.level, stars, Game.bonus(state, task.id))
+	local pay = Game.pays(state, task.pay, running.level, stars, task.id)
 	local before = state.tasks[task.id]
 	local record = if before then table.clone(before) else { level = 1, stars = 0, plays = 0 }
 	local opened: number? = nil
@@ -614,6 +673,10 @@ function handlers.FinishTask(state, action, now, effects)
 	-- the Magnetic Screwdriver of Production doubles the XP
 	local xp = Economy.TASK_XP * running.level * (if tools.Production then 2 else 1)
 	reward(state, pay, xp, "Task", effects)
+	if Departments.rank(state) >= 4 then
+		state.boostUntil = now + Company.BOOST_SECONDS
+		emit(effects, { type = "Boost", seconds = Company.BOOST_SECONDS })
+	end
 	emit(effects, {
 		type = "TaskDone",
 		task = task.id,
@@ -646,17 +709,98 @@ function handlers.TravelTo(state, action, _now, effects)
 end
 
 -- Passive income. Called by the server only, never by a client. Returns the same state when nothing was paid.
-function Game.earn(state: State, seconds: number): State
-	local rate = Economy.perSecond(state.upgrades)
+-- now = unix time; it is kept only while there is income, for the money while away.
+function Game.earn(state: State, seconds: number, now: number?): State
+	local rate = Game.income(state, now)
 	if rate <= 0 or not isFinite(seconds) or seconds <= 0 then
 		return state
 	end
 	local copy = table.clone(state)
 	local total = state.incomeRest + rate * seconds
 	local paid = math.floor(total)
-	copy.money += paid
+	copy.money = math.min(state.money + paid, MOST)
 	copy.incomeRest = total - paid
+	copy.savedAt = now or state.savedAt
+	if Departments.isPassed(state, "Board") then
+		copy.runEarned = math.min(state.runEarned + paid, MOST)
+	end
 	return copy
+end
+
+-- Once after joining: a part of the income for the time away. Called by the server only.
+function Game.welcomeBack(state: State, now: number): (State, { Effect })
+	local away = now - state.savedAt
+	if state.savedAt <= 0 or not isFinite(away) or away < 60 then
+		return state, {}
+	end
+	local share = Company.AWAY_SHARE + Company.perk(state.sites, "Away")
+	local seconds = math.min(away, Company.AWAY_HOURS * 3600)
+	local paid = math.floor(Game.income(state) * seconds * share)
+	local copy = table.clone(state)
+	copy.savedAt = now
+	if paid <= 0 then
+		return copy, {}
+	end
+	copy.money = math.min(state.money + paid, MOST)
+	if Departments.isPassed(state, "Board") then
+		copy.runEarned = math.min(state.runEarned + paid, MOST)
+	end
+	return copy, { { type = "WelcomeBack", money = paid, seconds = seconds, share = share } }
+end
+
+-- The company of the CEO ---------------------------------------------------------------------
+
+-- The next place that can open, with its price. nil before CEO and when the world is full.
+function Game.nextSite(state: State): (Company.Site?, number?)
+	if Departments.rank(state) < 4 then
+		return nil, nil
+	end
+	return Company.sites[state.sites + 1], Company.siteCost(state.sites)
+end
+
+function handlers.OpenSite(state, action, _now, effects)
+	local site, cost = Game.nextSite(state)
+	if site == nil or cost == nil or action.id ~= site.id then
+		return false
+	end
+	if state.money < cost then
+		emit(effects, { type = "NotEnough", need = cost })
+		return false
+	end
+	state.money -= cost
+	state.sites += 1
+	emit(
+		effects,
+		{ type = "SiteOpened", id = site.id, count = state.sites, last = state.sites == #Company.sites }
+	)
+	return true
+end
+
+-- Legacy points that a handover would give now, and whether it is allowed.
+function Game.handover(state: State): (number, boolean)
+	local points = Company.legacyFor(state.runEarned)
+	local free = state.trip == nil and state.task == nil
+	return points, Departments.rank(state) >= 4 and points >= Company.LEGACY_LEAST and free
+end
+
+-- The own apprentice takes the company over: business and places start again, the legacy stays for ever.
+-- Skills stay too: laptop, certificates, coffee, stars and tools.
+function handlers.Handover(state, _action, _now, effects)
+	local points, allowed = Game.handover(state)
+	if not allowed then
+		return false
+	end
+	state.legacy += points
+	state.handovers += 1
+	state.money, state.runEarned, state.incomeRest, state.sites, state.boostUntil = 0, 0, 0, 0, 0
+	state.upgrades = table.clone(state.upgrades)
+	for _, upgrade in Economy.upgrades do
+		if upgrade.id == "Scripts" or upgrade.rank then
+			state.upgrades[upgrade.id] = nil
+		end
+	end
+	emit(effects, { type = "HandedOver", points = points, legacy = state.legacy, count = state.handovers })
+	return true
 end
 
 function handlers.SetSetting(state, action)
@@ -865,6 +1009,19 @@ function Game.restore(saved: any): State
 			state.upgrades[upgrade.id] = level
 		end
 	end
+	-- version 5: the career after the departments and the company. Starts empty too.
+	for _, project in Projects.list do
+		local stars = if type(raw.projects) == "table" then raw.projects[project.id] else nil
+		if isWhole(stars, 1, 3) then
+			state.projects[project.id] = stars
+		end
+	end
+	state.sites = wholeOr(raw.sites, 0, #Company.sites, 0)
+	state.legacy = wholeOr(raw.legacy, 0, 2 ^ 53, 0)
+	state.handovers = wholeOr(raw.handovers, 0, 2 ^ 53, 0)
+	state.runEarned = wholeOr(raw.runEarned, 0, 2 ^ 53, 0)
+	state.boostUntil = if isFinite(raw.boostUntil) then raw.boostUntil else 0
+	state.savedAt = if isFinite(raw.savedAt) then raw.savedAt else 0
 	state.streak = wholeOr(raw.streak, 0, 2 ^ 53, 0)
 	state.dayEarned = wholeOr(raw.dayEarned, 0, 2 ^ 53, 0)
 

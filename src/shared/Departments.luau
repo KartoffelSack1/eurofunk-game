@@ -1,6 +1,7 @@
 --!strict
 -- The departments in the order of the apprenticeship, their tasks and exams. One file per department in depts/.
 -- To open a department: write its file, build its place, then add it to `list` below.
+local Projects = require("./Projects")
 local Types = require("./Types")
 
 type State = Types.State
@@ -25,6 +26,7 @@ export type Exam = {
 	parts: { string }, -- task ids played one after the other at level 2
 	fail: number, -- more mistakes than this: try again
 	pay: number,
+	level: number?, -- of the parts, 2 when missing
 }
 export type Tool = { name: string, info: string }
 export type Department = {
@@ -50,9 +52,14 @@ local list: { Department } = {
 	(require("./depts/FirstLevel") :: any) :: Department,
 	(require("./depts/ITCore") :: any) :: Department,
 	(require("./depts/Production") :: any) :: Department,
+	(require("./depts/Board") :: any) :: Department, -- opens with rank 3, everything before is the apprenticeship
 }
 Departments.list = list
 Departments.EXAM_STARS = 5 -- of 9
+Departments.APPRENTICE = #list - 1 -- so many departments belong to the apprenticeship
+Departments.EXTRA = "Board" -- department that the final exam and the projects belong to
+-- Rank 0 to 4. The way up: final exam, projects of tier 1, projects of tier 2, exam of the Board.
+Departments.ranks = { "Apprentice", "Technician", "Project lead", "Head of department", "CEO" }
 
 local byId: { [string]: Department } = {}
 local taskById: { [string]: Task } = {}
@@ -69,6 +76,11 @@ for _, dept in list do
 		examById[exam.id] = exam
 		homeOf[exam.id] = dept
 	end
+end
+
+for _, project in Projects.list do
+	examById[project.id] = (project :: any) :: Exam
+	homeOf[project.id] = byId[Departments.EXTRA]
 end
 
 function Departments.get(id: any): Department?
@@ -92,13 +104,59 @@ function Departments.isPassed(state: State, id: string): boolean
 	return state.passed[id] == true
 end
 
--- The department the apprentice belongs to now. nil before the story day is over and after the last exam.
+-- All six departments of the apprenticeship are finished.
+function Departments.allPassed(state: State): boolean
+	for i = 1, Departments.APPRENTICE do
+		if not Departments.isPassed(state, list[i].id) then
+			return false
+		end
+	end
+	return true
+end
+
+-- Finished and all projects of a tier: done, how many there are.
+function Departments.projects(state: State, tier: number): (number, number)
+	local done, all = 0, 0
+	for _, project in Projects.list do
+		if project.tier == tier then
+			all += 1
+			done += if state.projects[project.id] then 1 else 0
+		end
+	end
+	return done, all
+end
+
+-- Index of Departments.ranks minus 1.
+function Departments.rank(state: State): number
+	if not Departments.allPassed(state) then
+		return 0
+	end
+	for tier = 0, 2 do
+		local done, all = Departments.projects(state, tier)
+		if done < all then
+			return tier
+		end
+	end
+	return if Departments.isPassed(state, "Board") then 4 else 3
+end
+
+-- The final exam and the projects: open from their tier on, and they can be repeated.
+function Departments.projectOpen(state: State, id: any): boolean
+	local project = Projects.get(id)
+	return project ~= nil and Departments.allPassed(state) and Departments.rank(state) >= project.tier
+end
+
+-- The department the player belongs to now. nil before the story day is over, between the last exam of the
+-- apprenticeship and rank 3, and for the CEO.
 function Departments.current(state: State): Department?
 	if state.step ~= "Done" then
 		return nil
 	end
 	for _, dept in list do
 		if not Departments.isPassed(state, dept.id) then
+			if dept.id == Departments.EXTRA and Departments.rank(state) < 3 then
+				return nil
+			end
 			return dept
 		end
 	end

@@ -11,6 +11,7 @@ local UIKit = require(script.Parent.UIKit)
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Economy = require(Shared:WaitForChild("Economy"))
 local Departments = require(Shared:WaitForChild("Departments"))
+local Game = require(Shared:WaitForChild("Game"))
 local Goals = require(Shared:WaitForChild("Goals"))
 local Shop = require(Shared:WaitForChild("Shop"))
 local Steps = require(Shared:WaitForChild("Steps"))
@@ -36,7 +37,7 @@ local STRINGS = {
 	jause = "Leberkäsjause!",
 	jausePay = "You pay %s",
 	money = "+%s",
-	perSecond = "+%s €/s",
+	perSecond = "+%s/s",
 	streak = "%d in a row, %s",
 	met = "Welcome to %s",
 	passed = "%s passed. New tool: %s",
@@ -624,7 +625,7 @@ function Hud.start()
 			moneyText.Text = UIKit.moneyShort(state.money)
 		elseif from ~= state.money and os.clock() >= landing then
 			-- income runs through the whole second, so it never looks like steps
-			local calm = state.money > from and Economy.perSecond(state.upgrades) > 0
+			local calm = state.money > from and Game.income(state, workspace:GetServerTimeNow()) > 0
 			UIKit.count(moneyText, from, state.money, if calm then 0.9 else 0.4, UIKit.moneyShort)
 		end
 	end
@@ -683,7 +684,7 @@ function Hud.start()
 	local shownXp: number? = nil
 	local shownExtra, shownStreak = "", 0
 	local function drawExtra(state: Types.State)
-		local perSecond, streak = Economy.perSecond(state.upgrades), state.streak
+		local perSecond, streak = Game.income(state, workspace:GetServerTimeNow()), state.streak
 		local hot = streak >= 2
 		local key = `{perSecond} {if hot then streak else 0}`
 		if key ~= shownExtra then
@@ -692,7 +693,7 @@ function Hud.start()
 			money.Size =
 				UDim2.fromOffset(SIDE_WIDTH, SIDE_HEIGHT + (if extra.Visible then EXTRA_HEIGHT else 0))
 			incomeText.Visible = perSecond > 0
-			incomeText.Text = string.format(STRINGS.perSecond, tostring(perSecond))
+			incomeText.Text = string.format(STRINGS.perSecond, UIKit.moneyShort(perSecond))
 			flame.Visible, streakText.Visible = hot, hot
 			if hot then
 				local factor = 1 + Economy.STREAK_STEP * math.min(streak, Economy.STREAK_MAX)

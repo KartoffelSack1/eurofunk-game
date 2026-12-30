@@ -25,6 +25,14 @@ local list: { Place } = {
 		x = 18000,
 	},
 	{
+		id = "EF1Top",
+		building = "EF1",
+		floor = "Top floor",
+		name = "Biastra and management",
+		info = "Canteen with balcony, project room, big office",
+		x = 24000,
+	},
+	{
 		id = "EF2Ground",
 		building = "EF2",
 		floor = "Ground floor",
@@ -67,6 +75,9 @@ function Places.isOpen(state: Types.State, id: any): boolean
 	end
 	if Places.get(id) == nil then
 		return false
+	end
+	if id == "EF1Top" then
+		return Departments.allPassed(state)
 	end
 	for _, dept in Departments.list do
 		if dept.place == id and Departments.isOpen(state, dept.id) then
