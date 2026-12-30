@@ -50,7 +50,7 @@ local function item(state: State, id: string): Item
 	local upgrade = Economy.upgrade(id)
 	local laptop = upgrade == nil
 	local level = if laptop then state.laptop else state.upgrades[id] or 0
-	local cost = if laptop then Economy.laptopCost(level) else Economy.upgradeCost(id, level)
+	local cost = Game.upgradeCost(state, id)
 	local locked: string? = nil
 	if upgrade and not Game.upgradeOpen(state, id) then
 		local dept = Departments.list[upgrade.opensAt]

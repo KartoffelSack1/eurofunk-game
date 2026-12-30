@@ -25,12 +25,28 @@ local list: { Place } = {
 		x = 6000,
 	},
 	{
+		id = "EF2Ground",
+		building = "EF2",
+		floor = "Ground floor",
+		name = "Production",
+		info = "Production hall, Mechanik, Fertigung",
+		x = 10000,
+	},
+	{
 		id = "EF2Top",
 		building = "EF2",
 		floor = "Top floor",
 		name = "Multimedia and IT Solutions",
 		info = "M-Sol studio, IT-Sol, Piazza",
 		x = 4000,
+	},
+	{
+		id = "EF8First",
+		building = "EF8",
+		floor = "First floor",
+		name = "IT Core",
+		info = "Internal IT, Playground, gym",
+		x = 8000,
 	},
 }
 Places.list = list

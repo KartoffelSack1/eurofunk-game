@@ -241,6 +241,14 @@ function handlers.CancelDeskFit(state)
 	return true
 end
 
+-- The price of the next level now. nil at the top. The Label Maker of IT Core makes everything cheaper.
+function Game.upgradeCost(state: State, id: string): number?
+	local cost = if id == "Laptop"
+		then Economy.laptopCost(state.laptop)
+		else Economy.upgradeCost(id, state.upgrades[id] or 0)
+	return if cost and Departments.isPassed(state, "ITCore") then math.ceil(cost * 0.9) else cost
+end
+
 -- Everything that can be bought except the laptop.
 function Game.upgradeOpen(state: State, id: string): boolean
 	local upgrade = Economy.upgrade(id)
@@ -259,7 +267,7 @@ local function buyOther(state: State, action: Action, effects: { Effect }): bool
 		return false
 	end
 	local level = state.upgrades[action.id] or 0
-	local cost = Economy.upgradeCost(action.id, level)
+	local cost = Game.upgradeCost(state, action.id)
 	if cost == nil then
 		return false
 	end
@@ -278,7 +286,7 @@ function handlers.BuyUpgrade(state, action, _now, effects)
 	if action.id ~= "Laptop" then
 		return buyOther(state, action, effects)
 	end
-	local cost = Economy.laptopCost(state.laptop)
+	local cost = Game.upgradeCost(state, "Laptop")
 	if cost == nil then
 		return false
 	end
@@ -603,7 +611,9 @@ function handlers.FinishTask(state, action, now, effects)
 	state.streak = if stars == 3 then state.streak + 1 elseif tools.ITSol then state.streak // 2 else 0
 	state.dayEarned += pay
 	spend(state, task.minutes)
-	reward(state, pay, Economy.TASK_XP * running.level, "Task", effects)
+	-- the Magnetic Screwdriver of Production doubles the XP
+	local xp = Economy.TASK_XP * running.level * (if tools.Production then 2 else 1)
+	reward(state, pay, xp, "Task", effects)
 	emit(effects, {
 		type = "TaskDone",
 		task = task.id,
@@ -611,7 +621,7 @@ function handlers.FinishTask(state, action, now, effects)
 		stars = stars,
 		mistakes = mistakes,
 		money = pay,
-		xp = Economy.TASK_XP * running.level,
+		xp = xp,
 		best = best,
 		opened = opened,
 		streak = state.streak,
