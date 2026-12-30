@@ -112,7 +112,7 @@ free("after Q")
 fire("OpenLift")
 Sim.run(0.6)
 local from = Sim.now
-me:click(me:button("Lift", "Floor2"), "floor 2")
+me:click(me:button("Lift", "Floor3"), "floor 3")
 me:untilTrue("the ride ends", 6, function()
 	return not shown("Lift")
 end)
