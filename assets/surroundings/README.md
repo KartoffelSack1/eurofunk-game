@@ -4,6 +4,11 @@
 
 Made for a gaming PC. Scale: 1 stud = 0.28 m. Same frame as the game map: 0, 0, 0 is the floor centre of the EF1 front door, X = along the street, Y = up, Z = towards the street.
 
+## Already in the game: the light version
+
+`build/maps/stjohann.luau` builds the town from normal parts (`Workspace.StJohann.Lite`): real places, sizes and colours of about 780 houses, EF2, EF8, trees, streets, river and mountains, from `lite.json` (made by `lite.py` from the same map data). Nothing to import. The ground comes from `Setup.terrain()` at server start.
+The steps below are only for the detailed version. Delete `Workspace.StJohann.Lite` before step 5.
+
 ## Steps
 
 1. Open the game file in Roblox Studio. Save it to Roblox once as a **private** place (File > Save to Roblox), so that meshes can be uploaded. (For a look at the outside alone: a new Baseplate place, delete `Baseplate` and `SpawnLocation`.)

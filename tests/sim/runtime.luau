@@ -1604,6 +1604,51 @@ Sim.raycast = raycast
 group(methods, "Workspace").GetServerTimeNow = function()
 	return EPOCH + Sim.now
 end
+-- The voxel ground: only the shape of the data is checked, and the top of the ground is remembered.
+Sim.ground = {} :: { [string]: number } -- "x,z" of a voxel -> height in studs
+do
+	local T = group(methods, "Terrain")
+	function T.Clear(_)
+		Sim.ground = {}
+	end
+	function T.SetMaterialColor(_, material, color)
+		assert(
+			typeof_(material) == "EnumItem" and typeof_(color) == "Color3",
+			"SetMaterialColor: bad arguments"
+		)
+	end
+	function T.WriteVoxels(_, region, resolution, materials, occupancy)
+		assert(resolution == 4, "WriteVoxels: resolution must be 4")
+		local size, low = region.Size, region.CFrame.Position - region.Size / 2
+		for axis, value in { size.X, size.Y, size.Z, low.X, low.Y, low.Z } do
+			assert(value % 4 == 0, "WriteVoxels: region is not aligned to the grid, axis " .. axis)
+		end
+		assert(size.X * size.Y * size.Z / 64 <= 4194304, "WriteVoxels: region is too big")
+		assert(#materials == size.X / 4 and #occupancy == size.X / 4, "WriteVoxels: wrong size in x")
+		for i, slab in occupancy do
+			assert(#slab == size.Y / 4 and #materials[i] == size.Y / 4, "WriteVoxels: wrong size in y")
+			for j, line in slab do
+				assert(#line == size.Z / 4 and #materials[i][j] == size.Z / 4, "WriteVoxels: wrong size in z")
+				for k, share in line do
+					if share > 0 then
+						Sim.ground[`{low.X + i * 4 - 4},{low.Z + k * 4 - 4}`] = low.Y + (j - 1 + share) * 4
+					end
+				end
+			end
+		end
+	end
+	function T.FillBlock(_, at, size, material)
+		assert(typeof_(material) == "EnumItem", "FillBlock: material expected")
+		assert(material == E.Material.Air, "[MOCK] FillBlock only knows Air")
+		local low = at.Position - size / 2
+		for x = low.X, low.X + size.X - 4, 4 do
+			for z = low.Z, low.Z + size.Z - 4, 4 do
+				local key = `{x},{z}`
+				Sim.ground[key] = math.min(Sim.ground[key] or low.Y, low.Y)
+			end
+		end
+	end
+end
 group(methods, "WorldRoot").Raycast = function(o, origin, direction, params)
 	assert(typeof_(origin) == "Vector3" and typeof_(direction) == "Vector3", "Raycast: Vector3 expected")
 	assert(params == nil or typeof_(params) == "RaycastParams", "Raycast: RaycastParams expected")
@@ -3089,7 +3134,12 @@ local function environment(script: any): any
 	})
 end
 local function run(script: any): any
-	local file = script._data.file
+	local file = script._data and script._data.file
+	if not file then -- a script inside a model file
+		file = script._name
+		bytecode[file] = bytecode[file]
+			or luau.compile(read(script, "Source"), { optimizationLevel = 1, debugLevel = 2 })
+	end
 	return luau.load(
 		bytecode[file],
 		{ debugName = file, environment = environment(script), injectGlobals = false, codegenEnabled = true }
@@ -3269,6 +3319,9 @@ local function newDataModel(side: string): any
 		end
 	end
 	build(serde.decode("json", fs.readFile("default.project.json")).tree, dm.game)
+	if side == "server" then
+		dm.workspace._props.Terrain = Sim.make("Terrain", dm, "Terrain", dm.workspace)
+	end
 	return dm
 end
 

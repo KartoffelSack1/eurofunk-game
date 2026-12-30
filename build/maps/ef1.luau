@@ -1101,7 +1101,7 @@ end
 ------------------------------------------------------------------ outside (simple, another team replaces this folder)
 do
 	local g = G.Outside
-	slab(g, -40, -40, 75, 40, -0.16, 0.6, hex("#6FA35A"), "Grass", "Grass")
+	slab(g, -16, -15, 53, 13.5, -0.16, 1.2, hex("#6FA35A"), "Grass", "Grass")
 	slab(g, -14, -3, 5.4, 12, -0.02, 0.4, hex("#B4B6B8"), "Pavement", "Forecourt")
 	for i = 0, 3 do local x = -9.35 + i * 0.75 local z = (x + 9.5) / 2.7 * 12.4 - 3.4 if i > 0 then Cyl(g, O, 0.28, 3.2, { x, 1.6, z }, K.white) end end
 	slab(g, -7.4, -5.6, -0.9, -3, -0.02, 0.06, hex("#B4B6B8"), "Pavement", "Forecourt")
@@ -1137,34 +1137,7 @@ do
 	-- clipped hedge in a long planter, bollard lamps along the way
 	B(fc, O, { 3.4, 0.45, 0.6 }, { -11.6, 0.2, 2.2 }, hex("#4B4F54"), { shadow = true }) for i = 0, 8 do F.oval(fc, O, { 0.62, 0.62, 0.62 }, { -13.05 + i * 0.36, 0.62, 2.2 }, ({ hex("#3F7A40"), hex("#4F8D48"), hex("#33663A") })[i % 3 + 1], { material = "LeafyGrass", ry = i * 50, rx = i * 30, shadow = true }) end
 	for i = 0, 3 do local x = -8.6 + i * 3.2 Cyl(fc, O, 0.12, 0.8, { x, 0.38, 9.6 }, hex("#3B3E42"), {}) Cyl(fc, O, 0.122, 0.07, { x, 0.7, 9.6 }, hex("#FFE9C4"), { material = "Neon", collide = false, shadow = false }) end
-	-- lawn, trees, Alps in three layers
-	local land = kit.group("Landscape", g)
-	slab(land, -260, -260, 300, 260, -0.3, 0.6, hex("#7FA65E"), "Grass", "Meadow")
-	local function tree(x, z, h, i)
-		local q = cf(x, -0.15, z, i * 50)
-		Cyl(land, q, 0.26, h * 0.5, { 0, h * 0.25, 0 }, hex("#6E5540"), { material = "Wood", collide = false })
-		for k = 0, 11 do local a = k * 137.5 local rr = k == 0 and 0 or h * 0.16 F.oval(land, q, { h * (0.34 - k % 3 * 0.04), h * 0.27, h * 0.3 }, { math.cos(math.rad(a)) * rr, h * (0.48 + (k % 5) * 0.1), math.sin(math.rad(a)) * rr }, ({ hex("#4F7F3D"), hex("#5E9146"), hex("#426F38") })[(k + i) % 3 + 1], { material = "LeafyGrass", shadow = k < 5, ry = a, rz = 12 }) end
-	end
-	local function spruce(x, z, h, i)
-		local q = cf(x, -0.15, z, i * 33)
-		Cyl(land, q, 0.24, h * 0.3, { 0, h * 0.15, 0 }, hex("#5E4938"), { collide = false })
-		for k = 0, 6 do local d = h * (0.42 - k * 0.052) Cyl(land, q, d, h * 0.07, { 0, h * (0.2 + k * 0.115), 0 }, hex("#2F5A3A"), { material = "LeafyGrass", collide = false, shadow = true }) Cyl(land, q, d * 0.72, h * 0.06, { 0, h * (0.26 + k * 0.115), 0 }, hex("#386844"), { material = "LeafyGrass", collide = false, shadow = false }) end
-	end
-	for i, p in { { -17, -8, 7 }, { -20, 4, 8 }, { -18, 15, 6.5 }, { 12, 19, 7 }, { 27.5, 21, 8 }, { 40, 20, 7 }, { 3, -21, 7 }, { 19, -20, 7.5 }, { 36, -20, 7 }, { 58, 2, 7 }, { -9, -23, 6.5 } } do tree(p[1], p[2], p[3], i) end
-	for i, p in { { -23, -14, 9 }, { 7, 27, 10 }, { 21, 28, 11 }, { 34, 27, 9 }, { 11, -26, 10 }, { 28, -27, 11 }, { 60, 13, 9 }, { -27, 12, 10 } } do spruce(p[1], p[2], p[3], i) end
-	for layer, L in { { 215, 40, 62, "#A9BDCE", 26 }, { 170, 24, 40, "#7F9AA9", 26 }, { 130, 9, 18, "#56775F", 30 } } do
-		for i = 0, L[5] - 1 do
-			local a = i * 360 / L[5] + layer * 5
-			local k = (i * 7 + layer * 3) % 5 / 4
-			local h, w = L[2] + (L[3] - L[2]) * k, 2 * math.pi * L[1] / L[5] * (0.95 + 0.25 * ((i * 3) % 4) / 3)
-			local q = cf(18, 0, 0, a) * cf(0, 0, -L[1] + ((i * 5) % 7) * 1.5)
-			for _, s in { -1, 1 } do
-				local peak = q * cf((i % 3 - 1) * w * 0.12, 0, 0)
-				kit.part({ class = "WedgePart", name = "Mountain", size = { 10, h, w * 0.72 }, cf = peak * cf(s * w * 0.36, h / 2 - 1, 0, s == 1 and -90 or 90), color = hex(L[4]):Lerp(K.dark, s == 1 and 0.1 or 0), material = layer == 3 and "Grass" or "Rock", collide = false, shadow = false, parent = land })
-				if layer < 3 and k > 0.2 then local c = 0.3 kit.part({ class = "WedgePart", name = "Snow", size = { 12, h * c, w * 0.72 * c }, cf = peak * cf(s * w * 0.36 * c, h - 1 - h * c / 2 + 0.05, 0, s == 1 and -90 or 90), color = hex("#F2F6FA"):Lerp(hex("#A9BDCE"), s == 1 and 0.35 or 0.1), material = "Snow", collide = false, shadow = false, parent = land }) end
-			end
-		end
-	end
+	-- the town, trees and mountains around: build/maps/stjohann.luau
 
 	-- Jause corner in the sun
 	do

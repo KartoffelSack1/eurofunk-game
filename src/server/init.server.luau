@@ -40,12 +40,14 @@ local function onJoin(player: Player)
 	end
 end
 
--- The ground under the real town. Only when the town was imported once in Studio (docs: assets/surroundings/README.md).
+-- The ground under the real town. Workspace.StJohann holds the houses (build/maps/stjohann.luau).
 task.spawn(function()
 	local setup = game:GetService("ServerStorage"):FindFirstChild("StJohann")
 	if setup and workspace:FindFirstChild("StJohann") then
 		local ok, problem = pcall(function()
 			(require :: any)(setup:FindFirstChild("Setup")).terrain()
+			-- no ground inside EF1 and on its forecourt (studs, in steps of the 4-stud voxels)
+			workspace.Terrain:FillBlock(CFrame.new(66, 20, -4), Vector3.new(252, 48, 104), Enum.Material.Air)
 		end)
 		if not ok then
 			warn("[eurofunk] terrain: " .. tostring(problem))

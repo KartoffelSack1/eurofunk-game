@@ -15,7 +15,7 @@ Save tokens: open only the files your part needs, search with grep, never read `
 | `src/client/` | `init.client` starts modules. `Store` state from server, `Bus` events, `UIKit` UI parts, `Hud`, `Phone`, `Result`, `World` (prompts, doors), `Npc`, `Waypoints`, `Run` (Shift), `Dialog`, `Lift`, `PhoneShop`, `PhoneCareer`, `PhoneLost`, `SnackBar`, `LostAndFound`, `Morning` (surprise of the day), `TaskHost` with `TaskCards`, `ProjectTable`, `Globe`, `Handover`, `Moments` (career, built with `FullScreen`), `DeskFit`, `Trip` (sessions) with `Cutscene`, `BuildDesk`, `ServerRack`, `Devices`, `TestCall`, `Sound` |
 | `build/maps/` | Scripts that generate the maps: `ef1`, `ef1first`, `ef1top`, `ef2ground`, `ef2first`, `ef2top`, `ef8first`, `ef8top`, `musterstadt`, `vans` |
 | `build/lib/` | `kit` (parts in meters), `furniture`, `edesk`, `logo`, `shell` (walls, doors, lamps, stations for new floors), `studio`, `extras` (signs, guests, trays, robots), `lostspots` (rules for `LostSpot`, used by the checks) |
-| `assets/surroundings/` | The real town as FBX plus `StJohann.rbxmx` (goes to ServerStorage). Never open the big files; its README explains the one import in Studio. `src/client/Surroundings.luau` keeps only the floor of the player (and the town on EF1) in the client Workspace |
+| `assets/surroundings/` | Real map data. The game uses the light town from `lite.json` (`build/maps/stjohann.luau`), its ground is poured by `Setup.terrain()` at server start (`tests/sim/ground.luau` checks it). The big FBX files are only for the detailed version, see its README. `src/client/Surroundings.luau` keeps only the floor of the player (and the town on EF1) in the client Workspace |
 | `tests/`, `tests/sim/` | Logic tests and a robot that plays the whole game in a fake Roblox |
 
 Flow: client `Store.send(action)` -> server `Game.apply` -> new state plus effects -> client modules react.
@@ -35,6 +35,7 @@ Flow: client `Store.send(action)` -> server `Game.apply` -> new state plus effec
     lune run build/maps/ef2first.luau           # then build/check_ef2first.luau
     lune run build/maps/musterstadt.luau        # then build/check_musterstadt.luau
     lune run build/maps/vans.luau
+    lune run build/maps/stjohann.luau           # the town around EF1 from map data (Workspace.StJohann.Lite); then build/check_stjohann.luau
     for t in game departments text sound deskfit trip rack shop extras; do lune run tests/$t.luau & done; wait
     lune run tests/sim/playthrough.luau pc      # robot, about 130 s; run once at the end
     lune run tests/balance.luau                 # how long each step takes with the real numbers (target: CEO after 2 to 3 h, world full after 13 to 15 h)

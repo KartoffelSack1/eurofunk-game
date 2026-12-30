@@ -14,6 +14,7 @@
     },
     "Workspace": {
       "$properties": { "StreamingEnabled": false },
+      "StJohann": { "$path": "assets/maps/StJohann.rbxm" },
       "Map": {
         "$className": "Folder",
         "EF1": { "$path": "assets/maps/EF1.rbxm" },
