@@ -745,6 +745,16 @@ function UIKit.tint(icon: Instance, color: Color3)
 	end
 end
 
+-- The red mark of eurofunk: a rounded square ring that is open at its upper right corner. ground = colour behind it.
+function UIKit.logo(parent: Instance, x: number, y: number, size: number, ground: Color3, z: number?): Frame
+	local mark = UIKit.box(parent, x, y, size, size, ground, { t = 1, z = z, name = "Mark" })
+	mark:SetAttribute("Logo", true)
+	UIKit.box(mark, 0, 0, size, size, UIKit.colors.red, { rr = 0.39 })
+	UIKit.box(mark, size * 0.19, size * 0.19, size * 0.62, size * 0.62, ground, { rr = 0.32, z = 2 })
+	UIKit.box(mark, size * 0.7225, size * 0.006, size * 0.4, size * 0.233, ground, { rot = -45, z = 3 })
+	return mark
+end
+
 function UIKit.icon(name: string, props: Props?): Frame
 	local given: Props = props or {}
 	local box = Instance.new("Frame")

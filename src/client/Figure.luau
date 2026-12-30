@@ -35,8 +35,7 @@ function Figure.cap(parent: Instance, x: number, y: number, w: number, z: number
 		box(at, seam * s, 9 * s, 1.5 * s, 30 * s, hex("#1B3A60"), { z = 4, t = 0.3 })
 	end
 	box(at, 38 * s, 15 * s, 24 * s, 20 * s, colors.white, { r = 5 * s, z = 5 })
-	box(at, 43 * s, 20 * s, 14 * s, 3.5 * s, colors.red, { r = 1, z = 6 })
-	box(at, 43 * s, 26 * s, 9 * s, 3.5 * s, colors.red, { r = 1, z = 6 })
+	UIKit.logo(at, 43 * s, 18 * s, 14 * s, colors.white, 6)
 	-- the peak comes to the front
 	box(at, 4 * s, 46 * s, 92 * s, 15 * s, hex("#D90038"), { r = 8 * s, to = hex("#8F0025"), z = 6 })
 	return at
@@ -88,8 +87,7 @@ function Figure.new(parent: Instance, x: number, y: number, scale: number, look:
 		box(frame, 46, 90, 48, 12, low, { r = 6, z = 5 })
 	end
 	box(frame, 88, 116, 13, 11, colors.white, { r = 3, z = 7 })
-	box(frame, 91, 119, 7, 2, colors.red, { z = 8 })
-	box(frame, 91, 123, 5, 2, colors.red, { z = 8 })
+	UIKit.logo(frame, 90, 117, 9, colors.white, 8)
 	if look.pack then
 		for _, side in { -1, 1 } do
 			box(frame, 70 + side * 28 - 4, 92, 8, 60, hex("#235889"), { r = 4, z = 6 })

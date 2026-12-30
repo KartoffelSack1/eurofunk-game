@@ -436,7 +436,7 @@ function Handover.start()
 		box(at, w / 2 - 340, 118, 680, 8, colors.red, { z = 2 })
 		box(at, w / 2 - 340, 40, 680, 8, hex("#4A4F57"), { z = 2 })
 		local sign = box(at, w / 2 - 100, 62, 200, 44, colors.white, { r = 8, z = 3 })
-		box(sign, 14, 11, 22, 22, colors.red, { r = 4 })
+		UIKit.logo(sign, 12, 9, 26, colors.white)
 		text(sign, 44, 0, 150, 44, "eurofunk", 30, { heavy = true, color = hex("#22272D") })
 		box(at, -300, floor, w + 600, 500, hex("#B99B7C"), { to = hex("#8C7058"), z = 2 })
 		for i = 0, 3 do
