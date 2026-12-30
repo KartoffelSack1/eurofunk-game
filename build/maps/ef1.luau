@@ -378,7 +378,7 @@ do
 	local function roof(x1, z1, x2, z2, parent)
 		local xs, zs = { x1, x2 }, { z1, z2 }
 		local holes = {}
-		for _, h in SKY do if h[1] > x1 and h[3] < x2 then table.insert(holes, h) table.insert(xs, h[1]) table.insert(xs, h[3]) table.insert(zs, h[2]) table.insert(zs, h[4]) end end
+		for _, h in SKY do if h[1] > x1 and h[3] < x2 and h[2] > z1 and h[4] < z2 then table.insert(holes, h) table.insert(xs, h[1]) table.insert(xs, h[3]) table.insert(zs, h[2]) table.insert(zs, h[4]) end end
 		table.sort(xs) table.sort(zs)
 		for j = 1, #zs - 1 do
 			local from

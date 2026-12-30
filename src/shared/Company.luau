@@ -131,4 +131,13 @@ function Company.legacyFor(earned: number): number
 	return if earned > 0 then math.floor(10 * (earned / 1e9) ^ 0.35) else 0
 end
 
+-- The other way round: how much a company has to earn for so many points.
+function Company.earnedFor(points: number): number
+	local earned = math.ceil((points / 10) ^ (1 / 0.35) * 1e9)
+	while Company.legacyFor(earned) < points do
+		earned += 1000
+	end
+	return earned
+end
+
 return Company

@@ -76,6 +76,9 @@ local ORDER = {
 	"ProductionLead",
 	"ProductionMate1",
 	"ProductionMate2",
+	"BoardLead",
+	"BoardMate1",
+	"BoardMate2",
 }
 if process.env.IDS then
 	ORDER = string.split(process.env.IDS, ",")

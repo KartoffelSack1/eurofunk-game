@@ -49,6 +49,9 @@ local STRINGS = {
 	music = "Music",
 	sfx = "Sounds",
 	reducedMotion = "Reduced motion",
+	mapData = "Map data of the town: © OpenStreetMap contributors, Overture Maps Foundation (ODbL). "
+		.. "Datenquelle: basemap.at, BEV (CC BY 4.0). © offene Daten Österreichs, DGM (CC BY 3.0 AT). "
+		.. "EU-DEM and Sentinel: Copernicus data 2025, European Union. SRTM/GMTED2010: U.S. Geological Survey.",
 	keys = "Keys",
 	keyList = {
 		{ "P", "Phone" },
@@ -70,11 +73,11 @@ local DEPARTMENTS: { { string } } = {
 	{ "Com-Sol", "ComSol" },
 	{ "M-Sol", "MSol" },
 	{ "IT-Sol", "ITSol" },
-	{ "First Level Support", "" },
-	{ "IT Core", "" },
-	{ "Production", "" },
+	{ "First Level Support", "FirstLevel" },
+	{ "IT Core", "ITCore" },
+	{ "Production", "Production" },
 }
-local CAREER = { "Final exam", "Technician", "Project lead", "Department head", "CEO" }
+local CAREER = { "Final exam", "Technician", "Project lead", "Head of dept.", "CEO" }
 
 local WIDTH, HEIGHT = 400, 646
 local BEZEL = 10
@@ -641,7 +644,12 @@ function Phone.start()
 	for i, dept in DEPARTMENTS do
 		careerRows[i] = careerRow(dept[1], i == #DEPARTMENTS)
 	end
+	local pathRows: { CareerRow } = {}
 	local function renderPath(state: Types.State)
+		local rank = if Departments.allPassed(state) then Departments.rank(state) else -1
+		for i, row in pathRows do
+			row(if i <= rank then "passed" elseif i == rank + 1 then "here" else "soon")
+		end
 		local now = Departments.current(state)
 		local here = if now then now.id elseif state.step == "Done" then "" else "ComSol"
 		for i, dept in DEPARTMENTS do
@@ -656,7 +664,8 @@ function Phone.start()
 	end
 	section(pages.Career, STRINGS.path)
 	for i, name in CAREER do
-		careerRow(name, i == #CAREER)("soon")
+		pathRows[i] = careerRow(name, i == #CAREER)
+		pathRows[i]("soon")
 	end
 	pages.Career.refresh()
 
@@ -903,6 +912,19 @@ function Phone.start()
 			TextSize = 20,
 			TextWrapped = false,
 			Parent = row,
+		})
+	end
+	-- the licences ask for this as soon as the real town is in the game
+	if workspace:FindFirstChild("StJohann") or ReplicatedStorage:FindFirstChild("StJohann") then
+		UIKit.label({
+			LayoutOrder = 100,
+			Size = rowSize(150),
+			Text = STRINGS.mapData,
+			TextColor3 = colors.muted,
+			TextSize = 14,
+			TextWrapped = true,
+			TextYAlignment = Enum.TextYAlignment.Top,
+			Parent = pages.Settings.scroll,
 		})
 	end
 	pages.Settings.refresh()

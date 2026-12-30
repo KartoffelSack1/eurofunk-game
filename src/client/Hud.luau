@@ -9,6 +9,7 @@ local Bus = require(script.Parent.Bus)
 local Store = require(script.Parent.Store)
 local UIKit = require(script.Parent.UIKit)
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Company = require(Shared:WaitForChild("Company"))
 local Economy = require(Shared:WaitForChild("Economy"))
 local Departments = require(Shared:WaitForChild("Departments"))
 local Game = require(Shared:WaitForChild("Game"))
@@ -41,17 +42,21 @@ local STRINGS = {
 	streak = "%d in a row, %s",
 	met = "Welcome to %s",
 	passed = "%s passed. New tool: %s",
+	siteOpened = "%s is open. Place %d of %d.",
+	boost = "CEO boost +%d%%",
 	dayDone = "Day %d is done. Bonus: %s",
 }
 local STUDS_PER_METRE = 3.571
 local XP_PER_LEVEL = 100
 local CHIP_WIDTH = 248
-local SIDE_WIDTH = 264
+local SIDE_WIDTH = 276
 local SIDE_HEIGHT = 72
 local EXTRA_HEIGHT = 34 -- of the money card, for income and streak
 local PHONE_SIZE = 72
 local COINS = 9
 local LAPTOP_HEIGHT = 40
+local BOOST_WIDTH, BOOST_HEIGHT = 200, 44
+local RANK_WIDTH = 150 -- of the rank name in the money card
 local FIRE = Color3.fromHex("#FF9A3D")
 local EVENING = 1020 -- minutes, 17:00
 local LOCKED_SECONDS = 1.5
@@ -168,7 +173,7 @@ function Hud.start()
 	})
 	local moneyText = UIKit.label({
 		Position = UDim2.fromOffset(54, 10),
-		Size = UDim2.new(1, -150, 0, 32),
+		Size = UDim2.new(1, -138, 0, 32),
 		TextSize = 30,
 		TextWrapped = false,
 		TextTruncate = Enum.TextTruncate.AtEnd,
@@ -212,11 +217,25 @@ function Hud.start()
 	})
 	local _, setXp = UIKit.bar({
 		BackgroundColor3 = colors.line,
+		Name = "Xp",
 		Position = UDim2.fromOffset(16, 50),
 		Size = UDim2.new(1, -112, 0, 6),
 		color = colors.white,
 		Parent = money,
 	}, 0)
+	-- after the story day the rank stands here, the bar gets shorter
+	local shownRank = ""
+	local function drawRank(state: Types.State)
+		local name = if state.step == "Done" then Departments.ranks[Departments.rank(state) + 1] else ""
+		if name == shownRank then
+			return
+		end
+		shownRank = name
+		xpText.Size = UDim2.fromOffset(if name ~= "" then RANK_WIDTH else 72, 20)
+		xpText.TextColor3 = if name ~= "" then colors.yellow else colors.muted
+		local bar = money:FindFirstChild("Xp") :: Frame
+		bar.Size = UDim2.new(1, -40 - (if name ~= "" then RANK_WIDTH else 72), 0, 6)
+	end
 
 	-- Second line of the card: money that comes by itself, and perfect tasks in a row
 	local extra = UIKit.box(money, 0, SIDE_HEIGHT - 4, SIDE_WIDTH, EXTRA_HEIGHT, colors.white, {
@@ -227,7 +246,7 @@ function Hud.start()
 	local incomeText = UIKit.label({
 		Name = "Income",
 		Position = UDim2.fromOffset(16, 4),
-		Size = UDim2.fromOffset(100, 28),
+		Size = UDim2.fromOffset(124, 28),
 		TextColor3 = colors.green,
 		TextSize = 20,
 		TextWrapped = false,
@@ -288,6 +307,47 @@ function Hud.start()
 		bold = true,
 		Parent = chip,
 	})
+	-- The CEO boost: a pill with a clock that runs out
+	local boost = UIKit.panel({
+		Name = "Boost",
+		AnchorPoint = Vector2.new(1, 0),
+		BackgroundTransparency = 0.04,
+		Size = UDim2.fromOffset(BOOST_WIDTH, BOOST_HEIGHT),
+		Visible = false,
+		radius = 14,
+		stroke = colors.yellow,
+		strokeAlpha = 0.45,
+		shadow = 10,
+		Parent = gui,
+	})
+	UIKit.icon("bolt", {
+		Position = UDim2.fromOffset(12, 8),
+		Size = UDim2.fromOffset(20, 20),
+		color = colors.yellow,
+		Parent = boost,
+	})
+	local boostText = UIKit.label({
+		Position = UDim2.fromOffset(38, 4),
+		Size = UDim2.fromOffset(120, 28),
+		TextSize = 18,
+		TextWrapped = false,
+		bold = true,
+		Parent = boost,
+	})
+	local boostClock = UIKit.label({
+		Name = "Clock",
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -12, 0, 4),
+		Size = UDim2.fromOffset(50, 28),
+		TextColor3 = colors.yellow,
+		TextSize = 20,
+		TextWrapped = false,
+		TextXAlignment = Enum.TextXAlignment.Right,
+		bold = true,
+		Parent = boost,
+	})
+	local boostTrack = UIKit.box(boost, 12, BOOST_HEIGHT - 10, BOOST_WIDTH - 24, 4, colors.line, { r = 2 })
+	local boostFill = UIKit.box(boostTrack, 0, 0, 0, 0, colors.yellow, { r = 2 })
 	local laptopOpen = false
 	local lockedRun, lockedShown = 0, false
 	local place: () -> () = function() end -- puts the things under the money card in their place
@@ -297,6 +357,21 @@ function Hud.start()
 		openIcon.Visible = laptopOpen
 		lockedIcon.Visible = not laptopOpen
 		chipText.Text = if laptopOpen then STRINGS.laptopOpen else STRINGS.laptopLocked
+	end
+	local function drawBoost()
+		local state = Store.get()
+		local left = if state then state.boostUntil - workspace:GetServerTimeNow() else 0
+		if boost.Visible ~= (left > 0) then
+			boost.Visible = left > 0
+			place()
+		end
+		if state and left > 0 then
+			local share = Company.BOOST + Company.perk(state.sites, "Boost")
+			boostText.Text = string.format(STRINGS.boost, math.floor(share * 100 + 0.5))
+			boostClock.Text = string.format("%d:%02d", left // 60, left % 60)
+			boostFill.Size = UDim2.fromScale(math.clamp(left / Company.BOOST_SECONDS, 0, 1), 1)
+			boostClock.TextColor3 = if left < 30 then colors.white else colors.yellow
+		end
 	end
 	local function showLocked()
 		lockedRun += 1
@@ -743,9 +818,10 @@ function Hud.start()
 		if shownXp ~= state.xp then
 			shownXp = state.xp
 			levelText.Text = string.format(STRINGS.level, now)
-			xpText.Text = string.format("%d/%d", into, XP_PER_LEVEL)
 			setXp(into / XP_PER_LEVEL)
 		end
+		drawRank(state)
+		xpText.Text = if shownRank ~= "" then shownRank else string.format("%d/%d", into, XP_PER_LEVEL)
 		if shownLevel and now > shownLevel then
 			notify({
 				text = string.format(STRINGS.levelUp, now),
@@ -800,6 +876,18 @@ function Hud.start()
 					color = colors.yellow,
 					wide = 440,
 				})
+			elseif effect.type == "SiteOpened" and not UIKit.isBusy() then
+				-- the globe screen has its own moment
+				local site = Company.site(effect.id)
+				if site then
+					notify({
+						text = string.format(STRINGS.siteOpened, site.name, effect.count, #Company.sites),
+						icon = "globe",
+						color = colors.yellow,
+						sound = "done",
+						wide = 480,
+					})
+				end
 			elseif effect.type == "LaptopLocked" then
 				showLocked()
 			elseif effect.type == "Jause" then
@@ -831,6 +919,8 @@ function Hud.start()
 
 	function place()
 		local y = margin + money.Size.Y.Offset + 8
+		boost.Position = UDim2.new(1, -margin, 0, y)
+		y += if boost.Visible then BOOST_HEIGHT + 8 else 0
 		chip.Position = UDim2.new(1, -margin, 0, y)
 		gain.Position = UDim2.new(1, -margin - 8, 0, if chip.Visible then y + LAPTOP_HEIGHT + 4 else y)
 	end
@@ -856,6 +946,7 @@ function Hud.start()
 
 	task.spawn(function()
 		while true do
+			drawBoost()
 			local state = Store.get()
 			local character = Players.LocalPlayer.Character
 			local id = if state then Goals.current(state).waypoint else nil

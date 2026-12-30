@@ -29,6 +29,7 @@ PROPS. `props` holds normal Roblox properties (Size, Position, Parent, ...) plus
   UIKit.icon(name, props) -> Frame            drawn icon, props.color; default 24x24. Names:
       coin check close lock phone laptop list career sliders star radio arrow back warning clock chip dumbbell
       mic speaker home certificate cup code tool flame up down pin bolt calendar
+      contract team server academy cable power wall mountain moon globe folder chair cap
   UIKit.tint(icon, color)
   UIKit.slider(props, value, onChange(value, done)) -> Frame, set(value)      value 0..1
   UIKit.toggle(props, on, onChange(on)) -> TextButton, set(on)
@@ -58,7 +59,7 @@ INPUT
       AbsolutePosition. Use Active = true on the object. `ended` always comes, also when the mouse is
       released outside the window.
   UIKit.money(n) -> "1,250 €"
-  UIKit.moneyShort(n) -> the same up to 99,999 €, then "125.3k €", "4.20M €": for narrow places
+  UIKit.moneyShort(n) -> the same up to 99,999 €, then "125.3k €", "4.20M €" (k M B T Qa): for narrow places
   UIKit.setBusy(owner, on)     optional: like Bus.fire("UiBusy", on), but several screens can be open at once
 
   UIKit.colors: ink card cardSoft raised line white muted red redDark green yellow grey black
@@ -195,7 +196,7 @@ function UIKit.money(n: number): string
 	return (grouped:gsub("^(%-?),", "%1")) .. " €"
 end
 
-local SHORT = { { 1e12, "T" }, { 1e9, "B" }, { 1e6, "M" }, { 1e3, "k" } }
+local SHORT = { { 1e15, "Qa" }, { 1e12, "T" }, { 1e9, "B" }, { 1e6, "M" }, { 1e3, "k" } }
 function UIKit.moneyShort(n: number): string
 	if n >= 1e5 then
 		for _, unit in SHORT do
@@ -642,6 +643,89 @@ local ICONS: { [string]: { Shape } } = {
 		{ x = 0.28, y = 0.12, w = 0.1, h = 0.22, r = 1 },
 		{ x = 0.72, y = 0.12, w = 0.1, h = 0.22, r = 1 },
 		{ x = 0.64, y = 0.68, w = 0.2, h = 0.2, r = 0.2 },
+	},
+	contract = {
+		{ x = 0.46, y = 0.5, w = 0.7, h = 0.92, r = 0.12, line = true },
+		{ x = 0.42, y = 0.26, w = 0.4, h = 0.08, r = 1 },
+		{ x = 0.42, y = 0.43, w = 0.4, h = 0.08, r = 1 },
+		{ x = 0.68, y = 0.7, w = 0.62, h = 0.13, r = 0.4, rot = -45 },
+		{ x = 0.4, y = 0.78, w = 0.3, h = 0.07, r = 1 },
+	},
+	team = {
+		{ x = 0.2, y = 0.36, w = 0.24, h = 0.24, r = 1 },
+		{ x = 0.8, y = 0.36, w = 0.24, h = 0.24, r = 1 },
+		{ x = 0.18, y = 0.7, w = 0.3, h = 0.34, r = 0.45 },
+		{ x = 0.82, y = 0.7, w = 0.3, h = 0.34, r = 0.45 },
+		{ x = 0.5, y = 0.24, w = 0.32, h = 0.32, r = 1 },
+		{ x = 0.5, y = 0.72, w = 0.42, h = 0.52, r = 0.45 },
+	},
+	server = {
+		{ x = 0.5, y = 0.2, w = 0.92, h = 0.24, r = 0.25 },
+		{ x = 0.5, y = 0.5, w = 0.92, h = 0.24, r = 0.25 },
+		{ x = 0.5, y = 0.8, w = 0.92, h = 0.24, r = 0.25 },
+		{ x = 0.2, y = 0.2, w = 0.09, h = 0.09, r = 1, paint = colors.green },
+		{ x = 0.2, y = 0.5, w = 0.09, h = 0.09, r = 1, paint = colors.green },
+		{ x = 0.2, y = 0.8, w = 0.09, h = 0.09, r = 1, paint = colors.red },
+	},
+	academy = {
+		{ x = 0.5, y = 0.36, w = 0.56, h = 0.56, r = 0.06, rot = 45 },
+		{ x = 0.5, y = 0.68, w = 0.5, h = 0.3, r = 0.3 },
+		{ x = 0.9, y = 0.56, w = 0.07, h = 0.4, r = 1 },
+		{ x = 0.9, y = 0.8, w = 0.14, h = 0.16, r = 0.4 },
+	},
+	cable = {
+		{ x = 0.24, y = 0.24, w = 0.34, h = 0.3, r = 0.3 },
+		{ x = 0.16, y = 0.06, w = 0.07, h = 0.16, r = 0.4 },
+		{ x = 0.32, y = 0.06, w = 0.07, h = 0.16, r = 0.4 },
+		{ x = 0.24, y = 0.6, w = 0.1, h = 0.5, r = 1 },
+		{ x = 0.5, y = 0.88, w = 0.6, h = 0.1, r = 1 },
+		{ x = 0.76, y = 0.6, w = 0.1, h = 0.62, r = 1 },
+		{ x = 0.76, y = 0.26, w = 0.3, h = 0.22, r = 0.3 },
+	},
+	power = {
+		{ x = 0.5, y = 0.56, w = 0.8, h = 0.8, r = 1, line = true },
+		{ x = 0.5, y = 0.26, w = 0.13, h = 0.52, r = 1 },
+	},
+	wall = {
+		{ x = 0.24, y = 0.26, w = 0.42, h = 0.34, r = 0.14 },
+		{ x = 0.76, y = 0.26, w = 0.42, h = 0.34, r = 0.14 },
+		{ x = 0.24, y = 0.68, w = 0.42, h = 0.34, r = 0.14 },
+		{ x = 0.76, y = 0.68, w = 0.42, h = 0.34, r = 0.14 },
+		{ x = 0.5, y = 0.94, w = 0.56, h = 0.08, r = 1 },
+	},
+	mountain = {
+		{ x = 0.36, y = 0.58, w = 0.14, h = 0.8, r = 1, rot = 32 },
+		{ x = 0.6, y = 0.5, w = 0.14, h = 0.52, r = 1, rot = -32 },
+		{ x = 0.76, y = 0.7, w = 0.14, h = 0.5, r = 1, rot = -32 },
+		{ x = 0.5, y = 0.9, w = 0.96, h = 0.1, r = 1 },
+		{ x = 0.84, y = 0.18, w = 0.2, h = 0.2, r = 1 },
+	},
+	moon = {
+		{ x = 0.5, y = 0.5, w = 0.9, h = 0.9, r = 1 },
+		{ x = 0.36, y = 0.36, w = 0.2, h = 0.2, r = 1, paint = colors.grey },
+		{ x = 0.64, y = 0.56, w = 0.28, h = 0.28, r = 1, paint = colors.grey },
+		{ x = 0.38, y = 0.72, w = 0.13, h = 0.13, r = 1, paint = colors.grey },
+	},
+	globe = {
+		{ x = 0.5, y = 0.5, w = 0.92, h = 0.92, r = 1, line = true },
+		{ x = 0.5, y = 0.5, w = 0.4, h = 0.92, r = 1, line = true },
+		{ x = 0.5, y = 0.5, w = 0.92, h = 0.08, r = 1 },
+	},
+	folder = {
+		{ x = 0.3, y = 0.26, w = 0.46, h = 0.24, r = 0.3 },
+		{ x = 0.5, y = 0.56, w = 0.96, h = 0.62, r = 0.14 },
+	},
+	cap = { -- the baseball cap of the apprentice, from the side
+		{ x = 0.42, y = 0.42, w = 0.68, h = 0.6, r = 0.5 },
+		{ x = 0.42, y = 0.62, w = 0.68, h = 0.22, r = 0.1 },
+		{ x = 0.72, y = 0.7, w = 0.52, h = 0.12, r = 1 },
+		{ x = 0.42, y = 0.12, w = 0.12, h = 0.1, r = 1 },
+	},
+	chair = {
+		{ x = 0.5, y = 0.3, w = 0.5, h = 0.54, r = 0.3 },
+		{ x = 0.5, y = 0.64, w = 0.72, h = 0.16, r = 0.4 },
+		{ x = 0.5, y = 0.8, w = 0.1, h = 0.22, r = 0 },
+		{ x = 0.5, y = 0.92, w = 0.6, h = 0.1, r = 1 },
 	},
 	coin = { { x = 0.5, y = 0.5, w = 1, h = 1, r = 1 } },
 	star = {},
@@ -1244,7 +1328,7 @@ type Face = {
 	crown: boolean?,
 	hood: boolean?,
 	vest: string?,
-	held: string?, -- in the corner: tester | laptop | can | tea | labeler | tape
+	held: string?, -- in the corner: tester | laptop | can | tea | labeler | tape | calendar | calculator | ladle
 	hat: string?, -- colour of the beanie or helmet
 	scarf: string?,
 	overall: string?,
@@ -1252,6 +1336,10 @@ type Face = {
 	goggles: boolean?, -- safety glasses on the hair
 	muffs: string?, -- ear defenders
 	screwdriver: boolean?, -- behind the ear
+	chain: boolean?, -- glasses on a golden chain
+	braces: string?,
+	bow: string?, -- bow tie
+	chef: boolean?, -- white hat and apron with the red mark
 }
 local FACES: { [string]: Face } = {
 	FrontDesk = {
@@ -1428,6 +1516,36 @@ local FACES: { [string]: Face } = {
 		back = "#C3CBD2",
 		held = "tape",
 	},
+	BoardLead = {
+		skin = "#EFC9AC",
+		hair = "#CDD2D8",
+		style = "short",
+		shirt = "#1F5C46",
+		back = "#D9CBA8",
+		chain = true,
+		held = "calendar",
+	},
+	BoardMate1 = {
+		skin = "#E3B48C",
+		hair = "#5A3420",
+		style = "short",
+		shirt = "#EAF0F6",
+		back = "#9FB6A6",
+		glasses = true,
+		rims = "#14171B",
+		braces = "#E4003B",
+		bow = "#E4003B",
+		held = "calculator",
+	},
+	BoardMate2 = {
+		skin = "#D9A277",
+		hair = "#2A1B15",
+		style = "short",
+		shirt = "#E4E6EA",
+		back = "#E8C48A",
+		chef = true,
+		held = "ladle",
+	},
 	Trudi = {
 		skin = "#F2C29B",
 		hair = "#E3E6EA",
@@ -1486,6 +1604,24 @@ local function drawHeld(at: Frame, what: string, skin: Color3)
 		box(at, 132, 59, 14, 4, hex("#8A9099"), { r = 1, z = 9 })
 		box(at, 112, 100, 36, 40, hex("#F2B632"), { r = 9, z = 9, to = hex("#D99A1E") })
 		box(at, 130, 120, 20, 20, colors.red, { c = true, rr = 0.5, z = 10 })
+	elseif what == "calendar" then
+		box(at, 108, 88, 44, 58, hex("#8C2437"), { r = 5, z = 9, rot = 6, to = hex("#6B1A2A") })
+		box(at, 113, 98, 33, 38, colors.white, { r = 3, z = 10, rot = 6 })
+		for i = 0, 8 do
+			local tone = if i % 4 == 1 then colors.red elseif i % 3 == 0 then colors.yellow else hex("#A9B7C4")
+			box(at, 116 + (i % 3) * 10, 103 + i // 3 * 10, 7, 7, tone, { r = 2, z = 11, rot = 6 })
+		end
+	elseif what == "calculator" then
+		box(at, 112, 88, 36, 54, hex("#3A424C"), { r = 6, z = 9, to = ink })
+		box(at, 117, 93, 26, 11, hex("#BFF5D8"), { r = 2, z = 10 })
+		for i = 0, 8 do
+			local tone = if i == 8 then colors.red else colors.white
+			box(at, 117 + (i % 3) * 9, 109 + i // 3 * 8, 7, 6, tone, { r = 2, z = 10 })
+		end
+	elseif what == "ladle" then
+		box(at, 127, 74, 6, 62, hex("#D3D8DD"), { r = 3, z = 8, rot = 8 })
+		box(at, 118, 56, 32, 24, hex("#C6CBD1"), { r = 11, z = 9, to = hex("#8A9099") })
+		box(at, 122, 58, 24, 7, hex("#D9A441"), { rr = 0.5, z = 10 })
 	elseif what == "can" then
 		box(at, 118, 92, 24, 48, hex("#2FD08A"), { r = 6, z = 9, to = hex("#1C8F5F") })
 		box(at, 118, 106, 24, 16, ink, { z = 10 })
@@ -1767,6 +1903,50 @@ function UIKit.portrait(id: string, props: Props): (Frame, (talking: boolean) ->
 		box(at, 48, 130, 64, 30, leather, { r = 4, z = 7, to = leather:Lerp(colors.black, 0.25) })
 		box(at, 58, 142, 44, 18, leather:Lerp(colors.black, 0.2), { r = 3, z = 8 })
 		box(at, 66, 134, 5, 14, colors.red, { r = 2, z = 9 })
+	end
+	if face.braces then
+		for _, side in { -1, 1 } do
+			box(at, 80 + side * 26, 134, 8, 54, hex(face.braces), { c = true, r = 2, z = 6, rot = side * -4 })
+		end
+	end
+	if face.bow then
+		local silk = hex(face.bow)
+		for _, side in { -1, 1 } do
+			box(at, 80 + side * 11, 122, 20, 15, silk, { c = true, r = 5, z = 8, rot = side * 12 })
+		end
+		box(at, 80, 122, 8, 10, silk:Lerp(colors.black, 0.3), { c = true, r = 3, z = 9 })
+	end
+	if face.chain then
+		local gold = hex("#E8B23A")
+		for _, side in { -1, 1 } do
+			box(at, 80 + side * 15, 124, 2, 30, gold, { c = true, z = 7, rot = side * 16 })
+			box(at, 80 + side * 9, 144, 14, 12, colors.white, {
+				c = true,
+				t = 0.6,
+				r = 6,
+				z = 8,
+				stroke = gold,
+				sw = 2,
+			})
+		end
+	end
+	if face.chef then
+		box(head, 80, 91, 24, 5, colors.white, { c = true, r = 2, z = 7 })
+		for _, side in { -1, 1 } do
+			box(at, 80 + side * 24, 124, 8, 30, colors.white, { c = true, z = 6, rot = side * -12 })
+		end
+		box(at, 48, 130, 64, 30, colors.white, { r = 4, z = 7, to = hex("#DDE0E4") })
+		box(at, 80, 146, 17, 17, colors.red, { c = true, r = 6, z = 8 })
+		box(at, 80, 146, 8, 8, colors.white, { c = true, r = 3, z = 9 })
+		for i, x in { 52, 108, 66, 94, 80 } do
+			box(head, x, if i < 3 then 18 else 11, 36, 32, colors.white, {
+				c = true,
+				rr = 0.5,
+				z = 5 + i,
+				to = hex("#D9DDE2"),
+			})
+		end
+		box(head, 47, 26, 66, 20, colors.white, { r = 5, z = 11, to = hex("#E4E7EB") })
 	end
 	if face.neckset then
 		local dark = hex("#14171B")

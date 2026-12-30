@@ -18,7 +18,7 @@ Tools the player may own: `ctx.tools.MSol` (Magnetic Gloves: snap from further a
 You may change your task's entry in the department file (how, keys, levels, short, minSeconds, three, two).
 
 Test: logic over hundreds of seeds for all levels; `lune run tests/sim/tasks.luau <Id>:1 <Id>:2 <Id>:3` with real mouse and key input, 0 problems, also without station; stylua, selene, luau-lsp clean (commands in /home/user/tools/README.md), `lune run tests/departments.luau` green.
-Look at your work with build/taskpics (README there; copy it to an own folder in /tmp and change the paths, several people use it at the same time): render pictures of all levels (scene from the fake Roblox to .rbxlx, then /home/user/tools/render/render.sh; or build/ui/extra + build/ui/shoot.sh for screens), judge them critically, improve at least two rounds. Save 3 final 16:9 pictures as out/task-<id>-1.png to -3.png (one per level, middle of the game).
+Look at your work with build/taskpics/pics.sh (README there; use an own folder name): render pictures of all levels (scene from the fake Roblox to .rbxlx, then /home/user/tools/render/render.sh; or build/ui/extra + build/ui/shoot.sh for screens), judge them critically, improve at least two rounds. Save 3 final 16:9 pictures as out/task-<id>-1.png to -3.png (one per level, middle of the game).
 Work only in your own files; wishes for other files go into the report. Report: at most 20 terse lines: what works, how tested, what is open, what others must change.
 
 Lessons from earlier tasks: nothing important above y = 82 % of the screen (header); `print` nothing; loops in robots always need a time limit; use `me:key(name, "Begin"/"End")` for holding keys;

@@ -28,7 +28,10 @@ local STRINGS = {
 	exam = "%s  ·  EXAM",
 	reward = "YOUR REWARD",
 	part = "Part %d of %d",
-	partLevel = "All parts on level 2",
+	partLevel = "All parts on level %d",
+	project = "%s  ·  PROJECT",
+	pays = "THE CUSTOMER PAYS",
+	paysExam = "FOR PASSING",
 	forgiven = "Up to %d mistakes are fine, all parts together.",
 	xp = "XP",
 	mistakes = "%d mistakes, %d were allowed",
@@ -221,6 +224,24 @@ function Cards.tool(parent: Instance, id: string, x: number, y: number, size: nu
 		for i, px in { 30, 64 } do
 			UIKit.box(all, px, 74, 6, 14, hex("#4FB6FF"), { r = 3, rot = if i == 1 then 25 else -25, z = 2 })
 		end
+	elseif id == "Board" then -- golden fountain pen, it has just written a line
+		local gold, dark = hex("#FFD75A"), hex("#C98A12")
+		UIKit.box(at, 4, 88, 40, 4, colors.red, { r = 2 })
+		UIKit.box(at, 40, 85, 9, 4, colors.red, { r = 2, rot = -35 })
+		local all = UIKit.box(at, 54, 46, 100, 100, colors.white, { c = true, t = 1, rot = 40 })
+		UIKit.box(all, 39, -8, 22, 46, gold, { r = 9, to = dark, z = 2 })
+		UIKit.box(all, 43, -2, 4, 34, hex("#FFF3C4"), { r = 2, z = 3 })
+		UIKit.box(all, 61, -2, 4, 30, dark, { r = 2, z = 3 })
+		UIKit.box(all, 38, 36, 24, 6, colors.red, { r = 2, z = 3 })
+		UIKit.box(all, 41, 42, 18, 30, gold, { r = 4, to = dark, z = 2 })
+		UIKit.box(all, 45, 45, 3, 24, hex("#FFF3C4"), { r = 1, z = 3 })
+		UIKit.box(all, 42, 71, 16, 6, colors.red, { r = 2, z = 3 })
+		-- the nib gets narrow in steps
+		for i, wide in { 14, 11, 8, 5, 2 } do
+			UIKit.box(all, 50 - wide / 2, 73 + i * 4, wide, 5, gold, { r = 1, to = dark, z = 2 })
+		end
+		UIKit.box(all, 49, 80, 2, 12, hex("#7A5208"), { z = 3 })
+		UIKit.box(all, 50, 80, 5, 5, hex("#7A5208"), { c = true, rr = 0.5, z = 3 })
 	else
 		Cards.star(at, 50, 50, 96, true)
 	end
@@ -649,6 +670,8 @@ export type ExamStory = {
 	pay: number,
 	tool: string,
 	info: string,
+	level: number,
+	project: { icon: string, final: boolean }?, -- no tool then
 	passed: boolean,
 	refusal: string?,
 }
@@ -656,7 +679,14 @@ export type ExamStory = {
 function Cards.exam(gui: ScreenGui, data: ExamStory, on: { start: () -> (), back: () -> () }): Card
 	local card = newCard(gui, "Briefing", 1000, 604)
 	local panel = card.panel
-	heading(panel, string.format(STRINGS.exam, data.department), data.name)
+	heading(
+		panel,
+		string.format(
+			if data.project and not data.project.final then STRINGS.project else STRINGS.exam,
+			data.department
+		),
+		data.name
+	)
 	for i, text in data.story do
 		UIKit.label({
 			Position = UDim2.fromOffset(40, 112 + (i - 1) * 30),
@@ -668,7 +698,7 @@ function Cards.exam(gui: ScreenGui, data: ExamStory, on: { start: () -> (), back
 			Parent = panel,
 		})
 	end
-	caption(panel, 40, 226, string.upper(STRINGS.partLevel))
+	caption(panel, 40, 226, string.upper(string.format(STRINGS.partLevel, data.level)))
 	local count = #data.parts
 	local wide = (920 - (count - 1) * 36) / count
 	for i, part in data.parts do
@@ -727,8 +757,24 @@ function Cards.exam(gui: ScreenGui, data: ExamStory, on: { start: () -> (), back
 		Parent = panel,
 	})
 	UIKit.glow(prize, 74, 62, 118, GOLD, 0.25)
-	Cards.tool(prize, data.dept, 74, 62, 84).ZIndex = 2
-	caption(prize, 150, 18, STRINGS.reward)
+	local project = data.project
+	if project then
+		local tile = UIKit.box(prize, 74, 62, 80, 80, GOLD, { c = true, r = 20, to = GOLD_DARK, z = 2 })
+		UIKit.icon(project.icon, {
+			Position = UDim2.fromOffset(20, 20),
+			Size = UDim2.fromOffset(40, 40),
+			color = colors.ink,
+			Parent = tile,
+		})
+	else
+		Cards.tool(prize, data.dept, 74, 62, 84).ZIndex = 2
+	end
+	caption(
+		prize,
+		150,
+		18,
+		if not project then STRINGS.reward elseif project.final then STRINGS.paysExam else STRINGS.pays
+	)
 	UIKit.label({
 		Position = UDim2.fromOffset(150, 38),
 		Size = UDim2.fromOffset(540, 36),

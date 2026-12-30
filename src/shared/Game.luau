@@ -268,6 +268,27 @@ function Game.upgradeCost(state: State, id: string): number?
 	return if factor < 1 then math.ceil(cost * factor) else cost
 end
 
+-- How many levels the money is enough for, at most `count`, and their real price together.
+function Game.bulk(state: State, id: string, count: number): (number, number)
+	local after = table.clone(state)
+	after.upgrades = table.clone(state.upgrades)
+	local levels, sum = 0, 0
+	while levels < count do
+		local cost = Game.upgradeCost(after, id)
+		if cost == nil or sum + cost > state.money then
+			break
+		end
+		sum += cost
+		levels += 1
+		if id == "Laptop" then
+			after.laptop += 1
+		else
+			after.upgrades[id] = (after.upgrades[id] or 0) + 1
+		end
+	end
+	return levels, sum
+end
+
 -- Everything that can be bought except the laptop.
 function Game.upgradeOpen(state: State, id: string): boolean
 	local upgrade = Economy.upgrade(id)
@@ -281,7 +302,7 @@ function Game.upgradeOpen(state: State, id: string): boolean
 	return passed >= upgrade.opensAt and Departments.rank(state) >= (upgrade.rank or 0)
 end
 
-local function buyOther(state: State, action: Action, effects: { Effect }): boolean
+local function buyOther(state: State, action: Action, count: number, effects: { Effect }): boolean
 	if Economy.upgrade(action.id) == nil or not Game.upgradeOpen(state, action.id) then
 		return false
 	end
@@ -294,16 +315,27 @@ local function buyOther(state: State, action: Action, effects: { Effect }): bool
 		emit(effects, { type = "NotEnough", need = cost })
 		return false
 	end
-	state.money -= cost
+	local levels, sum = Game.bulk(state, action.id, count)
+	state.money -= sum
 	state.upgrades = table.clone(state.upgrades)
-	state.upgrades[action.id] = level + 1
-	emit(effects, { type = "UpgradeBought", id = action.id, level = level + 1 })
+	state.upgrades[action.id] = level + levels
+	emit(effects, {
+		type = "UpgradeBought",
+		id = action.id,
+		level = level + levels,
+		count = if levels > 1 then levels else nil,
+	})
 	return true
 end
 
+-- count (optional): buys as many levels as the money is enough for, up to this many.
 function handlers.BuyUpgrade(state, action, _now, effects)
+	local count: number = if action.count == nil then 1 else action.count :: any
+	if not isWhole(count, 1, Economy.MAX_BULK) then
+		return false
+	end
 	if action.id ~= "Laptop" then
-		return buyOther(state, action, effects)
+		return buyOther(state, action, count, effects)
 	end
 	local cost = Game.upgradeCost(state, "Laptop")
 	if cost == nil then
@@ -313,12 +345,18 @@ function handlers.BuyUpgrade(state, action, _now, effects)
 		emit(effects, { type = "NotEnough", need = cost })
 		return false
 	end
-	state.money -= cost
-	state.laptop += 1
-	if state.laptop == 1 then
+	local levels, sum = Game.bulk(state, "Laptop", count)
+	state.money -= sum
+	if state.laptop == 0 then
 		state.laptopOpen = true
 	end
-	emit(effects, { type = "UpgradeBought", id = "Laptop", level = state.laptop })
+	state.laptop += levels
+	emit(effects, {
+		type = "UpgradeBought",
+		id = "Laptop",
+		level = state.laptop,
+		count = if levels > 1 then levels else nil,
+	})
 	leave(state, "BuyLaptop", effects)
 	return true
 end

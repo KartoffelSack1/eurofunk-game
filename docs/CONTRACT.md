@@ -88,7 +88,7 @@ Shared desk model: `build/lib/edesk.luau`, API `edesk.build(cf, parent, opts?) -
 - Doors: tag `Door` gets attribute `Access` = `Entrance` | `Department` | `Inside`, and a part `Reader` (small box, light part `ReaderLight`). Entrance and Department doors always need the chip (beep, green light, opens; without chip red light, soft buzz and a friendly hint; the very first way in through the entrance is always open). Inside doors open freely by day and need the chip in the evening.
 - Departments: the Com-Sol door opens on your chip from GoComSol on; other department doors say "Your chip does not know this door yet".
 - First DeskFit pays 15 instead of 10 on level 1 (so 5 is left after the laptop and the first Jause costs something).
-- Sound keys added: beep, buzz, clock.
+- Sound keys added: beep, buzz, clock. For the career: stamp, fly, rocket, warm.
 - Extra anchors: `VanSpot` (Id Musterstadt, where the van stands), `CatSpot` (Id OldOak). `LedBlink` parts carry `Rate`. Bus event `DoorsReady`. The garage counts as a Department door. ClockOut needs some work done first.
 - The van comes from the surroundings thread (Model ef_van: Root, Body, Branding, wheels). Maps are binary `.rbxm`; use `FontFace`, never `Font`, in map scripts.
 
@@ -96,7 +96,7 @@ Shared desk model: `build/lib/edesk.luau`, API `edesk.build(cf, parent, opts?) -
 Data: `shared/Departments.luau` (order, stars, exam rules, tools, rush task) with one file per department in `shared/depts/`; floors in `shared/Places.luau`;
 next goal in words and waypoint: `shared/Goals.luau` (HUD, phone and waypoints use only this).
 - Flow in a department: clock in -> lift -> talk to the lead (`Talk{npc}`, effect `DepartmentMet{dept}`) -> three tasks, each 3 levels and 1 to 3 stars -> exam from 5 of 9 stars -> tool, next department. Everything open stays playable.
-- Actions: `StartTask{task, level}` (task or exam id), `FinishTask{task, mistakes}`, `CancelTask`, `TravelTo{place}`, `BuyUpgrade{id}` (ids in `Economy.upgrades`).
+- Actions: `StartTask{task, level}` (task or exam id), `FinishTask{task, mistakes}`, `CancelTask`, `TravelTo{place}`, `BuyUpgrade{id, count?}` (ids in `Economy.upgrades`; `count` = up to so many levels, as far as the money goes, sum from `Game.bulk`; effect `UpgradeBought{id, level, count}`).
 - Effects: `TaskStarted{task, level, seed}`, `TaskRefused{task, why}` (Busy, Locked, Elsewhere, ClockIn, MeetLead, Stars, Level), `TaskDone{task, level, stars, mistakes, money, xp, best, opened?, streak, rush}`, `TaskFailed{task, mistakes, allowed}` (exam only), `DepartmentPassed{dept, next?}`, `Teleport{to, lift = true}`. `Reward` comes with every TaskDone.
 - State: `met`, `passed`, `tasks[id] = {level, stars, plays}`, `task` (running), `streak`, `dayEarned`, `upgrades`. `Game.bonus(state, taskId?)` = pay factor, `Game.taskRefusal(state, id, level)`, `Game.upgradeOpen(state, id)`, `Economy.perSecond(upgrades)`.
 
@@ -129,5 +129,7 @@ Data: `shared/Projects.luau` (final exam `ExamFinal`, projects of tier 1 and 2; 
 - Business upgrades in `Economy.upgrades` have a `rank`: Contracts (2), Teams (3), DataCentre and Academy (4). `Game.income(state, now?)` = euros per second with everything, `Game.pays(state, base, level, stars, taskId?)` = pay of a task (a CEO gets at least 45 s of income). On the client now = `workspace:GetServerTimeNow()`.
 - Actions: `OpenSite{id}` (only the next place, `Game.nextSite(state)` gives place and price), `Handover{}` (`Game.handover(state)` gives points and whether it is allowed).
 - Effects: `ProjectDone{project, stars}`, `Promoted{rank, name}`, `SiteOpened{id, count, last}`, `HandedOver{points, legacy, count}`, `Boost{seconds}` (25% more income after a CEO task), `WelcomeBack{money, seconds, share}` with the first state after joining.
+- Screens: `ProjectTable`, `Globe` (office globe and company screen on a stage at 24000, 1600, 0), `Handover`, `Moments` (letter, customer paper, money while away; they wait until no other screen is open). All are built with `FullScreen.new` (open, close, Q/Esc, keys, death) and `FullScreen.text/icon/stamp`; people are drawn by `Figure`. What they show comes from `Shop.ladder`, `Shop.folders`, `Shop.income`. Effects that come with the very first state stay in `Store.early`.
+- Robot: `tests/sim/company.luau`; pictures: `build/ui/extra/company.luau`.
 - State: `projects`, `sites` (count), `legacy`, `handovers`, `runEarned`, `boostUntil`, `savedAt`.
 - Top floor `EF1Top`: x = 24000, script `build/maps/ef1top.luau`. Waypoints `Board`, `SignIt`, `WorldRoutes`, `BigPitch`, `ExamBoard`, `ExamFinal`, `Projects`, `Globe`, `Handover`, `Lift`. Interact: `Projects` (Bus `OpenProjects`), `Globe` (Bus `OpenGlobe`), `Handover` (Bus `OpenHandover`), `Task:ExamFinal`, `Task:ExamBoard` and the tasks. The globe is a Model `CompanyGlobe` in the big office with a Part `Ball` (its size and place are used by `src/client/Globe.luau`).

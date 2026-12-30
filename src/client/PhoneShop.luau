@@ -8,6 +8,7 @@ local Bus = require(script.Parent.Bus)
 local Store = require(script.Parent.Store)
 local UIKit = require(script.Parent.UIKit)
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Departments = require(Shared:WaitForChild("Departments"))
 local Economy = require(Shared:WaitForChild("Economy"))
 local Game = require(Shared:WaitForChild("Game"))
 local Shop = require(Shared:WaitForChild("Shop"))
@@ -23,11 +24,14 @@ local STRINGS = {
 	level = "Lv %d",
 	new = "New",
 	desks = "A desk pays %s",
+	business = "Business",
+	businessHint = "Earns money all by itself",
 	hold = "Hold the button to buy again and again.",
 }
 local HOLD = 0.4 -- seconds until holding buys again
 local AGAIN = 0.16 -- seconds between two of them
 local PATIENCE = 1 -- seconds without an answer until the next message may go out
+local QUICK = 8 -- after so many of them the long press buys ten at once
 local MANY = 12 -- more levels than this: a bar instead of pips
 local BAR = 44
 
@@ -39,6 +43,10 @@ local TILES: { [string]: { Color3 } } = {
 	Certificates = { hex("#FFC94D"), hex("#D98512") },
 	Coffee = { hex("#C98B5E"), hex("#7A4526") },
 	Scripts = { hex("#58DE9D"), hex("#1C8F5C") },
+	Contracts = { hex("#FF5C82"), hex("#B8002F") },
+	Teams = { hex("#58CFE0"), hex("#1B7F92") },
+	DataCentre = { hex("#8FA3BC"), hex("#435468") },
+	Academy = { hex("#B79CFF"), hex("#5B3FB8") },
 }
 local OTHER = { hex("#A78BFA"), hex("#5B3FB8") }
 
@@ -155,12 +163,12 @@ function PhoneShop.build(page: Page, width: number): View
 	local waiting = 0 -- a buy message is on its way since this moment
 	local holding: string? = nil
 	local holdRun, heldBuys = 0, 0
-	local function send(id: string): boolean
+	local function send(id: string, count: number?): boolean
 		if os.clock() - waiting <= PATIENCE then
 			return false
 		end
 		waiting = os.clock()
-		Store.send({ type = "BuyUpgrade", id = id })
+		Store.send({ type = "BuyUpgrade", id = id, count = count } :: any)
 		return true
 	end
 	local function press(id: string)
@@ -174,7 +182,7 @@ function PhoneShop.build(page: Page, width: number): View
 				if not item or not item.canBuy then
 					break
 				end
-				if send(id) then
+				if send(id, if heldBuys >= QUICK then 10 else nil) then
 					heldBuys += 1
 				end
 				task.wait(AGAIN)
@@ -458,18 +466,49 @@ function PhoneShop.build(page: Page, width: number): View
 		end
 	end
 
+	local section = box(page.scroll, 0, 0, width, 54, colors.white, { t = 1, name = "Business" })
+	UIKit.label({
+		Position = UDim2.fromOffset(4, 4),
+		Size = UDim2.fromOffset(width - 8, 30),
+		Text = STRINGS.business,
+		TextSize = 26,
+		TextWrapped = false,
+		bold = true,
+		Parent = section,
+	})
+	UIKit.label({
+		Position = UDim2.fromOffset(4, 31),
+		Size = UDim2.fromOffset(width - 8, 20),
+		Text = STRINGS.businessHint,
+		TextColor3 = colors.muted,
+		TextSize = 18,
+		TextWrapped = false,
+		Parent = section,
+	})
 	local bonusKey = ""
 	local function render(state: Types.State)
 		local before = page.scroll:FindFirstChild("CardLaptop") ~= nil
+		local business = Departments.rank(state) >= 2
+		local changed, firstBusiness = false, 1000
 		for order, item in Shop.items(state) do
 			items[item.id] = item
 			local card = cards[item.id]
 			if not card then
-				card = newCard(item, order + 1)
+				card = newCard(item, order * 2)
 				cards[item.id] = card
 			end
 			drawCard(card, item, state)
+			local upgrade = Economy.upgrade(item.id)
+			if upgrade and upgrade.rank then
+				-- an own part of the shop, from the first business upgrade on
+				firstBusiness = math.min(firstBusiness, order * 2)
+				if card.frame.Visible ~= business then
+					card.frame.Visible = business
+					changed = true
+				end
+			end
 		end
+		section.LayoutOrder, section.Visible = firstBusiness - 1, business
 		local factors = Shop.factors(state)
 		local perSecond = Game.income(state, workspace:GetServerTimeNow())
 		local key = UIKit.moneyShort(perSecond)
@@ -499,7 +538,7 @@ function PhoneShop.build(page: Page, width: number): View
 		end
 		-- the first laptop is a step of the story: nothing stands above it
 		local show = state.laptop > 0
-		if not before or summary.Visible ~= show then
+		if not before or changed or summary.Visible ~= show then
 			summary.Visible = show
 			page.refresh()
 		end

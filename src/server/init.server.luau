@@ -40,6 +40,19 @@ local function onJoin(player: Player)
 	end
 end
 
+-- The ground under the real town. Only when the town was imported once in Studio (docs: assets/surroundings/README.md).
+task.spawn(function()
+	local setup = game:GetService("ServerStorage"):FindFirstChild("StJohann")
+	if setup and workspace:FindFirstChild("StJohann") then
+		local ok, problem = pcall(function()
+			(require :: any)(setup:FindFirstChild("Setup")).terrain()
+		end)
+		if not ok then
+			warn("[eurofunk] terrain: " .. tostring(problem))
+		end
+	end
+end)
+
 Remotes.Action.OnServerEvent:Connect(Actions.handle)
 Players.PlayerAdded:Connect(onJoin)
 Players.PlayerRemoving:Connect(function(player)

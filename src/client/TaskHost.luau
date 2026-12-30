@@ -14,6 +14,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Departments = require(Shared:WaitForChild("Departments"))
+local Projects = require(Shared:WaitForChild("Projects"))
 local Economy = require(Shared:WaitForChild("Economy"))
 local Game = require(Shared:WaitForChild("Game"))
 local Types = require(Shared:WaitForChild("Types"))
@@ -30,6 +31,13 @@ local STRINGS = {
 	leave = "Leave",
 	level = "%s  ·  Level %d",
 	part = "%s  ·  Exam, part %d of %d",
+	partProject = "%s  ·  Project, part %d of %d",
+	sureProject = "Press Q again to leave the project",
+	paper = "A paper with your name on it",
+	paperInfo = "And a new rank. The frame is included.",
+	invoice = "One paid invoice",
+	invoiceInfo = "The first time also counts for your next rank.",
+	repeatInfo = "Again, because it was so nice. They pay every time.",
 	ready = "Get ready ...",
 	go = "Go!",
 	again = "Once more!",
@@ -61,6 +69,12 @@ local RESULTS = {
 	{ title = "Well done!", hint = "Solid work. The team nods. That is a lot of praise here." },
 	{ title = "Perfect!", hint = "Not one screw left over." },
 }
+local PROJECT_RESULTS = {
+	{ title = "Delivered!", hint = "The customer says it works. Leave before somebody looks behind it." },
+	{ title = "Well delivered!", hint = "The customer is happy and offers coffee. Not Spar." },
+	{ title = "Perfect project!", hint = "The customer asks if you want to stay for ever." },
+}
+local FINAL_RESULT = { title = "Bestanden!", hint = "Three people nod at the same time. That never happens." }
 local EXAM_RESULT = { title = "Still got it!", hint = "The exam is easier when nobody is nervous." }
 
 local FOV = 50
@@ -311,6 +325,10 @@ local function limits(s: Session): (number, number, number?)
 		return job.three, job.two, nil
 	end
 	return 0, 0, nil
+end
+-- A job for a customer, not the final exam.
+local function isProject(id: string): boolean
+	return Projects.get(id) ~= nil and id ~= Projects.FINAL
 end
 -- The level of all parts of an exam or project.
 local function examLevel(s: Session): number
@@ -864,7 +882,15 @@ local function startExam(s: Session)
 			6,
 			function()
 				closeCard(s)
-				s.header = newHeader(s, string.format(STRINGS.part, job.name, index, #exam.parts))
+				s.header = newHeader(
+					s,
+					string.format(
+						if isProject(s.id) then STRINGS.partProject else STRINGS.part,
+						job.name,
+						index,
+						#exam.parts
+					)
+				)
 				countdown(s, firstCount(), 0.5, function()
 					whenStarted(s, function(seed)
 						local before = s.mistakes
@@ -947,16 +973,25 @@ function TaskHost.brief(s: Session, line: string?)
 			local each = Departments.task(id) :: Departments.Task
 			table.insert(parts, { name = each.name, level = each.levels[examLevel(s)] })
 		end
+		local project = Projects.get(s.id)
+		local final = project ~= nil and project.id == Projects.FINAL
+		local again = project ~= nil and state.projects[project.id] ~= nil
 		s.card = Cards.exam(gui, {
-			department = s.dept.name,
+			level = examLevel(s),
+			project = if project then { icon = project.icon, final = final } else nil,
+			department = if project then project.customer else s.dept.name,
 			dept = s.dept.id,
 			name = exam.name,
 			story = exam.story,
 			parts = parts,
 			fail = exam.fail,
 			pay = Game.pays(state, exam.pay, 1, 3, nil),
-			tool = s.dept.tool.name,
-			info = s.dept.tool.info,
+			tool = if not project then s.dept.tool.name elseif final then STRINGS.paper else STRINGS.invoice,
+			info = if not project
+				then s.dept.tool.info
+				elseif again then STRINGS.repeatInfo
+				elseif final then STRINGS.paperInfo
+				else STRINGS.invoiceInfo,
 			passed = Departments.isPassed(state, s.dept.id),
 			refusal = refusal,
 		}, {
@@ -1081,7 +1116,11 @@ local function showResult(s: Session)
 			table.insert(news, { text = streak, icon = "career", tone = "plain" })
 		end
 		local have, all = Departments.stars(state, s.dept.id)
-		local words = if s.exam then EXAM_RESULT else RESULTS[done.stars] or RESULTS[1]
+		local words = if isProject(s.id)
+			then PROJECT_RESULTS[done.stars] or PROJECT_RESULTS[1]
+			elseif s.id == Projects.FINAL then FINAL_RESULT
+			elseif s.exam then EXAM_RESULT
+			else RESULTS[done.stars] or RESULTS[1]
 		local up = job and s.level < Departments.level(state, s.id)
 		s.card = Cards.result(gui, {
 			title = words.title,
@@ -1121,9 +1160,10 @@ function TaskHost.back()
 	if s.exam and s.onServer and (now == "playing" or now == "countdown" or now == "part") then
 		if os.clock() > s.sureUntil then
 			s.sureUntil = os.clock() + 3
-			flash(s, STRINGS.sure, Cards.GOLD)
+			local sure = if isProject(s.id) then STRINGS.sureProject else STRINGS.sure
+			flash(s, sure, Cards.GOLD)
 			if now == "part" and s.card then
-				s.card.line(STRINGS.sure, true)
+				s.card.line(sure, true)
 			end
 			return
 		end

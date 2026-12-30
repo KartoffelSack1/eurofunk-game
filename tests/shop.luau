@@ -122,6 +122,32 @@ check("the big office at the end", Shop.goalPlace(start) == "EF1Top")
 local lehrling = with({ step = "Done", chip = true, clockedIn = true, laptop = 1 })
 check("goal at work", Shop.goalPlace(lehrling) == (Departments.current(lehrling) :: any).place)
 
+-- career and company
+local ladder = Shop.ladder(start)
+check("the ladder ends at CEO", #ladder == 5 and ladder[5].here and ladder[4].done and not ladder[5].done)
+check("a beginner stands at the bottom", Shop.ladder(Game.new())[1].here)
+local beginner = table.clone(start)
+beginner.projects, beginner.passed = {}, table.clone(all)
+beginner.passed.Board = nil
+for i, folder in Shop.folders(beginner) do
+	check(
+		"only the final exam is open",
+		(folder.state == "new") == (i == 1) and (folder.reason == nil) == (i == 1)
+	)
+end
+for _, folder in Shop.folders(start) do
+	check("all projects are done", folder.state == "done" and folder.stars == 3)
+end
+local firm = table.clone(start)
+firm.upgrades, firm.sites, firm.legacy, firm.boostUntil = { Scripts = 10, Teams = 2, Academy = 3 }, 5, 40, 100
+local chain, base = Shop.income(firm, 50)
+check("the income chain", base == 130 and #chain == 5 and chain[2].text == "x1.75" and chain[4].text == "x3")
+check("the boost is in the chain", chain[5].on and not Shop.income(firm, 200)[5].on)
+check(
+	"long factors",
+	Shop.times(1346.2) == "x1,346" and Shop.times(123456) == "x123,456" and Shop.times(1.5) == "x1.5"
+)
+
 print(`shop: {checks - failed} of {checks} checks passed`)
 if failed > 0 then
 	require("@lune/process").exit(1)

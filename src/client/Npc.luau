@@ -70,7 +70,7 @@ type Look = {
 	trousers: Color3,
 	headset: boolean?,
 	staff: boolean?, -- wears the work jacket
-	prop: string?, -- cup | can | tablet | tester | laptop | labeler | tape
+	prop: string?, -- cup | can | tablet | tester | laptop | labeler | tape | calendar | calculator | ladle
 	radio: boolean?,
 	goblin: boolean?,
 	crown: boolean?, -- the goblin on his own floor: crown, royal cape, rune stones around him
@@ -89,6 +89,11 @@ type Look = {
 	goggles: boolean?, -- safety glasses pushed up into the hair
 	muffs: Color3?, -- ear defenders
 	screwdriver: boolean?, -- behind the ear
+	dress: boolean?, -- in the colour of the shirt, down to the knees
+	chain: boolean?, -- glasses hang on a chain
+	braces: Color3?,
+	bow: Color3?, -- bow tie
+	chef: boolean?, -- white hat and apron with the red mark
 }
 local LOOKS: { [string]: Look } = {
 	FrontDesk = {
@@ -328,6 +333,41 @@ local LOOKS: { [string]: Look } = {
 		prop = "tape",
 		scale = 0.97,
 	},
+	BoardLead = {
+		skin = hex("#EFC9AC"),
+		hair = hex("#CDD2D8"),
+		hairStyle = "pixie",
+		shirt = hex("#1F5C46"),
+		trousers = hex("#3A3436"),
+		dress = true,
+		chain = true,
+		prop = "calendar",
+		scale = 0.97,
+	},
+	BoardMate1 = {
+		skin = hex("#E3B48C"),
+		hair = hex("#5A3420"),
+		hairStyle = "short",
+		glasses = true,
+		shirt = hex("#EAF0F6"),
+		under = WHITE,
+		trousers = hex("#34425C"),
+		braces = RED,
+		bow = RED,
+		prop = "calculator",
+		scale = 1.02,
+	},
+	BoardMate2 = {
+		skin = hex("#D9A277"),
+		hair = hex("#2A1B15"),
+		hairStyle = "bald",
+		shirt = hex("#F1F2F4"),
+		under = RED,
+		trousers = hex("#59646B"),
+		chef = true,
+		prop = "ladle",
+		scale = 1.06,
+	},
 	-- background colleagues, without a name tag
 	Desk1 = {
 		skin = hex("#F0C8A8"),
@@ -565,6 +605,81 @@ local LOOKS: { [string]: Look } = {
 		under = WHITE,
 		trousers = hex("#2B3038"),
 	},
+	Desk41 = {
+		skin = hex("#E3B48C"),
+		hair = hex("#3A2A20"),
+		hairStyle = "short",
+		shirt = SOFTSHELL,
+		under = RED,
+		trousers = hex("#34425C"),
+		staff = true,
+	},
+	Desk42 = {
+		skin = hex("#F2CFB2"),
+		hair = hex("#A23B22"),
+		hairStyle = "ponytail",
+		shirt = hex("#E0A32E"),
+		under = WHITE,
+		trousers = hex("#2B3038"),
+	},
+	Desk43 = {
+		skin = hex("#6E4934"),
+		hair = hex("#17120F"),
+		hairStyle = "curly",
+		glasses = true,
+		shirt = hex("#2C7A78"),
+		under = WHITE,
+		trousers = hex("#3C424B"),
+	},
+	Desk44 = {
+		skin = hex("#EBC09A"),
+		hair = hex("#8C9097"),
+		hairStyle = "bald",
+		beard = true,
+		shirt = hex("#DDE3EA"),
+		trousers = hex("#22406B"),
+		overall = hex("#22406B"),
+	},
+	Desk45 = {
+		skin = hex("#C98E63"),
+		hair = hex("#241915"),
+		hairStyle = "long",
+		shirt = hex("#8C3B4A"),
+		under = WHITE,
+		trousers = hex("#34425C"),
+	},
+	Desk46 = {
+		skin = hex("#F1CBAB"),
+		hair = hex("#D8AE62"),
+		hairStyle = "spiky",
+		shirt = hex("#4F6B5C"),
+		trousers = hex("#3C424B"),
+		hood = true,
+		headset = true,
+	},
+	Walk13 = {
+		skin = hex("#F0C8A8"),
+		hair = hex("#4A2F1E"),
+		hairStyle = "bun",
+		glasses = true,
+		shirt = hex("#34425C"),
+		trousers = hex("#3A3436"),
+		dress = true,
+		prop = "tablet",
+		scale = 0.97,
+	},
+	Walk14 = {
+		skin = hex("#8F5F41"),
+		hair = hex("#1A1412"),
+		hairStyle = "short",
+		beard = true,
+		shirt = SOFTSHELL,
+		under = WHITE,
+		trousers = hex("#4A515C"),
+		staff = true,
+		prop = "cup",
+		scale = 1.03,
+	},
 	Walk9 = {
 		skin = hex("#E3B48C"),
 		hair = hex("#3A2A20"),
@@ -643,10 +758,18 @@ local LOOKS: { [string]: Look } = {
 }
 
 -- The first desk look of a floor; the next desks take the following numbers until one is missing.
-local DESKS: { [string]: number } = { EF1 = 1, EF2Top = 4, EF1First = 8, EF8First = 21, EF2Ground = 31 }
+local DESKS: { [string]: number } =
+	{ EF1 = 1, EF2Top = 4, EF1First = 8, EF8First = 21, EF2Ground = 31, EF1Top = 41 }
 
 -- Things that are held and looked at in the same way
-local SAME_HOLD: { [string]: string } = { can = "cup", labeler = "tester", tape = "tester" }
+local SAME_HOLD: { [string]: string } = {
+	can = "cup",
+	labeler = "tester",
+	tape = "tester",
+	calculator = "tester",
+	ladle = "cup",
+	calendar = "laptop",
+}
 
 -- A lead or mate without an own look in the list gets one of these.
 local SPARE_LOOKS = { "Walk5", "Desk2", "Walk6", "Walk1" }
@@ -663,6 +786,8 @@ local WALKS: { Way } = {
 	{ id = "Walk10", place = "EF8First", points = { Vector2.new(1.4, 14.95), Vector2.new(11.5, 14.95) } },
 	{ id = "Walk11", place = "EF2Ground", points = { Vector2.new(3.8, 10.8), Vector2.new(3.8, 20.5) } },
 	{ id = "Walk12", place = "EF2Ground", points = { Vector2.new(-15.8, 13.7), Vector2.new(-4.4, 13.7) } },
+	{ id = "Walk13", place = "EF1Top", points = { Vector2.new(-22.5, 4.35), Vector2.new(23, 4.35) } },
+	{ id = "Walk14", place = "EF1Top", points = { Vector2.new(-17.5, 7.4), Vector2.new(-17.5, 18) } },
 	{ id = "Walk1", points = { Vector2.new(9, 2), Vector2.new(33, 2) } },
 	{ id = "Walk2", points = { Vector2.new(19.4, -6.4), Vector2.new(9.4, -6.4) } },
 	{ id = "Walk3", points = { Vector2.new(37.5, -4.2), Vector2.new(37.5, 1.5) } },
@@ -1606,6 +1731,162 @@ local function tablet(forearm: Part, k: number)
 	end
 end
 
+-- A big calendar of the whole company under the left arm, with too many coloured tabs.
+local function calendar(torso: Part, k: number)
+	local hold = at3(-1.02 * k, 0.28 * k, -0.12 * k) * CFrame.Angles(0.12, 0, -0.1)
+	box(torso, "Calendar", V(0.2, 0.92, 1.3) * k, hold, hex("#8C2437"))
+	box(torso, "CalendarPages", V(0.15, 0.86, 1.32) * k, hold * at3(0.005 * k, 0.05 * k, 0), WHITE)
+	box(torso, "CalendarLabel", V(0.21, 0.3, 0.62) * k, hold * at3(0, 0.12 * k, 0), WHITE)
+	box(torso, "CalendarLine", V(0.22, 0.06, 0.44) * k, hold * at3(0, 0.17 * k, 0), DARK)
+	for index, tone in { hex("#F5C542"), hex("#2FA36B"), hex("#4FB6FF"), RED } do
+		box(
+			torso,
+			"CalendarTab",
+			V(0.05, 0.12, 0.14) * k,
+			hold * at3((index % 2) * 0.05 * k, 0.5 * k, (-0.62 + index * 0.24) * k),
+			tone
+		)
+	end
+end
+
+local function calculator(forearm: Part, k: number)
+	local hold = at3(0.03 * k, -1.16 * k, -0.2 * k) * CFrame.Angles(-1.0, 0, 0)
+	box(forearm, "Calculator", V(0.42, 0.62, 0.1) * k, hold, hex("#2B3038"))
+	local screen =
+		box(forearm, "CalculatorScreen", V(0.34, 0.14, 0.11) * k, hold * at3(0, 0.2 * k, 0), hex("#BFF5D8"))
+	screen.Material = Enum.Material.Neon
+	for index = 0, 8 do
+		box(
+			forearm,
+			"CalculatorKey",
+			V(0.08, 0.07, 0.12) * k,
+			hold * at3((index % 3 - 1) * 0.12 * k, (0.04 - index // 3 * 0.12) * k, 0),
+			if index == 8 then RED else WHITE
+		)
+	end
+end
+
+local function ladle(forearm: Part, k: number)
+	local hold = at3(0, -1.0 * k, -0.08 * k) * CFrame.Angles(-1.35, 0, 0)
+	local metal = {
+		rod(forearm, "LadleHandle", 0.08 * k, 1.1 * k, hold * at3(0, 0.4 * k, 0), STEEL),
+		egg(forearm, "Ladle", V(0.42, 0.3, 0.42) * k, hold * at3(0, 0.98 * k, -0.14 * k), STEEL),
+	}
+	for _, part in metal do
+		part.Material = Enum.Material.Metal
+	end
+	rod(forearm, "LadleGrip", 0.12 * k, 0.3 * k, hold * at3(0, -0.12 * k, 0), RED)
+end
+
+-- The skirt hangs on the hips, so it does not follow the legs: only for people who stand or walk slowly.
+local function dress(root: Part, torso: Part, k: number, color: Color3)
+	for step, size in { V(1.62, 0.5, 0.98), V(1.8, 0.5, 1.1), V(1.96, 0.5, 1.22), V(2.08, 0.4, 1.32) } do
+		trunk(root, "Skirt", size * k, at3(0, (0.1 - (step - 1) * 0.42) * k, 0), color, Enum.Material.Fabric)
+	end
+	trunk(root, "Hem", V(2.1, 0.07, 1.34) * k, at3(0, -1.36 * k, 0), color:Lerp(DARK, 0.3))
+	trunk(torso, "Sash", V(1.8, 0.2, 0.88) * k, at3(0, 0.12 * k, 0), color:Lerp(DARK, 0.35))
+	for index = -3, 3 do -- a round collar
+		ball(
+			torso,
+			"Collar",
+			0.2 * k,
+			at3(math.sin(index * 0.42) * 0.36 * k, 1.52 * k, -math.cos(index * 0.42) * 0.36 * k),
+			WHITE
+		)
+	end
+	box(torso, "Brooch", V(0.15, 0.15, 0.05) * k, at3(0.42 * k, 1.24 * k, -0.45 * k), RED)
+	box(torso, "BroochHole", V(0.07, 0.07, 0.06) * k, at3(0.42 * k, 1.24 * k, -0.45 * k), WHITE)
+end
+
+local function glassesOnChain(torso: Part, k: number)
+	for _, side in { -1, 1 } do
+		local from, low = V(side * 0.32, 1.56, -0.3) * k, V(side * 0.2, 0.98, -0.5) * k
+		strap(torso, "Chain", 0.035 * k, from, low, GOLD)
+		rod(
+			torso,
+			"Lens",
+			0.27 * k,
+			0.03 * k,
+			at3(side * 0.16 * k, 0.86 * k, -0.52 * k) * CFrame.Angles(math.pi / 2, 0, 0),
+			GOLD
+		)
+		rod(
+			torso,
+			"Lens",
+			0.2 * k,
+			0.04 * k,
+			at3(side * 0.16 * k, 0.86 * k, -0.52 * k) * CFrame.Angles(math.pi / 2, 0, 0),
+			hex("#CFE8F0")
+		)
+	end
+end
+
+local function braces(torso: Part, k: number, color: Color3)
+	for _, side in { -1, 1 } do
+		box(torso, "Brace", V(0.13, 1.3, 0.05) * k, at3(side * 0.42 * k, 0.6 * k, -0.445 * k), color)
+		strap(
+			torso,
+			"Brace",
+			0.12 * k,
+			V(side * 0.42, 1.24, -0.45) * k,
+			V(side * 0.36, 1.58, -0.12) * k,
+			color
+		)
+		box(torso, "Clip", V(0.16, 0.12, 0.07) * k, at3(side * 0.42 * k, 0.04 * k, -0.45 * k), GOLD)
+		box(torso, "Brace", V(0.13, 1.5, 0.05) * k, at3(side * 0.3 * k, 0.75 * k, 0.45 * k), color)
+	end
+end
+
+local function bowTie(torso: Part, k: number, color: Color3)
+	for _, side in { -1, 1 } do
+		egg(
+			torso,
+			"Bow",
+			V(0.32, 0.22, 0.12) * k,
+			at3(side * 0.16 * k, 1.47 * k, -0.47 * k) * CFrame.Angles(0, 0, side * 0.25),
+			color
+		)
+	end
+	ball(torso, "BowKnot", 0.13 * k, at3(0, 1.47 * k, -0.5 * k), color:Lerp(DARK, 0.3))
+end
+
+local function chefClothes(torso: Part, head: Part, k: number)
+	local cream, fabric = hex("#FBFAF6"), Enum.Material.Fabric
+	box(torso, "Apron", V(1.2, 1.1, 0.07) * k, at3(0, 0.62 * k, -0.47 * k), cream).Material = fabric
+	box(torso, "Apron", V(1.5, 1.0, 0.06) * k, at3(0, -0.42 * k, -0.53 * k) * CFrame.Angles(0.1, 0, 0), cream).Material =
+		fabric
+	trunk(torso, "ApronBelt", V(1.82, 0.12, 0.92) * k, at3(0, 0.1 * k, 0), RED)
+	box(torso, "Mark", V(0.44, 0.44, 0.04) * k, at3(0, 0.72 * k, -0.5 * k), RED)
+	box(torso, "Mark", V(0.2, 0.2, 0.05) * k, at3(0, 0.72 * k, -0.505 * k), cream)
+	box(torso, "Towel", V(0.34, 0.66, 0.06) * k, at3(0.52 * k, -0.24 * k, -0.6 * k), RED).Material = fabric
+	for _, side in { -1, 1 } do
+		strap(
+			torso,
+			"ApronStrap",
+			0.09 * k,
+			V(side * 0.5, 1.12, -0.46) * k,
+			V(side * 0.3, 1.6, -0.2) * k,
+			cream:Lerp(DARK, 0.1)
+		)
+	end
+	-- the hat: a band and five clouds
+	rod(head, "HatBand", 1.24 * k, 0.46 * k, at3(0, 0.68 * k, 0.08 * k), WHITE)
+	for index = 0, 4 do
+		local turn = index * math.pi * 0.4
+		ball(
+			head,
+			"HatCloud",
+			0.78 * k,
+			at3(math.sin(turn) * 0.38 * k, 1.1 * k, (math.cos(turn) * 0.38 + 0.08) * k),
+			if index % 2 == 0 then WHITE else hex("#E9EBEE")
+		)
+	end
+	ball(head, "HatCloud", 0.86 * k, at3(0, 1.26 * k, 0.08 * k), WHITE)
+	-- the biggest smile of the company
+	egg(head, "Grin", V(0.44, 0.2, 0.1) * k, at3(0, -0.27 * k, -0.53 * k), hex("#5A2A25"))
+	egg(head, "Teeth", V(0.36, 0.1, 0.1) * k, at3(0, -0.245 * k, -0.545 * k), WHITE)
+end
+
 local function nameTag(head: Part, role: string)
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "Role"
@@ -1996,7 +2277,9 @@ local function build(id: string, look: Look, home: CFrame, mode: string): Person
 			end
 		end
 		rod(torso, "Shirt", 0.6 * k, 0.2 * k, at3(0, 1.56 * k, -0.02 * k), look.under or WHITE)
-		if look.hood then
+		if look.dress then
+			dress(root, torso, k, look.shirt)
+		elseif look.hood then
 			hoodie(torso, k, look.shirt)
 		elseif look.vest then
 			waistcoat(torso, k, look.vest, look.shirt)
@@ -2023,8 +2306,19 @@ local function build(id: string, look: Look, home: CFrame, mode: string): Person
 			overall(torso, k, look.overall)
 		elseif look.apron then
 			apron(torso, k, look.apron)
-		else
+		elseif look.chef then
+			chefClothes(torso, head, k)
+		elseif not look.chain then
 			lanyard(torso, k)
+		end
+		if look.chain then
+			glassesOnChain(torso, k)
+		end
+		if look.braces then
+			braces(torso, k, look.braces)
+		end
+		if look.bow then
+			bowTie(torso, k, look.bow)
 		end
 		if look.scarf then
 			scarf(torso, k, look.scarf)
@@ -2069,6 +2363,12 @@ local function build(id: string, look: Look, home: CFrame, mode: string): Person
 			tape(joints.ForeR.motor.Part1 :: Part, k)
 		elseif look.prop == "laptop" then
 			laptop(torso, k)
+		elseif look.prop == "calendar" then
+			calendar(torso, k)
+		elseif look.prop == "calculator" then
+			calculator(joints.ForeR.motor.Part1 :: Part, k)
+		elseif look.prop == "ladle" then
+			ladle(joints.ForeR.motor.Part1 :: Part, k)
 		elseif look.prop == "tablet" then
 			tablet(joints.ForeL.motor.Part1 :: Part, k)
 		end

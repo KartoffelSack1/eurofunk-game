@@ -6,7 +6,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UIKit = require(script.Parent.UIKit)
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Departments = require(Shared:WaitForChild("Departments"))
+local Company = require(Shared:WaitForChild("Company"))
 local Economy = require(Shared:WaitForChild("Economy"))
+local Game = require(Shared:WaitForChild("Game"))
 local Places = require(Shared:WaitForChild("Places"))
 local Shop = require(Shared:WaitForChild("Shop"))
 local Types = require(Shared:WaitForChild("Types"))
@@ -28,10 +30,24 @@ local STRINGS = {
 	meet = "Talk to the %s first.",
 	next = "Next: %s",
 	nextHint = "Opens after the exam.",
-	later = "Next: another department",
-	laterHint = "Your new desk is still in the lift.",
-	all = "All exams passed",
-	allHint = "Play for stars. More desks are on the way.",
+	later = "Then: the final exam",
+	laterHint = "Lehrabschlussprüfung, on the top floor.",
+	ladder = "Your career",
+	doneRank = "Done",
+	table_ = "Project table, top floor of EF1",
+	projects = "Projects as %s",
+	finalExam = "The final exam",
+	notYet = "new",
+	company = "Your company",
+	places = "Places in the world",
+	nextPlace = "Next: %s",
+	nextNow = "Next: %s. You have the money!",
+	worldFull = "The world is full. Even the Moon.",
+	earns = "Earns",
+	legacy = "Legacy",
+	cap = "Handover: +%d legacy now",
+	capLater = "Earned: %s of %s",
+	apprenticeship = "Apprenticeship",
 }
 local GAP = 8
 local hex = Color3.fromHex
@@ -52,6 +68,24 @@ local function keyOf(state: Types.State): string
 		for _, job in dept.tasks do
 			local record = state.tasks[job.id]
 			table.insert(parts, if record then record.level * 10 + record.stars else 0)
+		end
+	end
+	if Departments.allPassed(state) then
+		local ladder = Shop.ladder(state)
+		for _, rung in ladder do
+			table.insert(parts, rung.have)
+		end
+		for _, folder in Shop.folders(state) do
+			table.insert(parts, folder.stars)
+		end
+		if ladder[5].here then
+			-- the numbers of the company, as they are shown
+			table.insert(parts, UIKit.moneyShort(Game.income(state)))
+			table.insert(parts, (Game.handover(state)))
+			table.insert(parts, UIKit.moneyShort(state.runEarned))
+			local _, cost = Game.nextSite(state)
+			table.insert(parts, cost ~= nil and state.money >= cost)
+			table.insert(parts, state.legacy)
 		end
 	end
 	for i, part in parts do
@@ -336,6 +370,191 @@ function PhoneCareer.build(page: Page, width: number): (state: Types.State, visi
 		label(row, 54, 30, width - 60, 22, hint, { TextColor3 = colors.grey, TextSize = 18 })
 	end
 
+	-- After the six departments ------------------------------------------------------------------
+	local function drawLadder(state: Types.State)
+		local rungs = Shop.ladder(state)
+		local card = add("Ladder", 44 + #rungs * 44, colors.raised)
+		label(card, 16, 8, width - 32, 28, STRINGS.ladder, { TextSize = 23, bold = true })
+		for i, rung in rungs do
+			local y = 42 + (i - 1) * 44
+			if i < #rungs then
+				box(card, 33, y + 18, 2, 44, if rung.done then colors.green else colors.line, {})
+			end
+			local sign = box(
+				card,
+				34,
+				y + 18,
+				30,
+				30,
+				if rung.here then colors.red elseif rung.done then colors.green else colors.cardSoft,
+				{ c = true, rr = 0.5, z = 2 }
+			)
+			UIKit.icon(if rung.done then "check" else rung.icon, {
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.fromScale(0.5, 0.5),
+				Size = UDim2.fromOffset(15, 15),
+				color = if rung.done then colors.ink elseif rung.here then colors.white else colors.grey,
+				Parent = sign,
+			})
+			label(card, 58, y + 4, 180, 28, rung.name, {
+				TextSize = if rung.here then 22 else 20,
+				TextColor3 = if rung.here or rung.done then colors.white else colors.muted,
+				bold = true,
+			})
+			label(
+				card,
+				width - 146,
+				y + 4,
+				130,
+				28,
+				if rung.done then STRINGS.doneRank else rung.hint,
+				right({
+					TextSize = 18,
+					TextColor3 = if rung.here
+						then colors.yellow
+						elseif rung.done then colors.green
+						else colors.grey,
+				})
+			)
+		end
+	end
+
+	local function drawProjects(state: Types.State, rank: number)
+		local list: { Shop.Folder } = {}
+		for _, folder in Shop.folders(state) do
+			if folder.project.tier == math.min(rank, 2) then
+				table.insert(list, folder)
+			end
+		end
+		local card = add("Projects", 72 + #list * 58, colors.raised)
+		label(
+			card,
+			16,
+			8,
+			width - 32,
+			28,
+			if rank == 0
+				then STRINGS.finalExam
+				else string.format(STRINGS.projects, Departments.ranks[math.min(rank, 2) + 1]),
+			{ TextSize = 22, bold = true }
+		)
+		label(card, 16, 35, width - 32, 22, STRINGS.table_, { TextSize = 18, TextColor3 = colors.muted })
+		for i, folder in list do
+			local row = box(card, 8, 66 + (i - 1) * 58, width - 16, 52, colors.card, {
+				r = 13,
+				name = folder.project.id,
+			})
+			UIKit.icon(folder.project.icon, {
+				Position = UDim2.fromOffset(14, 15),
+				Size = UDim2.fromOffset(22, 22),
+				color = if folder.stars > 0 then colors.green else colors.white,
+				Parent = row,
+			})
+			label(row, 50, 3, width - 150, 26, folder.project.customer, {
+				TextSize = 19,
+				TextTruncate = Enum.TextTruncate.AtEnd,
+				bold = true,
+			})
+			label(row, 50, 27, 180, 22, "+" .. UIKit.moneyShort(folder.pays), {
+				TextSize = 18,
+				TextColor3 = colors.yellow,
+			})
+			stars(row, width - 26, 15, folder.stars)
+		end
+	end
+
+	local function drawCompany(state: Types.State)
+		local card = add("Company", 262, hex("#5C0A20"))
+		label(card, 16, 8, 200, 30, STRINGS.company, { TextSize = 24, bold = true })
+		for i, cell in
+			{
+				{ STRINGS.earns, UIKit.moneyShort(Game.income(state)) .. "/s", colors.green },
+				{ STRINGS.legacy, Shop.times(1 + Company.LEGACY_EACH * state.legacy), hex("#F2CF7A") },
+			}
+		do
+			local wide = (width - 24) / 2
+			local at = box(card, 8 + (i - 1) * (wide + 8), 44, wide, 62, colors.black, { r = 13, t = 0.6 })
+			label(at, 12, 6, wide - 20, 22, cell[1] :: string, { TextSize = 18, TextColor3 = colors.muted })
+			label(at, 12, 28, wide - 16, 28, cell[2] :: string, {
+				TextSize = 23,
+				TextColor3 = cell[3],
+				bold = true,
+			})
+		end
+		label(card, 16, 114, 220, 24, STRINGS.places, { TextSize = 19 })
+		label(
+			card,
+			width - 116,
+			114,
+			100,
+			24,
+			`{state.sites} / {#Company.sites}`,
+			right({ TextSize = 20, bold = true })
+		)
+		local step = (width - 32 + 3) / #Company.sites
+		for i = 1, #Company.sites do
+			box(
+				card,
+				16 + (i - 1) * step,
+				142,
+				step - 3,
+				10,
+				if i <= state.sites then colors.red else colors.black,
+				{
+					r = 3,
+					t = if i <= state.sites then 0 else 0.5,
+				}
+			)
+		end
+		local site, cost = Game.nextSite(state)
+		label(
+			card,
+			16,
+			160,
+			width - 32,
+			24,
+			if not site or not cost
+				then STRINGS.worldFull
+				elseif state.money >= cost then string.format(STRINGS.nextNow, site.town)
+				else string.format(STRINGS.nextPlace, `{site.town}, {UIKit.moneyShort(cost)}`),
+			{ TextSize = 18, TextColor3 = hex("#EBC3CC"), TextTruncate = Enum.TextTruncate.AtEnd }
+		)
+		local strip = box(card, 8, 196, width - 16, 58, colors.black, { r = 13, t = 0.6 })
+		UIKit.icon("cap", {
+			Position = UDim2.fromOffset(14, 16),
+			Size = UDim2.fromOffset(26, 26),
+			color = hex("#F2CF7A"),
+			Parent = strip,
+		})
+		local points = Game.handover(state)
+		local need = Company.earnedFor(Company.LEGACY_LEAST)
+		local ready = points >= Company.LEGACY_LEAST
+		label(
+			strip,
+			52,
+			if ready then 14 else 6,
+			width - 80,
+			30,
+			if ready
+				then string.format(STRINGS.cap, points)
+				else string.format(
+					STRINGS.capLater,
+					UIKit.moneyShort(state.runEarned),
+					UIKit.moneyShort(need)
+				),
+			{ TextSize = if ready then 20 else 18, bold = ready }
+		)
+		if not ready then
+			UIKit.bar({
+				BackgroundColor3 = colors.black,
+				Position = UDim2.fromOffset(52, 40),
+				Size = UDim2.fromOffset(width - 90, 6),
+				color = hex("#F2CF7A"),
+				Parent = strip,
+			}, state.runEarned / need)
+		end
+	end
+
 	local drawn = ""
 	return function(state, visible)
 		if not visible then
@@ -353,19 +572,31 @@ function PhoneCareer.build(page: Page, width: number): (state: Types.State, visi
 		order = 0
 		drawToday(state)
 		local current = Departments.current(state)
+		local grown = Departments.allPassed(state)
+		if grown then
+			local rank = Departments.rank(state)
+			if rank >= 4 then
+				drawCompany(state)
+			end
+			drawLadder(state)
+			if rank == 3 and current then
+				drawCurrent(state, current)
+			end
+			drawProjects(state, rank)
+		end
 		for _, dept in Departments.list do
-			if Departments.isPassed(state, dept.id) then
+			if grown and current and current.id == dept.id then
+				continue
+			elseif Departments.isPassed(state, dept.id) then
 				drawPassed(state, dept)
 			elseif current and current.id == dept.id then
 				drawCurrent(state, dept)
-			else
+			elseif dept.id ~= Departments.EXTRA then
 				drawClosed(string.format(STRINGS.next, dept.name), STRINGS.nextHint, false, "lock")
 			end
 		end
-		if current then
+		if not grown then
 			drawClosed(STRINGS.later, STRINGS.laterHint, true, "lock")
-		else
-			drawClosed(STRINGS.all, STRINGS.allHint, true, "star")
 		end
 		page.refresh()
 	end

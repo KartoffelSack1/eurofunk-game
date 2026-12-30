@@ -4,6 +4,7 @@
 --   Store.subscribe(fn(state, effects)) -> off  fn also runs once right after subscribing, with the
 --                                               current state and {} so a new screen can draw itself
 --   Store.send({ type = "AcceptTrip" })
+--   Store.early                               effects that came with the very first state, before any screen was there
 --   Store.waitForState(seconds) -> State?
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Types = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Types"))
@@ -13,6 +14,7 @@ type Effect = Types.Effect
 type Listener = (state: State, effects: { Effect }) -> ()
 
 local Store = {}
+Store.early = {} :: { Effect }
 
 local current: State? = nil
 local listeners: { Listener } = {}
@@ -24,8 +26,12 @@ local function receive(state: any, effects: any)
 		warn("[eurofunk] Store: the server sent something that is not a state")
 		return
 	end
+	local first = current == nil
 	current = state
 	local list: { Effect } = if type(effects) == "table" then effects else {}
+	if first then
+		Store.early = list
+	end
 	for _, fn in table.clone(listeners) do
 		task.spawn(fn, state, list)
 	end

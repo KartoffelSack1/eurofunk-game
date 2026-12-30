@@ -48,4 +48,16 @@ return function(api: any)
 			api.run(0.5)
 		end
 	end)
+	api.group({ "dialog-boardlead", "dialog-boardmate1", "dialog-boardmate2" }, function()
+		for _, id in { "BoardLead", "BoardMate1", "BoardMate2" } do
+			api.career({ met = if id == "BoardLead" then {} else { Board = true } })
+			api.fire("Dialog", id)
+			api.run(4)
+			api.save("dialog-" .. string.lower(id), "ef1-comsol")
+			for _ = 1, 12 do
+				api.me:key("E")
+			end
+			api.run(0.5)
+		end
+	end)
 end

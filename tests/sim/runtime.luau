@@ -1449,9 +1449,16 @@ do
 			return
 		end
 		local back = from:Inverse()
+		-- like Roblox: the offsets are remembered, so a model that turns for hours does not fall apart
+		local known = o._props._offsets or setmetatable({}, { __mode = "k" })
+		o._props._offsets = known
 		for _, d in descendants(o) do
 			if d._class.chain.BasePart then
-				moveCFrame(d, target * (back * read(d, "CFrame")))
+				local now, old = read(d, "CFrame"), known[d]
+				local offset = if old and old.at == now and old.from == from then old.offset else back * now
+				local goal = target * offset
+				moveCFrame(d, goal)
+				known[d] = { offset = offset, at = read(d, "CFrame"), from = target }
 			end
 		end
 		o._props._pivot = target
@@ -2732,6 +2739,15 @@ do
 	end
 	function U.GetStringForKeyCode(_, key)
 		return key.Name
+	end
+	-- X, Y in pixels of the whole window (with the top bar), Z = studs in front of the camera
+	local C = group(methods, "Camera")
+	function C.WorldToViewportPoint(o, point)
+		local at = read(o, "CFrame"):PointToObjectSpace(point)
+		local view, depth = read(o, "ViewportSize"), -at.Z
+		local scale = view.Y / 2 / math.tan(math.rad(read(o, "FieldOfView")) / 2) / math.max(depth, 1e-3)
+		local x, y = view.X / 2 + at.X * scale, view.Y / 2 - at.Y * scale
+		return V3.new(x, y, depth), depth > 0 and x >= 0 and y >= 0 and x <= view.X and y <= view.Y
 	end
 	local G = group(methods, "GuiService")
 	function G.GetGuiInset(o)

@@ -12,6 +12,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Economy = require(Shared:WaitForChild("Economy"))
 local Departments = require(Shared:WaitForChild("Departments"))
 local Game = require(Shared:WaitForChild("Game"))
+local Projects = require(Shared:WaitForChild("Projects"))
 local Steps = require(Shared:WaitForChild("Steps"))
 local Text = require(Shared:WaitForChild("Text"))
 local Types = require(Shared:WaitForChild("Types"))
@@ -82,6 +83,10 @@ local function atStep(step: string): (State) -> boolean
 	end
 end
 
+local function onTop(state: State): boolean
+	return state.place == "EF1Top" and state.trip == nil
+end
+
 local USEFUL: { [string]: (State) -> boolean } = {
 	["Talk:FrontDesk"] = atStep("MeetFrontDesk"),
 	["Talk:ComSolLead"] = atStep("GoComSol"),
@@ -113,6 +118,9 @@ local USEFUL: { [string]: (State) -> boolean } = {
 		return state.place == "EF1"
 			and (state.step == "ClockIn" or state.step == "ClockOut" or state.step == "Done")
 	end,
+	Projects = onTop,
+	Globe = onTop,
+	Handover = onTop,
 }
 
 -- Prompts that stand close to another one get their own key; with the same key only one would show.
@@ -120,17 +128,39 @@ local KEYS: { [string]: { Enum.KeyCode } } = {
 	AcceptTrip = { Enum.KeyCode.T, Enum.KeyCode.DPadUp }, -- next to the workbench
 	LockLaptop = { Enum.KeyCode.L, Enum.KeyCode.ButtonB },
 }
+local function isCeo(state: State): boolean
+	return Departments.rank(state) >= 4
+end
 -- Prompts whose text depends on the state.
 local WORDS: { [string]: (State) -> string } = {
 	TimeClock = function(state)
 		return if state.clockedIn then Text.prompts.ClockOut else Text.prompts.ClockIn
 	end,
+	Globe = function(state)
+		return if isCeo(state) then Text.prompts.Globe else Text.prompts.GlobeLocked
+	end,
+	Handover = function(state)
+		return if isCeo(state) then Text.prompts.Handover else Text.prompts.HandoverLocked
+	end,
+	["Task:ExamFinal"] = function(state)
+		return if state.projects.ExamFinal then Text.prompts.ExamAgain else Text.prompts["Task:ExamFinal"]
+	end,
 }
 local SIDE_KEYS = { Enum.KeyCode.F, Enum.KeyCode.ButtonY } -- small talk and locked doors
 
 local useTimeClock: () -> ()
+local forCeo: (anchor: Instance, event: string, note: string) -> ()
 
-local RUN: { [string]: () -> () } = {
+local RUN: { [string]: (anchor: Instance) -> () } = {
+	Projects = function()
+		Bus.fire("OpenProjects")
+	end,
+	Globe = function(anchor)
+		forCeo(anchor, "OpenGlobe", "Globe")
+	end,
+	Handover = function(anchor)
+		forCeo(anchor, "OpenHandover", "Handover")
+	end,
 	TimeClock = function()
 		useTimeClock()
 	end,
@@ -226,6 +256,9 @@ local function learnAction(action: string)
 	elseif task_ and Departments.of(task_) then
 		local dept = Departments.of(task_) :: Departments.Department
 		USEFUL[action] = function(state)
+			if Projects.get(task_) then
+				return state.place == dept.place and Departments.projectOpen(state, task_)
+			end
 			return state.place == dept.place
 				and Departments.isOpen(state, dept.id)
 				and state.met[dept.id] == true
@@ -272,7 +305,7 @@ local function addInteract(anchor: Instance)
 		if npc then
 			Bus.fire("Dialog", npc)
 		else
-			RUN[action]()
+			RUN[action](anchor)
 		end
 	end)
 	prompts[anchor].words = WORDS[action]
@@ -340,6 +373,17 @@ local function showNote(owner: Instance, text: string)
 			assert(gui).Enabled = false
 		end
 	end)
+end
+
+-- The things of the big office: before the last rank they only have something to say.
+function forCeo(anchor, event, note)
+	local state = Store.get()
+	if state and isCeo(state) then
+		Bus.fire(event)
+	else
+		showNote(anchor, (Text.topFloor :: any)[note] :: string)
+		Bus.fire("Sound", "locked")
+	end
 end
 
 local noteTurns: { [any]: number } = {}

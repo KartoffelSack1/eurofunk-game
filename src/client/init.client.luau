@@ -11,14 +11,30 @@ local MODULES = {
 	"Result",
 	"Waypoints",
 	"Atmosphere",
+	"Surroundings",
 	"World",
 	"Dialog",
 	"DeskFit",
 	"Trip",
 	"TaskHost",
 	"Lift",
+	"ProjectTable",
+	"Globe",
+	"Handover",
+	"Moments",
 }
-local HELPERS = { "Npc", "Cutscene", "BuildDesk", "ServerRack", "Devices", "TestCall", "TaskCards" } -- used by the modules above
+local HELPERS = {
+	"Npc",
+	"Cutscene",
+	"BuildDesk",
+	"ServerRack",
+	"Devices",
+	"TestCall",
+	"TaskCards",
+	"FullScreen",
+	"Figure",
+	"GlobeKit",
+} -- used by the modules above
 local SLOW = 10 -- seconds before a module that is still starting is reported and passed over
 local WAITING_TEXT = "Connecting to eurofunk ..."
 

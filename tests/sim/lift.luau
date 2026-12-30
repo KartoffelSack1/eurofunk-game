@@ -112,7 +112,7 @@ free("after Q")
 fire("OpenLift")
 Sim.run(0.6)
 local from = Sim.now
-me:click(me:button("Lift", "Floor4"), "floor 4") -- the top floor of EF2 is the fourth in Places.list
+me:click(me:button("Lift", "Floor5"), "floor 5") -- the top floor of EF2 is the fifth in Places.list
 me:untilTrue("the ride ends", 6, function()
 	return not shown("Lift")
 end)

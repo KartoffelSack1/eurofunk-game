@@ -83,12 +83,20 @@ local PROMPTS = {
 	"ClockIn",
 	"ClockOut",
 	"Locked",
+	"Projects",
+	"Globe",
+	"GlobeLocked",
+	"Handover",
+	"HandoverLocked",
+	"Task:ExamFinal",
+	"ExamAgain",
 }
 local NPCS = { "FrontDesk", "ComSolLead", "Colleague1", "Colleague2", "GoblinHero", "Dispatcher" }
 local PARTS = { "Frame", "RackBody", "Backbone", "Top", "Touchscreen", "Monitors", "LightBar" }
 local CABLES = { "Uplink", "Desk", "Radio", "Phone", "VideoWall" }
 
 checkMap(Text.prompts, PROMPTS, "prompts", 28)
+checkMap(Text.topFloor, { "Globe", "Handover" }, "topFloor", 90)
 
 checkKeys(Text.steps :: any, STEPS, "steps")
 for id, step in Text.steps do

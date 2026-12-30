@@ -16,7 +16,8 @@ local roblox = require("@lune/roblox") :: any
 
 local Sim = require("./runtime")
 local Player = require("./player")
-local Departments = require("../../src/shared/Departments") :: any
+local Departments = require("../../src/shared/Departments")
+local Projects = require("../../src/shared/Projects") :: any
 local Game = require("../../src/shared/Game") :: any
 local read = Sim.read
 local realClock = os.clock()
@@ -47,6 +48,13 @@ local function saved(name: string, level: number?): any
 		end
 		state.passed[dept.id] = if dept.id ~= "ComSol" then true else nil
 		state.met[dept.id] = true
+	end
+	if home.id == Departments.EXTRA then
+		-- the top floor: final exam and projects; the tasks of the Board need all projects before
+		local tier = if Projects.get(name) then (Projects.get(name) :: any).tier else 3
+		for _, project in Projects.list do
+			state.projects[project.id] = if project.tier < tier then 3 else nil
+		end
 	end
 	state.met[home.id] = true
 	state.place = home.place
@@ -249,13 +257,26 @@ local function playExam(id: string)
 		end
 		Sim.run(0.5)
 		me:click(me:button("Task", "Go"), "Go")
-		if not api.playRound(part, 2, true) then
+		if not api.playRound(part, exam.level or 2, true) then
 			break
 		end
 	end
 	if api.phase() ~= "playing" and result() then
-		api.check(api.state().passed[deptOf(id).id], "the exam is not passed")
+		local now = api.state()
+		local passed = if Projects.get(id) then now.projects[id] else now.passed[deptOf(id).id]
+		api.check(passed, "the exam is not passed")
 		me:click(me:button("Task", "Back"), "Continue")
+		-- papers of the customer and the letter for a new rank
+		local calm, limit = 0, Sim.now + 40
+		while calm < 5 and Sim.now < limit do
+			Sim.run(0.5)
+			local screen = me:gui("Moments")
+			local open = screen and read(screen, "Enabled")
+			calm = if open then 0 else calm + 1
+			if open then
+				me:key("E")
+			end
+		end
 	else
 		me:key("Q")
 		Sim.run(0.4)
