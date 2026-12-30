@@ -16,7 +16,7 @@ local STRINGS = { today = "TODAY" }
 local SECONDS = 7
 local WIDTH, HEIGHT = 440, 126
 local SIGN_NEAR = 34 -- studs, where a sign can be read
-local FLOOR = 2500 -- studs, signs are made only for the floor of the player
+local FLOOR = 900 -- studs, signs are made only for the floor of the player
 local colors = UIKit.colors
 local hex = Color3.fromHex
 local box, text = UIKit.box, FullScreen.text

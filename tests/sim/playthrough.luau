@@ -222,6 +222,9 @@ local function compare(label: string, before: Snapshot, after: Snapshot)
 		if key == "objects in Hud" then
 			old += 3
 		end -- the icon of the last banner
+		if key == "objects in SoundService" then
+			old += 6
+		end -- notes of the made-up music, each lives for a second
 		if after[key] > old and not first then
 			Player.bug(`leak: {key}: {old} -> {after[key]}`)
 		end

@@ -349,7 +349,7 @@ for day = 2, #DayEvents.list + 1 do
 	local signs = #client.game:GetService("Workspace").DaySigns:GetChildren()
 	print(`   day {day}, {DayEvents.ofDay(day).id}: {signs} signs on this floor`)
 	if DayEvents.ofDay(day).id == "Labels" then
-		check(signs > 5, "everything has a label")
+		check(signs >= 3, "everything has a label")
 		picture("labels")
 	end
 end

@@ -15,7 +15,7 @@ Save tokens: open only the files your part needs, search with grep, never read `
 | `src/client/` | `init.client` starts modules. `Store` state from server, `Bus` events, `UIKit` UI parts, `Hud`, `Phone`, `Result`, `World` (prompts, doors), `Npc`, `Waypoints`, `Run` (Shift), `Dialog`, `Lift`, `PhoneShop`, `PhoneCareer`, `PhoneLost`, `SnackBar`, `LostAndFound`, `Morning` (surprise of the day), `TaskHost` with `TaskCards`, `ProjectTable`, `Globe`, `Handover`, `Moments` (career, built with `FullScreen`), `DeskFit`, `Trip` (sessions) with `Cutscene`, `BuildDesk`, `ServerRack`, `Devices`, `TestCall`, `Sound` |
 | `build/maps/` | Scripts that generate the maps: `ef1`, `ef1first`, `ef1top`, `ef2ground`, `ef2first`, `ef2top`, `ef8first`, `ef8top`, `musterstadt`, `vans` |
 | `build/lib/` | `kit` (parts in meters), `furniture`, `edesk`, `logo`, `shell` (walls, doors, lamps, stations for new floors), `studio`, `extras` (signs, guests, trays, robots), `lostspots` (rules for `LostSpot`, used by the checks) |
-| `assets/surroundings/` | The real town as FBX plus `StJohann.rbxmx` (goes to ServerStorage). Never open the big files; its README explains the one import in Studio. `src/client/Surroundings.luau` hides the town on the other floors |
+| `assets/surroundings/` | The real town as FBX plus `StJohann.rbxmx` (goes to ServerStorage). Never open the big files; its README explains the one import in Studio. `src/client/Surroundings.luau` keeps only the floor of the player (and the town on EF1) in the client Workspace |
 | `tests/`, `tests/sim/` | Logic tests and a robot that plays the whole game in a fake Roblox |
 
 Flow: client `Store.send(action)` -> server `Game.apply` -> new state plus effects -> client modules react.
